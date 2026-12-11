@@ -21,6 +21,9 @@ internal sealed class DebriefWaits(TimeProvider time, Action<Action> post, Func<
     private ITimer? _run;
     private ITimer? _session;
 
+    /// <summary>Whether a wait runs, so that a debrief may be due (docs/voice-callouts.md "When He Never Speaks").</summary>
+    public bool Waiting => _run is not null || _session is not null;
+
     /// <summary>A credit: starts the 2 minutes again, after which <paramref name="give"/> looks for a run's debrief.</summary>
     public void Credit(Action give)
     {
@@ -30,7 +33,19 @@ internal sealed class DebriefWaits(TimeProvider time, Action<Action> post, Func<
         }
 
         _run?.Dispose();
-        _run = After(RunWait, "run", give);
+        ITimer? timer = null;
+        timer = After(RunWait, "run", give, () =>
+        {
+            if (_run is not { } running || !ReferenceEquals(running, timer))
+            {
+                return false;
+            }
+
+            running.Dispose();
+            _run = null;
+            return true;
+        });
+        _run = timer;
     }
 
     /// <summary>A session's end: after 10 seconds, <paramref name="give"/> looks for its debrief.</summary>
@@ -42,7 +57,19 @@ internal sealed class DebriefWaits(TimeProvider time, Action<Action> post, Func<
         }
 
         _session?.Dispose();
-        _session = After(SessionEndWait, "session", give);
+        ITimer? timer = null;
+        timer = After(SessionEndWait, "session", give, () =>
+        {
+            if (_session is not { } running || !ReferenceEquals(running, timer))
+            {
+                return false;
+            }
+
+            running.Dispose();
+            _session = null;
+            return true;
+        });
+        _session = timer;
     }
 
     /// <summary>Ends both waits, as at voice's switch-off and at shutdown.</summary>
@@ -56,9 +83,18 @@ internal sealed class DebriefWaits(TimeProvider time, Action<Action> post, Func<
 
     public void Dispose() => Cancel();
 
-    private ITimer After(TimeSpan wait, string kind, Action give) =>
+    /// <param name="ended">
+    /// Forgets the timer, on the dispatcher, as its wait ends; false when it was replaced or cancelled after its end was
+    /// posted, so that a wait a new credit started again, or one cancelled, gives nothing.
+    /// </param>
+    private ITimer After(TimeSpan wait, string kind, Action give, Func<bool> ended) =>
         time.CreateTimer(_ => post(() =>
         {
+            if (!ended())
+            {
+                return;
+            }
+
             if (wanted())
             {
                 give();

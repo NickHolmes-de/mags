@@ -38,6 +38,46 @@ public sealed class DebriefWaitsTests : IDisposable
     }
 
     [Fact]
+    public void Waiting_FromAWaitsStartToItsEnd_OrItsCancel()
+    {
+        Assert.False(_waits.Waiting);
+
+        _waits.Credit(() => _given++);
+        Assert.True(_waits.Waiting);
+        _time.FireAll();
+        Assert.False(_waits.Waiting);
+
+        _waits.SessionEnded(() => _given++);
+        Assert.True(_waits.Waiting);
+        _waits.Cancel();
+        Assert.False(_waits.Waiting);
+    }
+
+    [Fact]
+    public void AWaitsEnd_PostedAfterANewCreditOrACancel_GivesNothing()
+    {
+        var posted = new List<Action>();
+        using var waits = new DebriefWaits(_time, posted.Add, () => _wanted, _log);
+
+        waits.Credit(() => _given++);
+        _time.FireAll();
+        waits.Credit(() => _given += 10);
+        Assert.Single(posted)();
+        Assert.Equal(0, _given);
+        Assert.True(waits.Waiting);
+
+        waits.SessionEnded(() => _given++);
+        _time.FireAll();
+        waits.Cancel();
+        foreach (var action in posted.Skip(1))
+        {
+            action();
+        }
+
+        Assert.Equal(0, _given);
+    }
+
+    [Fact]
     public void Credit_SilencedWhileItWaited_LooksForNothing()
     {
         _waits.Credit(() => _given++);

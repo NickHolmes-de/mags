@@ -25,7 +25,11 @@ public sealed record ToneSaying;
 /// before then, so that a remark is held for a follow-up only once the player has heard it (docs/voice-callouts.md "The
 /// Exchange").
 /// </param>
-public sealed record TextSaying(string Text, SpeechPriority Priority = SpeechPriority.Answer, Action? Begun = null, CancellationToken Exchange = default)
+/// <param name="StillDue">
+/// For a remark, asked just before it plays, so that it is dropped when trouble, a mute or the switch has silenced it
+/// meanwhile (docs/voice-callouts.md "When He Never Speaks"); none plays it.
+/// </param>
+public sealed record TextSaying(string Text, SpeechPriority Priority = SpeechPriority.Answer, Action? Begun = null, Func<bool>? StillDue = null, CancellationToken Exchange = default)
 {
     /// <summary>The text is never shown, so that no log or exception's message can carry it (DATA-19).</summary>
     public override string ToString() => $"TextSaying {{ Priority = {Priority} }}";

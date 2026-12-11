@@ -57,7 +57,7 @@ public sealed class MomentsTests : IDisposable
         using var exchange = new CancellationTokenSource();
         _llm.Answer("Home again. Kettle's on, Captain.");
 
-        var outcome = await _moments.OpenAsync(Moment.BackInPort, exchange.Token);
+        var outcome = await _moments.OpenAsync(Moment.BackInPort, exchange: exchange.Token);
 
         Assert.Equal(MomentOutcome.Spoken, outcome);
         var remark = Assert.IsType<TextSaying>(Assert.Single(_said));
@@ -73,7 +73,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Answer("[quiet]");
 
-        await _moments.OpenAsync(Moment.FightOver, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.FightOver, exchange: TestContext.Current.CancellationToken);
 
         var request = Assert.Single(_llm.Requests);
         Assert.Empty(request.Tools);
@@ -92,7 +92,7 @@ public sealed class MomentsTests : IDisposable
         _readings.Situation = Situation.InPort;
         _llm.Answer("[quiet]");
 
-        await _moments.OpenAsync(Moment.LongQuiet, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.LongQuiet, exchange: TestContext.Current.CancellationToken);
 
         var opening = Assert.IsType<TextBlock>(Assert.Single(Assert.Single(Assert.Single(_llm.Requests).Messages).Content).Value).Text;
         Assert.Matches(@"^Today is \d{4}-\d{2}-\d{2}, in the month \d{4}-\d{2}\. Now: in port\. Moment: a long quiet in port\.$", opening);
@@ -110,7 +110,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Answer("[quiet]");
 
-        await _moments.OpenAsync(moment, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(moment, exchange: TestContext.Current.CancellationToken);
 
         Assert.Equal(line, LlmAllowList.Moment(moment));
         Assert.Equal(sentences, MomentTable.Rows[moment].Sentences);
@@ -136,7 +136,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Answer(answer);
 
-        var outcome = await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        var outcome = await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, outcome);
         Assert.Empty(_said);
@@ -149,7 +149,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Answer("Quiet one. We was in Pyro once. Never mind. Pour us a bevvy.");
 
-        Assert.Equal(MomentOutcome.Spoken, await _moments.OpenAsync(Moment.LongQuiet, TestContext.Current.CancellationToken));
+        Assert.Equal(MomentOutcome.Spoken, await _moments.OpenAsync(Moment.LongQuiet, exchange: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Answer("This needs no query. Mags: Home again.");
 
-        await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
 
         Assert.Equal("Home again.", Assert.IsType<TextSaying>(Assert.Single(_said)).Text);
         Assert.Contains(Answers.ReasoningLine, Log(), StringComparison.Ordinal);
@@ -195,7 +195,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Fail(LlmFailure.Failed, 529);
 
-        Assert.Equal(MomentOutcome.RequestFailed, await _moments.OpenAsync(Moment.SessionStart, TestContext.Current.CancellationToken));
+        Assert.Equal(MomentOutcome.RequestFailed, await _moments.OpenAsync(Moment.SessionStart, exchange: TestContext.Current.CancellationToken));
 
         Assert.Empty(_said);
         Assert.Contains($"{Moments.SilenceLine}: failed", Log(), StringComparison.Ordinal);
@@ -206,7 +206,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Responses.Enqueue((_, _, _) => throw new FormatException("MARKER"));
 
-        Assert.Equal(MomentOutcome.Failed, await _moments.OpenAsync(Moment.SessionStart, TestContext.Current.CancellationToken));
+        Assert.Equal(MomentOutcome.Failed, await _moments.OpenAsync(Moment.SessionStart, exchange: TestContext.Current.CancellationToken));
 
         Assert.Empty(_said);
         Assert.Contains("A moment's exchange failed: FormatException", Log(), StringComparison.Ordinal);
@@ -218,7 +218,7 @@ public sealed class MomentsTests : IDisposable
     {
         _keys.Keys.Clear();
 
-        Assert.Equal(MomentOutcome.NoKey, await _moments.OpenAsync(Moment.SessionStart, TestContext.Current.CancellationToken));
+        Assert.Equal(MomentOutcome.NoKey, await _moments.OpenAsync(Moment.SessionStart, exchange: TestContext.Current.CancellationToken));
 
         Assert.Empty(_llm.Requests);
         Assert.Empty(_said);
@@ -233,7 +233,7 @@ public sealed class MomentsTests : IDisposable
             Assert.True(_budget.TryStart());
         }
 
-        Assert.Equal(MomentOutcome.Paused, await _moments.OpenAsync(Moment.SessionStart, TestContext.Current.CancellationToken));
+        Assert.Equal(MomentOutcome.Paused, await _moments.OpenAsync(Moment.SessionStart, exchange: TestContext.Current.CancellationToken));
 
         Assert.Empty(_llm.Requests);
         Assert.Contains($"{Moments.SilenceLine}: the hourly bound", Log(), StringComparison.Ordinal);
@@ -250,7 +250,7 @@ public sealed class MomentsTests : IDisposable
             return Task.FromResult(new LlmResponse([new TextBlock("Home again.")], "end_turn", 100, 20));
         });
 
-        Assert.Equal(MomentOutcome.MovedOn, await _moments.OpenAsync(Moment.BackInPort, exchange.Token));
+        Assert.Equal(MomentOutcome.MovedOn, await _moments.OpenAsync(Moment.BackInPort, exchange: exchange.Token));
 
         Assert.Empty(_said);
         Assert.Contains($"{Moments.SilenceLine}: the player moved on", Log(), StringComparison.Ordinal);
@@ -261,7 +261,7 @@ public sealed class MomentsTests : IDisposable
     {
         _llm.Hang();
 
-        var open = _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        var open = _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
         Assert.True(SpinWait.SpinUntil(() => _llm.Requests.Count == 1 && _time.Pending >= 2, TimeSpan.FromSeconds(10)));
         _time.FireAll();
 
@@ -273,9 +273,9 @@ public sealed class MomentsTests : IDisposable
     public async Task Open_TheTranscript_RecordsTheMoment_AndWhetherItPassedInSilence()
     {
         _llm.Answer("Home again.");
-        await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
         _llm.Answer("[quiet]");
-        await _moments.OpenAsync(Moment.FightOver, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.FightOver, exchange: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _transcript.Count);
         Assert.Equal(("moment", "Moment: back in port.", Moments.SpokenLine), (_transcript[0].Source, _transcript[0].Words, _transcript[0].Ending));
@@ -293,7 +293,7 @@ public sealed class MomentsTests : IDisposable
     public async Task Open_ARemark_IsCarriedToTheNextExchangeAsUnasked_AndNeverToTheLog()
     {
         _llm.Answer("Fancy a bevvy, MARKERREMARK?");
-        await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
         _llm.Answer("Sound.");
         await _answers.AskAsync("go on then", TestContext.Current.CancellationToken);
 
@@ -307,13 +307,13 @@ public sealed class MomentsTests : IDisposable
     public async Task Open_ARemark_IsNotCarriedAfterFiveQuietMinutes_OrTheShutdown()
     {
         _llm.Answer("Fancy a bevvy, MARKERREMARK?");
-        await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
         _time.Advance(FollowUps.Quiet);
         _llm.Answer("Sound.");
         await _answers.AskAsync("go on then", TestContext.Current.CancellationToken);
 
         _llm.Answer("Fancy a bevvy, MARKERREMARK?");
-        await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
         _followUps.Forget();
         _llm.Answer("Sound.");
         await _answers.AskAsync("go on then", TestContext.Current.CancellationToken);
@@ -330,7 +330,7 @@ public sealed class MomentsTests : IDisposable
         Heard = false;
         _llm.Answer("Fancy a bevvy, la?");
 
-        Assert.Equal(MomentOutcome.Spoken, await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken));
+        Assert.Equal(MomentOutcome.Spoken, await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken));
 
         Assert.Equal(("Which ship?", false), (_followUps.Held().Answer, _followUps.Held().Unasked));
     }
@@ -341,7 +341,7 @@ public sealed class MomentsTests : IDisposable
         _llm.Answer("Which ship?");
         await _answers.AskAsync("how much fuel did she burn", TestContext.Current.CancellationToken);
         _llm.Answer("[quiet]");
-        await _moments.OpenAsync(Moment.BackInPort, TestContext.Current.CancellationToken);
+        await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken);
 
         Assert.Equal(("Which ship?", false), (_followUps.Held().Answer, _followUps.Held().Unasked));
     }

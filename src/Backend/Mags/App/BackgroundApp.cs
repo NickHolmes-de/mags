@@ -120,6 +120,17 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
     // The situation's times and fuel latch, on the dispatcher.
     private readonly SituationWatch _situation = new(TimeProvider.System);
+
+    // Mags's moments (docs/voice-callouts.md "Mags's Moments"): the watch and what it reads, on the dispatcher, and the
+    // moment's exchange. Whether a push-to-talk button is held, and whether the player was out of the universe or in
+    // trouble at the last tick, read by the speaker's thread as a remark is about to play.
+    private readonly MomentWatch _momentWatch;
+    private readonly Func<DateTimeOffset, MomentNow> _momentNow;
+    private readonly LossStops _lossStops;
+    private readonly Moments _remarks;
+    private volatile bool _buttonHeld;
+    private volatile bool _momentTrouble;
+    private volatile bool _momentAway = true;
     private readonly DebriefTriggers _debriefs;
     private readonly TripFuelCheck _tripFuel;
 
@@ -348,8 +359,16 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         // (docs/ledger.md "The Raw Events"), so that the ledger knows no source.
         _recorder = new Recorder(_writer, TimeProvider.System, scheduler, log);
 
-        // The callouts count a refill by the recorder's rule alone (docs/voice-callouts.md "Hydrogen at This Burn").
+        // The callouts count a refill by the recorder's rule alone (docs/voice-callouts.md "Hydrogen at This Burn"), and so
+        // does a close call's end (docs/voice-callouts.md "The Moments").
         _recorder.Refilled += _feed.Refilled;
+        _recorder.Refilled += (fuel, at) =>
+        {
+            if (fuel == FuelKind.Hydrogen)
+            {
+                TakeMoment(new MomentRefilled(at));
+            }
+        };
         _gameLog.EventRead += LogLine;
 
         var definitions = new TelemetryDefinitions(Path.Combine(folder, AppFolder.CacheName), log);
@@ -404,6 +423,8 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             {
                 _calloutClock.Stream(up: false);
                 _situation.StreamDown();
+                _momentAway = true;
+                TakeMoment(new MomentTick(DateTimeOffset.UtcNow, MomentNow.Away));
                 var down = new StreamChanged(Up: false);
                 Record(down);
                 _debriefs?.Took(down);
@@ -555,6 +576,9 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             _feed.Reading(DateTimeOffset.UtcNow),
             _moments.Now);
         _storeQueries = new StoreQueries(() => _storeFill, log);
+
+        // One transcript for the answers and the moments, so that their lines never interleave in the file.
+        var transcribe = Transcript.For(log);
         _answers = new Answers(
             _llm,
             new ReadingQueries(
@@ -576,9 +600,44 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             TimeProvider.System,
             log,
             store: _storeQueries,
-            transcribe: Transcript.For(log),
+            transcribe: transcribe,
             followUps: _followUps,
             notes: notes);
+
+        // Mags's moments: the watch opens one, under its bounds and every rule of when he never speaks, and the moment's
+        // exchange gives a remark or silence (docs/voice-callouts.md "Mags's Moments"). What the game shows is read once
+        // a second, on the dispatcher, from the same readings as the situation's.
+        _remarks = new Moments(_llm, _answers, budget, _speaker.Say, TimeProvider.System, log, _followUps, transcribe);
+        _lossStops = new LossStops(ledgerRecords, TimeZoneInfo.Local, PostUnlessStopped, stops => TakeMoment(new MomentLossStops(stops)), log);
+        _momentWatch = new MomentWatch(() => new MomentGate(
+            Held: _buttonHeld,
+            AnswerBusy: _speaker.Busy(SpeechPriority.Answer),
+            DebriefBusy: _debriefs.Busy || _speaker.Busy(SpeechPriority.Debrief),
+            CalloutBusy: _speaker.Busy(SpeechPriority.Callout),
+            Silent: _settings.SilentMode,
+            VoiceLoaded: _speaker.VoiceLoaded,
+            KeySet: _llm.HasKey(),
+            Wanted: RemarksWanted));
+        _momentNow = at =>
+        {
+            var trip = _trip.Now;
+            var ship = ShipNow.From(layer, trip, feed.LastFrame, at);
+            var armistice = layer.Value(GameSignals.Armistice)?.State;
+            var situation = _situation.Of(ship, armistice, at);
+            var seated = trip.Ship is not null;
+            return new MomentNow(
+                InUniverse: situation is not null && _detection.IsRunning,
+                Session: _recorder.Session,
+                Seated: seated,
+                Landed: trip.Landed,
+                Stop: trip.Stop is { } stop && _places.Index is { } index ? StopNames.PlaceOf(stop, index)?.Key : null,
+                InPort: seated ? trip.Landed : armistice == GameSignals.Inside,
+                FireLit: _situation.FireLit,
+                FuelLow: _situation.FuelLow(at),
+                LastDied: _situation.LastDied,
+                Trouble: situation is Situation.UnderFire or Situation.JustDied or Situation.FuelLow
+                    || ReadingQueries.NoteItems(PlayerNow.From(layer, feed.LastFrame, at), ship).Any(StateNoteTable.IsMajor));
+        };
 
         // Fuel for the trip: a quantum target set at a named stop, seated as the pilot, is checked against the fuel its
         // route usually takes in this ship (docs/voice-callouts.md "Fuel for the Trip").
@@ -609,6 +668,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _pushToTalk.Held += held =>
         {
             // The speaker first, so that it says whether the press cut an answer still to be spoken.
+            _buttonHeld = held;
             var answerCut = _speaker.Hold(held);
             if (held)
             {
@@ -1438,7 +1498,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
     /// <summary>
     /// Whether a moment may open for the Remarks switch and the mute (docs/voice-callouts.md "When He Never Speaks"),
-    /// for the moments' watch (#721) to read as each moment falls due, so that a change takes effect at once.
+    /// which the moments' watch reads as each moment falls due, so that a change takes effect at once.
     /// </summary>
     internal bool RemarksWanted => RemarkSwitch.Wanted(_settings.Remarks, _callouts.Muted);
 
@@ -2103,7 +2163,54 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         {
             SendVoice(reading);
         }
+
+        // The callouts' clock lets time pass for the moments too.
+        if (input is CalloutTick tick)
+        {
+            TickMoments(tick.Time);
+        }
     }
+
+    /// <summary>
+    /// On the dispatcher, each second while the stream is up: what the game shows goes to the moments' watch, and the
+    /// stops of earlier losses are derived for this session if they were not (docs/voice-callouts.md "Mags's Moments").
+    /// </summary>
+    private void TickMoments(DateTimeOffset at)
+    {
+        var now = _momentNow(at);
+        _momentTrouble = now.Trouble;
+        _momentAway = !now.InUniverse;
+        _lossStops.Follow(at, now.Session, _places.Index);
+        TakeMoment(new MomentTick(at, now));
+    }
+
+    /// <summary>
+    /// On the dispatcher: one input to the moments' watch. A moment opened runs its exchange off the dispatcher, with a
+    /// token that ends as a player's exchange does, and is checked again before its remark plays; one dropped is logged
+    /// with the rule that dropped it, never which (DATA-19).
+    /// </summary>
+    private void TakeMoment(MomentInput input)
+    {
+        foreach (var due in _momentWatch.Take(input))
+        {
+            if (due.DroppedBy is { } rule)
+            {
+                _log.Info($"A moment was dropped, since {MomentWatch.Words(rule)}");
+                continue;
+            }
+
+            var exchange = _commands.MomentExchange();
+            _ = Task.Run(() => _remarks.OpenAsync(due.Moment, RemarkStillDue, exchange), CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Whether a remark is still to be played, asked on the speaker's thread just before it plays: in the universe and
+    /// not in trouble at the last tick, and the remarks switched on and not muted (docs/voice-callouts.md "When He Never
+    /// Speaks"). The settings are volatile and the mute is read under the callouts' lock, so that the speaker's thread
+    /// sees a change at once.
+    /// </summary>
+    private bool RemarkStillDue() => !_momentAway && !_momentTrouble && RemarksWanted;
 
     /// <summary>
     /// On the dispatcher: sends the overlay's readings now, none included, as a UI connects or the overlay's state is
@@ -2134,7 +2241,16 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     {
         _waitingOn = exchange;
         SendStage(new VoicePanelStage.WaitingForAnswer());
+        TakeMoment(new MomentExchange(DateTimeOffset.UtcNow, InFlight: true));
         _ = Task.Run(() => AskAsync(utterance, exchange), CancellationToken.None);
+    }
+
+    /// <summary>On the dispatcher: an exchange of the player's ended, which the voice panel and the command runner stop waiting on, and the moments count from.</summary>
+    private void ExchangeEnded(CancellationToken exchange)
+    {
+        StopWaiting(exchange);
+        _commands.ExchangeDone(exchange);
+        TakeMoment(new MomentExchange(DateTimeOffset.UtcNow, InFlight: false));
     }
 
     private async Task AskAsync(Unmatched utterance, CancellationToken exchange)
@@ -2151,11 +2267,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         }
         finally
         {
-            PostUnlessStopped(() =>
-            {
-                StopWaiting(exchange);
-                _commands.ExchangeDone(exchange);
-            });
+            PostUnlessStopped(() => ExchangeEnded(exchange));
         }
     }
 
@@ -2210,6 +2322,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     /// </summary>
     private void Spoken(SpokenLine line)
     {
+        TakeMoment(new MomentSaid(DateTimeOffset.UtcNow));
         if (line.Kind == SpokenKind.Answer && _waitingOn is { } exchange)
         {
             StopWaiting(exchange);
@@ -2302,6 +2415,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     /// </summary>
     private void AskTypedExchange(string text, CancellationToken exchange)
     {
+        TakeMoment(new MomentExchange(DateTimeOffset.UtcNow, InFlight: true));
         _waitingOn = exchange;
         SendStage(new VoicePanelStage.WaitingForAnswer());
         _ = Task.Run(() => AskTypedAsync(text, exchange), CancellationToken.None);
@@ -2319,11 +2433,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         }
         finally
         {
-            PostUnlessStopped(() =>
-            {
-                StopWaiting(exchange);
-                _commands.ExchangeDone(exchange);
-            });
+            PostUnlessStopped(() => ExchangeEnded(exchange));
         }
     }
 

@@ -102,7 +102,8 @@ public sealed class Moments(
     /// Runs the exchange of <paramref name="moment"/>, bounded by 30 seconds and ended by <paramref name="exchange"/>
     /// as a player's is, and queues its remark, if any. Returns how it ended, which it has logged.
     /// </summary>
-    public async Task<MomentOutcome> OpenAsync(Moment moment, CancellationToken exchange = default)
+    /// <param name="stillDue">Asked by the speaker just before the remark plays, which is dropped when it says no; none plays it.</param>
+    public async Task<MomentOutcome> OpenAsync(Moment moment, Func<bool>? stillDue = null, CancellationToken exchange = default)
     {
         log.Info(OpenedLine);
         var started = time.GetUtcNow();
@@ -110,7 +111,7 @@ public sealed class Moments(
         MomentOutcome outcome;
         try
         {
-            outcome = await RunAsync(moment, run, exchange).ConfigureAwait(false);
+            outcome = await RunAsync(moment, run, stillDue, exchange).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -191,7 +192,7 @@ public sealed class Moments(
         return said;
     }
 
-    private async Task<MomentOutcome> RunAsync(Moment moment, Run run, CancellationToken exchange)
+    private async Task<MomentOutcome> RunAsync(Moment moment, Run run, Func<bool>? stillDue, CancellationToken exchange)
     {
         if (exchange.IsCancellationRequested)
         {
@@ -266,7 +267,7 @@ public sealed class Moments(
 
         // Held for a follow-up only once its first sentence is heard, so that a remark dropped unheard, behind an answer
         // or a debrief or by a press, is never read into the next exchange as said; its five minutes start then.
-        say(new TextSaying(remark, SpeechPriority.Remark, () => followUps?.Remarked(remark), exchange));
+        say(new TextSaying(remark, SpeechPriority.Remark, () => followUps?.Remarked(remark), stillDue, exchange));
         return MomentOutcome.Spoken;
     }
 

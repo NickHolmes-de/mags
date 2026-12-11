@@ -47,6 +47,9 @@ internal sealed class SituationWatch(TimeProvider time)
     /// </summary>
     public bool FuelLow(DateTimeOffset now) => _fuelLatched || (_belowSince is { } since && now - since >= Callouts.Hold);
 
+    /// <summary>Whether a fire warning is lit now, so that a fight is over only once neither has been for a while (docs/voice-callouts.md "The Moments").</summary>
+    public bool FireLit => _lit.Count > 0;
+
     /// <summary>A fire warning's value as the layer shows it: lit only when telemetry shows it at a level.</summary>
     public void Warning(string key, SignalValue? value)
     {

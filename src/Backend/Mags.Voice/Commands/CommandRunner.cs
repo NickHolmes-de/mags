@@ -59,6 +59,9 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
     // moves on, as one in flight is, so that the speaker drops what is left of it; null when none is.
     private CancellationTokenSource? _answering;
 
+    // A moment's exchange, ended as the player's is, but never counted as one in flight, since nobody asked; null for none.
+    private CancellationTokenSource? _moment;
+
     // Whether the last press ended an exchange, so that a "cancel" spoken in it is answered as one.
     private bool _pressEnded;
 
@@ -202,6 +205,24 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
         askTyped(text, _exchange.Token);
     }
 
+    /// <summary>
+    /// The token of a moment's exchange (docs/voice-callouts.md "When He Never Speaks"), on the dispatcher: it ends as a
+    /// player's does, at a press, any utterance, a typed question or the shutdown, so that a remark is dropped once the
+    /// player has moved on, but it is never the exchange in flight, so that "cancel" never counts it. A new one ends the
+    /// last; one asked for once the app is exiting is ended already.
+    /// </summary>
+    public CancellationToken MomentExchange()
+    {
+        EndMoment();
+        if (_disposed)
+        {
+            return new CancellationToken(canceled: true);
+        }
+
+        _moment = new CancellationTokenSource();
+        return _moment.Token;
+    }
+
     /// <summary>At shutdown: the exchange in flight ends, and nothing waits any longer.</summary>
     public void Dispose()
     {
@@ -216,6 +237,7 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
     /// </summary>
     private bool EndExchange()
     {
+        EndMoment();
         if (_answering is { } answering)
         {
             // Cancelled, then disposed: the token stays cancelled for the sayings that carry it.
@@ -234,6 +256,16 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
         exchange.Cancel();
         log.Info("The exchange in flight was ended, since the player moved on");
         return true;
+    }
+
+    /// <summary>Ends a moment's exchange, if one is; cancelled but not disposed, as the player's is, since the moment may still be registering with its token.</summary>
+    private void EndMoment()
+    {
+        if (_moment is { } moment)
+        {
+            _moment = null;
+            moment.Cancel();
+        }
     }
 
     /// <summary>

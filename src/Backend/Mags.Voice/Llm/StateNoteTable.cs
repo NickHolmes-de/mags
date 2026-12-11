@@ -73,6 +73,17 @@ public static class StateNoteTable
     }
 
     /// <summary>
+    /// Whether an item is a major one, which sets the register as <c>fuel low</c> does (docs/crew-member-speech.md "The
+    /// Tone From the Situation") and keeps Mags's remarks back (docs/voice-callouts.md "When He Never Speaks"): health or
+    /// oxygen low, the hull or shields low, or a warning lit at major.
+    /// </summary>
+    public static bool IsMajor(StateNoteItem item) => item.Band == StateNoteBand.Major || item is
+    {
+        Field: StateNoteField.Health or StateNoteField.Oxygen or StateNoteField.Hull or StateNoteField.Shields,
+        Band: StateNoteBand.Low,
+    };
+
+    /// <summary>
     /// The place of an item's kind: the vitals but food and drink, then the hull and shields, then the major warnings,
     /// then food and drink, then the minor warnings, so that what bears on the next minutes comes first.
     /// </summary>

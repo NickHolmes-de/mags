@@ -25,6 +25,9 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
     /// <summary>The longest a callout waits to play.</summary>
     public static readonly TimeSpan CalloutWait = TimeSpan.FromSeconds(30);
 
+    /// <summary>The longest a remark waits to play, as a callout does, since it speaks of a moment that passes.</summary>
+    public static readonly TimeSpan RemarkWait = TimeSpan.FromSeconds(30);
+
     /// <summary>A line's reading time in the silent mode, before its words' (docs/voice.md "The Silent Mode").</summary>
     public static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(1.5);
 
@@ -46,6 +49,9 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
 
     // What plays: within a debrief, what plays between two of its sentences.
     private Saying? _playing;
+
+    // Everything playing, a debrief or a remark with what plays between two of its sentences, for Busy.
+    private readonly List<Saying> _sounding = [];
 
     private ISpeechSynthesis? _voice;
     private Task<ISpeechSynthesis?>? _loading;
@@ -551,6 +557,18 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
     private static bool IsLiveAnswer(Saying saying) =>
         saying.Value is TextSaying { Priority: SpeechPriority.Answer, Exchange: { CanBeCanceled: true, IsCancellationRequested: false } };
 
+    /// <summary>
+    /// Whether a saying of <paramref name="priority"/> waits in the queue or plays, so that a moment never opens over an
+    /// answer, a callout or a debrief (docs/voice-callouts.md "When He Never Speaks").
+    /// </summary>
+    public bool Busy(SpeechPriority priority)
+    {
+        lock (_gate)
+        {
+            return _sounding.Exists(s => s.Priority == priority) || _queue.Exists(q => q.Saying.Priority == priority);
+        }
+    }
+
     /// <summary>Waits until nothing plays or waits; false when it timed out. After the exit nothing plays.</summary>
     public bool WaitUntilQuiet(TimeSpan timeout)
     {
@@ -751,6 +769,11 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
 
     private void Play(Saying saying, long queuedAt, CancellationToken token)
     {
+        if (saying.Value is TextSaying { Priority: SpeechPriority.Remark } remark && !RemarkStillDue(remark, queuedAt))
+        {
+            return;
+        }
+
         // Read as each saying starts, so that the mode switched takes effect from the next.
         var silent = Silent;
         Action play = saying switch
@@ -770,6 +793,7 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
         {
             outer = _playing;
             _playing = saying;
+            _sounding.Add(saying);
         }
 
         try
@@ -781,8 +805,30 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
             lock (_gate)
             {
                 _playing = outer;
+                _sounding.Remove(saying);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a remark is still to be played, checked just before it plays as a callout is (docs/voice-callouts.md
+    /// "When He Never Speaks"): dropped once it has waited 30 seconds, or when its condition is gone.
+    /// </summary>
+    private bool RemarkStillDue(TextSaying remark, long queuedAt)
+    {
+        if (time.GetElapsedTime(queuedAt) > RemarkWait)
+        {
+            log.Info("A remark was dropped, since it waited too long");
+            return false;
+        }
+
+        if (remark.StillDue is { } due && !due())
+        {
+            log.Info("A remark was dropped, since its condition is gone");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>

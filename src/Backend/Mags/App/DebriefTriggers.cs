@@ -46,6 +46,13 @@ internal sealed class DebriefTriggers(
     /// <summary>The last debrief handed off the dispatcher, so that a test can wait for it.</summary>
     internal Task Giving { get; private set; } = Task.CompletedTask;
 
+    /// <summary>
+    /// Whether a debrief is due or being given, on the dispatcher: a wait runs, or one handed off the dispatcher has not
+    /// ended, so that a moment never opens over it (docs/voice-callouts.md "When He Never Speaks"). One queued to the
+    /// speaker is the speaker's to say.
+    /// </summary>
+    public bool Busy => _waits.Waiting || !Giving.IsCompleted;
+
     /// <summary>Whether a debrief may be given unasked: the debriefs switched on and not muted.</summary>
     public static bool Wanted(bool switchedOn, bool muted) => switchedOn && !muted;
 

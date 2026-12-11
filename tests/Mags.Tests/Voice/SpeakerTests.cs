@@ -242,6 +242,63 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
+    public void Remark_ThatWaitedThirtySeconds_IsDropped()
+    {
+        _speaker.Start();
+        _speaker.Hold(true);
+
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark));
+        _time.Advance(TimeSpan.FromSeconds(31));
+        _speaker.Hold(false);
+        Quiet();
+
+        Assert.Empty(_lines);
+        Assert.Contains("A remark was dropped, since it waited too long", Log(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Remark_WhoseConditionIsGone_IsDropped_AndOneStillDuePlays()
+    {
+        _speaker.Start();
+
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark, StillDue: () => false));
+        _speaker.Say(new TextSaying("Second two.", SpeechPriority.Remark, StillDue: () => true));
+        Quiet();
+
+        Assert.Equal(["say Second two."], _events);
+        Assert.Contains("A remark was dropped, since its condition is gone", Log(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Busy_SaysWhetherASayingOfThePriorityWaitsOrPlays()
+    {
+        var playing = new ManualResetEventSlim();
+        var release = new ManualResetEventSlim();
+        _voice.Loaded = voice => voice.Speaking = _ =>
+        {
+            playing.Set();
+            release.Wait(Wait, TestContext.Current.CancellationToken);
+        };
+        _speaker.Start();
+        _speaker.Hold(true);
+        Assert.False(_speaker.Busy(SpeechPriority.Debrief));
+
+        _speaker.Say(new TextSaying("Two.", SpeechPriority.Debrief));
+        Assert.True(_speaker.Busy(SpeechPriority.Debrief));
+        Assert.False(_speaker.Busy(SpeechPriority.Callout));
+
+        _speaker.Hold(false);
+        Assert.True(playing.Wait(Wait, TestContext.Current.CancellationToken));
+        Assert.True(_speaker.Busy(SpeechPriority.Debrief));
+        release.Set();
+        Quiet();
+
+        Assert.False(_speaker.Busy(SpeechPriority.Debrief));
+        playing.Dispose();
+        release.Dispose();
+    }
+
+    [Fact]
     public void Queue_RaisesEachLineAsItStarts_WithAClipsWordsAndASentenceAsWritten()
     {
         _speaker.Start();
@@ -426,7 +483,7 @@ public sealed class SpeakerTests : IDisposable
         ended.Cancel();
         _speaker.Start();
 
-        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark, () => begun++, ended.Token));
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark, () => begun++, Exchange: ended.Token));
         _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark, Begun: () => begun++));
         Quiet();
 

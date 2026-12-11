@@ -82,6 +82,38 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
+    public void MomentExchange_EndsAtAPressAnUtteranceATypedQuestionTheNextMomentOrTheShutdown()
+    {
+        var runner = Typing();
+
+        var pressed = runner.MomentExchange();
+        runner.Pressed();
+        var heard = runner.MomentExchange();
+        Hear(runner, "Put the wheels down.");
+        var typed = runner.MomentExchange();
+        runner.Typed("what did mining make");
+        var replaced = runner.MomentExchange();
+        var last = runner.MomentExchange();
+        runner.Dispose();
+
+        Assert.All([pressed, heard, typed, replaced, last], token => Assert.True(token.IsCancellationRequested));
+        Assert.True(runner.MomentExchange().IsCancellationRequested);
+    }
+
+    [Fact]
+    public void MomentExchange_IsNoExchangeInFlight_SoACancelAfterItsPressIsNotUnderstood()
+    {
+        var runner = Asking();
+        var moment = runner.MomentExchange();
+
+        runner.Pressed();
+        Hear(runner, "cancel");
+
+        Assert.True(moment.IsCancellationRequested);
+        Assert.Equal([typeof(SayAgain)], Kinds());
+    }
+
+    [Fact]
     public void Typed_ConfirmOrACommand_IsMatchedAgainstNoPhraseAndConfirmsNothing()
     {
         var runner = Typing();
