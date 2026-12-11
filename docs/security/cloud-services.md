@@ -8,7 +8,9 @@ The services are speech-to-text, the LLM and text-to-speech, each called with a 
 
 > **CLOUD-1** `[Voice]` Each cloud service MUST be called only over HTTPS, at the host the code names for it, never one taken from the settings, with Windows' certificate checks left on and no redirect followed, so that its key goes to that service alone (T35). .NET's `HttpClient` drops the `Authorization` header on a redirect but keeps a custom one such as `x-api-key`.
 
-> **CLOUD-2** `[Voice]` A cloud service MUST NOT be chosen if it trains its models on what its API is sent by default, and the ADR that chooses it MUST name what it keeps of a request and for how long (T26, R12).
+> **CLOUD-2** `[Voice]` A cloud service that trains its models on what its API is sent by default MUST NOT be used until the player has agreed to a plain statement that it trains on what it is sent, and of what it keeps and for how long. The statement MUST be shown, and the agreement given, wherever its key is set (`mags key set` or the settings window), before the key is kept; the agreement MUST be kept with the statement it was given to, so that a changed statement is agreed to again before the next request. Where its API can turn training or retention off (a request flag, a header, or an account setting the API can set), the setup MUST offer it, turned on by default, so that the player agrees only to what is left. Whatever the service, the ADR that chooses it MUST name whether it trains on what it is sent, and what it keeps of a request and for how long (T26, R12).
+
+Whether a service may train on what the player sends is the player's to agree to, not the app's to prevent, so that a player may choose a cloud voice with a key of their own. No feature needs a service that trains: without one, each answer and debrief is shown on the overlay, and the shipped clips play. A service that does not train by default, such as Anthropic's Messages API (ADR 0012), asks no agreement beyond the key the player sets.
 
 ## The Bounds on Requests
 
@@ -60,6 +62,7 @@ What it means for the app:
 
 - **The use is the grant's.** Each player downloads the whole tables with their own token and keeps them on their own PC, for their own questions, passing nothing on. The grant allows that, and no clause forbids it, so the developer found that the terms allow the download (#398).
 - **CLOUD-2 is not met for UEX yet.** Its terms say nothing of training on what it is sent, and name the IP address and device information it collects, but not for how long. UEX was chosen before its terms were read, so this section names what UEX keeps, once UEX has said. The developer asks UEX, with the question in #398, which also asks whether the use is allowed, how UEX wants to be named as the source, and whether it wants the token sent. The download is not built until the answer meets CLOUD-2 and is written here. What UEX then keeps is accepted as R16.
+- **What #400 waits for is the period.** CLOUD-2 asks the player's agreement to a service that trains, rather than ruling it out, so an answer that UEX trains on what it is sent would not end UEX's choice: the token would then be kept only once the player agreed to UEX's statement, and #400 writes that statement. An answer that names no period still fails CLOUD-2.
 - **The token is sent** although the whole tables list none, as the developer decided and kept (#398): the player's token is their consent, and it ties the download to an app UEX knows, so that its quota and its notice of changes reach the player. The cost is that each request names the player's UEX account.
 
 ## The Price Download
