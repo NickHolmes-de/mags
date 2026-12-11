@@ -163,11 +163,10 @@ public sealed class Moments(
     };
 
     /// <summary>
-    /// The sentences of <paramref name="text"/> as they would be spoken: the speaker's label and the opening's reasoning
-    /// taken off, as an answer's are (docs/voice-llm.md "The Crew Member"), and a sentence with no letter or digit left
-    /// out.
+    /// The sentences of <paramref name="text"/> as they would be spoken: the speaker's label and the reasoning taken off,
+    /// as an answer's are (docs/voice-llm.md "The Crew Member"), and a sentence with no letter or digit left out.
     /// </summary>
-    /// <param name="heldBack">Whether the opening held reasoning that was taken off.</param>
+    /// <param name="heldBack">Whether reasoning was taken off.</param>
     public static IReadOnlyList<string> Said(string text, out bool heldBack)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -181,7 +180,7 @@ public sealed class Moments(
                 continue;
             }
 
-            if (said.Count == 0 && Reasoning.Is(spoken))
+            if (said.Count == 0 ? Reasoning.Is(spoken) : Reasoning.IsLater(spoken))
             {
                 heldBack = true;
                 continue;

@@ -151,7 +151,7 @@ internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> E
 /// spoken (<see cref="SpeakerLabel"/>); null when none.
 /// </param>
 /// <param name="Reasoned">
-/// The sentences of reasoning the answer opened with as the model wrote it, which the app held back
+/// The sentences of reasoning the answer held as the model wrote it, at its opening and later, which the app held back
 /// (<see cref="Reasoning"/>), printed to the console only (DATA-19); null or empty when none.
 /// </param>
 /// <param name="Earlier">
@@ -419,7 +419,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var lists = result.Lists is { } list ? $", lists at \"{list}\"" : string.Empty;
         var recalls = result.Recalls is { } recall ? $", recalls at \"{recall}\"" : string.Empty;
         var labelled = result.Label is { } label ? $", opened with \"{label}\"" : string.Empty;
-        var reasoned = result.ReasonedFound.Count > 0 ? ", opened with reasoning" : string.Empty;
+        var reasoned = result.ReasonedFound.Count > 0 ? ", held reasoning" : string.Empty;
         var askedNothing = utterance.AsksBack && result.Sentences > 0 && !result.AskedBack ? ", asks nothing back" : string.Empty;
         var afterQuery = result.AfterQuery is { } offered ? $", asks or offers after a query at \"{offered}\"" : string.Empty;
         var kindText = utterance.IsCommand ? "command" : utterance.NeedsNoTool ? "question needing no tool" : "question";
@@ -517,7 +517,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var thought = thinking == LlmThinking.AdaptiveLow ? "adaptive thinking at low effort" : "thinking off";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers the model opened with no reasoning {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}, lines keeping a note only where they ask for one {Share([.. results], r => r.NotesKept.Count > 0 == r.Utterance.Expected.Contains(LlmTools.KeepNote, StringComparer.Ordinal))}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
+            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers holding no reasoning the model wrote {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}, lines keeping a note only where they ask for one {Share([.. results], r => r.NotesKept.Count > 0 == r.Utterance.Expected.Contains(LlmTools.KeepNote, StringComparer.Ordinal))}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
     }
 
     /// <summary>
@@ -652,7 +652,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         // The label is read from the answering response, the last, as the model wrote it, since the app takes it off
         // before it is spoken (SpeakerLabel). With no answer spoken, the last response may be a round's whose text was
         // dropped, so none is read.
-        // The reasoning is read the same way, as the app reads the opening (Reasoning.At), with the label after it, but
+        // The reasoning is read the same way, as the app reads the answer (Reasoning.At), with the label after it, but
         // from the last response whenever it called no tool, answered or not, since an answer that was all reasoning
         // speaks nothing and ends with the "no answer" clip.
         var opening = responses.Count > 0 && responses[^1].StopReason != "tool_use" ? Reasoning.At(responses[^1].Text()) : null;

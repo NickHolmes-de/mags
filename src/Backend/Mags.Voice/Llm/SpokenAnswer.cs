@@ -8,7 +8,7 @@ namespace Mags.Voice.Llm;
 /// An exchange's answer as it streams in, split into sentences, each queued to be spoken unchecked (docs/voice-llm-checking.md "Checking the Answer"). In a
 /// round that may yet call a tool, the sentences wait for the response's end, so that no preamble is spoken; in the
 /// last round, which can call none, each is spoken as it is complete. A speaker's label and the reasoning the answer
-/// opens with are not spoken (<see cref="SpeakerLabel"/>, <see cref="Reasoning"/>).
+/// holds are not spoken (<see cref="SpeakerLabel"/>, <see cref="Reasoning"/>).
 /// </summary>
 /// <param name="say">Queues what the player hears.</param>
 /// <param name="exchange">
@@ -30,7 +30,7 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
     /// <summary>The sentences spoken.</summary>
     public int Sentences { get; private set; }
 
-    /// <summary>The sentences of reasoning the answer opened with, held back.</summary>
+    /// <summary>The sentences of reasoning held back, at the answer's opening and later.</summary>
     public int HeldBack { get; private set; }
 
     /// <summary>Takes a piece of the text as it streams in.</summary>
@@ -75,10 +75,10 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
     private void Speak(string sentence)
     {
         // The answer never names its speaker: a label it opens with is taken off, and a sentence that was only the
-        // label is not spoken (SpeakerLabel). Nor does it speak the model's reasoning: each sentence of it the answer
-        // opens with is held back (Reasoning). The sentence after either is read as the opening again, since the model
-        // often labels what it says after its reasoning. Only the opening is read, as measure-llm reads it
-        // (Reasoning.At).
+        // label is not spoken (SpeakerLabel). Nor does it speak the model's reasoning: each sentence of it is held back
+        // (Reasoning). The sentence after either is read as the opening again, since the model
+        // often labels what it says after its reasoning. A later sentence is held back by the narrower rule, which leaves
+        // "the player" spoken, as measure-llm reads it (Reasoning.At).
         if (_opening)
         {
             sentence = SpeakerLabel.Off(sentence).Trim();
@@ -94,6 +94,11 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
             }
 
             _opening = false;
+        }
+        else if (Reasoning.IsLater(sentence))
+        {
+            HeldBack++;
+            return;
         }
 
         Sentences++;

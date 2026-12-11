@@ -164,6 +164,15 @@ public sealed class MomentsTests : IDisposable
     }
 
     [Fact]
+    public void Said_ALaterSentenceOfReasoning_IsTakenOff_ButNotOneNamingThePlayer()
+    {
+        var said = Moments.Said("Home again. No query needed for that. The player's earned a bevvy.", out var heldBack);
+
+        Assert.Equal(["Home again.", "The player's earned a bevvy."], said);
+        Assert.True(heldBack);
+    }
+
+    [Fact]
     public async Task Open_ARequestThatFails_IsSilence_WithNoClip()
     {
         _llm.Fail(LlmFailure.Failed, 529);

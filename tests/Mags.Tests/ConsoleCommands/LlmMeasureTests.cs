@@ -356,7 +356,7 @@ public sealed class LlmMeasureTests : IDisposable
         Assert.StartsWith("  query, ", lines[4], StringComparison.Ordinal);
         Assert.Equal("  recalls: \"As we discussed, the one you fly.\"", lines[5]);
         var printed = _output.ToString();
-        Assert.Contains("answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) 2 of 3, answers recalling no earlier exchange, or after earlier words alone no earlier answer, 2 of 3, follow-ups sent with the words before them -, questions to ask back about asked back -, their follow-ups sent with the question back -, answers after a query asking and offering nothing 1 of 1, answers the model opened with no speaker's label 3 of 3, answers the model opened with no reasoning 3 of 3, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, 1 of 3", printed, StringComparison.Ordinal);
+        Assert.Contains("answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) 2 of 3, answers recalling no earlier exchange, or after earlier words alone no earlier answer, 2 of 3, follow-ups sent with the words before them -, questions to ask back about asked back -, their follow-ups sent with the question back -, answers after a query asking and offering nothing 1 of 1, answers the model opened with no speaker's label 3 of 3, answers holding no reasoning the model wrote 3 of 3, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, 1 of 3", printed, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -380,29 +380,33 @@ public sealed class LlmMeasureTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_CountsTheReasoningTheModelOpenedWith_AndPrintsItAsHeldBack()
+    public async Task Run_CountsTheReasoningTheModelWrote_AndPrintsItAsHeldBack()
     {
         var set = LlmMeasure.ReadSet(
         [
             "question | none | what's your favourite ship to fly",
             "question | none | testing, testing",
             "question | none | what can you do",
+            "question | none | what's the best ship in the verse",
         ]);
         _llm.Answer("This is opinion, so no query is needed. Mags: The Cutlass, every time.");
         _llm.Answer("The player is checking the mic.");
-        _llm.Answer("I keep the books and the charts.");
+        _llm.Answer("I keep the books and the charts. I know how the player and the crew are holding up.");
+        _llm.Answer("The Cutlass, every time. No query needed for an opinion like that.");
 
         var results = await new LlmMeasure(_llm, _keys, TimeProvider.System, _output, printAnswers: true).RunAsync(set, TestContext.Current.CancellationToken);
 
         Assert.Equal(["This is opinion, so no query is needed."], results[0].ReasonedFound);
         Assert.Equal(["The player is checking the mic."], results[1].ReasonedFound);
         Assert.Empty(results[2].ReasonedFound);
+        Assert.Equal(["No query needed for an opinion like that."], results[3].ReasonedFound);
         var lines = _output.ToString().Split(Environment.NewLine);
-        Assert.EndsWith("\"what's your favourite ship to fly\" -> , opened with \"Mags:\", opened with reasoning", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith("\"what's your favourite ship to fly\" -> , opened with \"Mags:\", held reasoning", lines[0], StringComparison.Ordinal);
         Assert.Equal("  held back: \"This is opinion, so no query is needed.\"", lines[1]);
         Assert.Equal("  said: \"The Cutlass, every time.\"", lines[2]);
-        Assert.Contains("\"testing, testing\" -> , opened with reasoning", lines[3], StringComparison.Ordinal);
-        Assert.Contains("answers the model opened with no reasoning 1 of 3", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"testing, testing\" -> , held reasoning", lines[3], StringComparison.Ordinal);
+        Assert.Contains("  said: \"The Cutlass, every time.\"", _output.ToString().Split("best ship")[1], StringComparison.Ordinal);
+        Assert.Contains("answers holding no reasoning the model wrote 1 of 4", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

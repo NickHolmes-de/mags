@@ -119,8 +119,11 @@ public sealed class AnswersTests : IDisposable
     [InlineData(new[] { "The player is checking", " the mic. No query needed. Loud and clear." }, new[] { "Loud and clear." })]
     [InlineData(new[] { "Mags here. The player is checking the mic. Loud and clear." }, new[] { "Loud and clear." })]
     [InlineData(new[] { "Mags: The query found 41,000 aUEC. That's mining." }, new[] { "The query found 41,000 aUEC.", "That's mining." })]
-    [InlineData(new[] { "Loud and clear. No query needed for that." }, new[] { "Loud and clear.", "No query needed for that." })]
-    public async Task Ask_AnAnswerOpeningWithReasoning_IsSpokenWithout(string[] pieces, string[] sentences)
+    [InlineData(new[] { "I'll keep it short and in character. Loud and clear. No query", " needed for that." }, new[] { "Loud and clear." })]
+    [InlineData(new[] { "Loud and clear. Want me to query the books?" }, new[] { "Loud and clear.", "Want me to query the books?" })]
+    [InlineData(new[] { "Loud and clear. I know how the player is holding up." }, new[] { "Loud and clear.", "I know how the player is holding up." })]
+    [InlineData(new[] { "Loud and clear. The query found 41,000 aUEC." }, new[] { "Loud and clear.", "The query found 41,000 aUEC." })]
+    public async Task Ask_AnAnswerHoldingReasoning_IsSpokenWithout(string[] pieces, string[] sentences)
     {
         _llm.AnswerInPieces(pieces);
 
