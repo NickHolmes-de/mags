@@ -68,9 +68,14 @@ public static class PhraseTable
     /// The prompt for the speech-to-text: every phrase, the words of the variants no phrase has, the whole phrases and
     /// the game's names, so that a new phrase is in it (docs/voice-commands.md "Matching").
     /// </summary>
-    public static string Prompt { get; } = BuildPrompt();
+    public static string Prompt { get; } = PromptWith(GameNames);
 
-    private static string BuildPrompt()
+    /// <summary>
+    /// The prompt's phrases and the words of the variants, followed by <paramref name="names"/>, so that
+    /// <c>voice measure-names</c> builds each candidate as the app's own prompt is built (docs/voice-listening.md
+    /// "Measuring the Names Heard").
+    /// </summary>
+    public static string PromptWith(IEnumerable<string> names)
     {
         var phrases = Commands.Select(c => c.Phrase)
             .Concat(Confirmations.Select(c => c.Phrase))
@@ -80,6 +85,6 @@ public static class PhraseTable
         var extra = Commands.SelectMany(c => c.Variants)
             .SelectMany(v => v.Split(' '))
             .Where(known.Add);
-        return string.Join(", ", phrases.Concat(extra).Concat(GameNames)) + ".";
+        return string.Join(", ", phrases.Concat(extra).Concat(names)) + ".";
     }
 }

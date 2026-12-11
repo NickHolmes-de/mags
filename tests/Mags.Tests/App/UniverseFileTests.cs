@@ -249,6 +249,23 @@ public sealed class UniverseFileTests : IDisposable
     }
 
     [Fact]
+    public void ReadShips_GivesEachStockShipsNameAndMaker()
+    {
+        var path = UniverseFile.PathFor(_folder, "LIVE");
+        ExtractedShip[] ships =
+        [
+            new("ANVL_Asgard", "Anvil Asgard", true, "Spaceship", "Anvil Aerospace", null, null, null, null, null, null, null, null, null, null, null, null, []),
+            new("ANVL_Asgard_Collector", "Anvil Asgard", false, "Spaceship", "Anvil Aerospace", null, null, null, null, null, null, null, null, null, null, null, null, []),
+            new("XNAA_Nameless", "Nameless", true, null, null, null, null, null, null, null, null, null, null, null, null, null, null, []),
+        ];
+        UniverseFile.Write(path, TestPlaces.Store(), ships: ships);
+
+        var read = UniverseFile.ReadShips(path);
+
+        Assert.Equal([new UniverseShip("Asgard", "Anvil Aerospace"), new UniverseShip("Nameless", null)], read.OrderBy(ship => ship.Ship, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Write_TheContracts_FillsTheirSevenTables()
     {
         var path = UniverseFile.PathFor(_folder, "LIVE");

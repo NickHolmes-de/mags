@@ -133,6 +133,17 @@ internal static partial class WhisperMethods
     [LibraryImport(Whisper, EntryPoint = "whisper_full_get_segment_text")]
     public static partial nint SegmentText(nint context, int segment);
 
+    /// <summary>
+    /// The tokens of <paramref name="text"/>, as <c>whisper_full</c> tokenises its initial prompt: their count, or its
+    /// negative when <paramref name="tokens"/> is too short for them.
+    /// </summary>
+    [LibraryImport(Whisper, EntryPoint = "whisper_tokenize", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int Tokenize(nint context, string text, Span<int> tokens, int maxTokens);
+
+    /// <summary>The model's text context; <c>whisper_full</c> keeps at most half of it of a prompt.</summary>
+    [LibraryImport(Whisper, EntryPoint = "whisper_n_text_ctx")]
+    public static partial int TextContext(nint context);
+
     [LibraryImport(Whisper, EntryPoint = "whisper_free")]
     public static partial void Free(nint context);
 

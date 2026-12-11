@@ -12,7 +12,7 @@ namespace Mags.Voice.Native;
 /// no token of what was said is written anywhere (DATA-19).
 /// </summary>
 /// <remarks>Not thread-safe: <see cref="Recogniser"/> hands it one clip at a time.</remarks>
-internal sealed class WhisperSpeechToText : ISpeechToText
+internal sealed class WhisperSpeechToText : ISpeechToText, ISpeechTrial
 {
     /// <summary>The encoder's context for 15 seconds of audio, the longest clip (DATA-14).</summary>
     public const int AudioContext = 750;
@@ -64,13 +64,46 @@ internal sealed class WhisperSpeechToText : ISpeechToText
             : new WhisperSpeechToText(context);
     }
 
-    public string Transcribe(ReadOnlySpan<float> samples)
+    public string Transcribe(ReadOnlySpan<float> samples) => Transcribe(samples, _prompt);
+
+    /// <summary>Half the model's text context, the most of a prompt <c>whisper_full</c> keeps.</summary>
+    public int PromptLimit
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_context == 0, this);
+            return WhisperMethods.TextContext(_context) / 2;
+        }
+    }
+
+    public int Tokens(string prompt)
+    {
+        ObjectDisposedException.ThrowIf(_context == 0, this);
+        Span<int> tokens = new int[1024];
+        var count = WhisperMethods.Tokenize(_context, prompt, tokens, tokens.Length);
+        return Math.Abs(count);
+    }
+
+    public string Transcribe(ReadOnlySpan<float> samples, string prompt)
+    {
+        var text = Marshal.StringToCoTaskMemUTF8(prompt);
+        try
+        {
+            return Transcribe(samples, text);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(text);
+        }
+    }
+
+    private string Transcribe(ReadOnlySpan<float> samples, nint prompt)
     {
         ObjectDisposedException.ThrowIf(_context == 0, this);
         var parameters = WhisperMethods.FullDefaultParams(WhisperMethods.SamplingGreedy);
         parameters.NThreads = Threads;
         parameters.AudioCtx = AudioContext;
-        parameters.InitialPrompt = _prompt;
+        parameters.InitialPrompt = prompt;
         parameters.Language = _language;
         parameters.DetectLanguage = 0;
         parameters.Translate = 0;

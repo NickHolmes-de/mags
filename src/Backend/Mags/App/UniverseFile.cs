@@ -315,6 +315,35 @@ internal static class UniverseFile
     });
 
     /// <summary>
+    /// The stock ships of the file at <paramref name="path"/>, each by its name as the ledger speaks it and its maker,
+    /// for <c>voice measure-names</c> (docs/voice-listening.md "Measuring the Names Heard"): the header read first, then
+    /// <c>ships</c>, checked as a table. A ship with no name is left out.
+    /// </summary>
+    /// <exception cref="FileNotFoundException">There is no file.</exception>
+    /// <exception cref="InvalidDataException">The file is refused.</exception>
+    /// <exception cref="SqliteLoadException">SQLite's DLL can't be loaded.</exception>
+    public static IReadOnlyList<UniverseShip> ReadShips(string path) => OnCopy(Bytes(path), (connection, schema) =>
+    {
+        Header(connection, schema);
+        return Refusing(() =>
+        {
+            RequireTable(connection, schema, StoreTables.Ships.Name);
+            var ships = new List<UniverseShip>();
+            using var read = connection.Prepare(
+                $"SELECT ship, manufacturer FROM {Quoted(schema)}.{StoreTables.Ships.Name} WHERE stock = '{StoreTables.Yes}'");
+            while (read.Step())
+            {
+                if (read.GetText(0) is { } ship)
+                {
+                    ships.Add(new UniverseShip(ship, read.GetText(1)));
+                }
+            }
+
+            return (IReadOnlyList<UniverseShip>)ships;
+        });
+    });
+
+    /// <summary>
     /// The header of the file in <paramref name="schema"/> on <paramref name="connection"/>: <c>header</c> checked as a
     /// table, then its format read alone, then its other fields. Nothing else of the file is read.
     /// </summary>
@@ -491,3 +520,6 @@ internal static class UniverseFile
 /// <param name="Build">The build, <c>build_manifest.id</c>'s <c>RequestedP4ChangeNum</c>, which <c>Game.log</c> names.</param>
 /// <param name="BuiltAt">When the file was built.</param>
 internal sealed record UniverseHeader(int Format, string Channel, string Branch, string Version, string Build, DateTimeOffset BuiltAt);
+
+/// <summary>A stock ship of the universe's file: its name as the ledger speaks it (<c>ships.ship</c>) and its maker, null where it has none.</summary>
+internal sealed record UniverseShip(string Ship, string? Manufacturer);

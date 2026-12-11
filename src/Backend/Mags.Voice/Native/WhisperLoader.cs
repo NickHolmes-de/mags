@@ -10,7 +10,13 @@ namespace Mags.Voice.Native;
 /// <param name="modelPath">Where the player placed the model.</param>
 public sealed class WhisperLoader(string libraryFolder, string modelPath) : ISpeechLoader
 {
-    public ISpeechToText Load()
+    public ISpeechToText Load() => LoadModel();
+
+    /// <summary>The same load, with the prompt given at each clip, for <c>voice measure-names</c>.</summary>
+    /// <exception cref="SpeechLoadException">A file is missing or not the one pinned, or the model failed to load.</exception>
+    public ISpeechTrial LoadTrial() => LoadModel();
+
+    private WhisperSpeechToText LoadModel()
     {
         SpeechFiles.Check(libraryFolder, modelPath);
         try

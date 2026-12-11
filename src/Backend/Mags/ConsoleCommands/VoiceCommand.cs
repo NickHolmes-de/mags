@@ -5,7 +5,10 @@ using Mags.App.Native;
 using Mags.Game.Bindings;
 using Mags.Game.Input;
 using Mags.Keys;
+using Mags.Ledger;
 using Mags.Logging;
+using Mags.Places;
+using Mags.Store.Sqlite;
 using Mags.Voice.Audio;
 using Mags.Voice.Buttons;
 using Mags.Voice.Llm;
@@ -22,7 +25,8 @@ namespace Mags.ConsoleCommands;
 /// logged. The choice takes effect at once in the running app, which sees the settings change. <c>voice mute-key</c>
 /// sets up the chat's mute key (<see cref="MuteKeyCommand"/>). <c>voice clips</c> makes the prerecorded clips, <c>voice
 /// test-speech</c> plays one and speaks a made-up answer (docs/voice-speaking.md "The Clips"), <c>voice measure</c>
-/// measures the models (<see cref="VoiceMeasure"/>), and <c>voice lexicon-gaps</c> counts the words neither lexicon
+/// measures the models (<see cref="VoiceMeasure"/>), <c>voice measure-names</c> the names the speech model hears
+/// (<see cref="NameHearing"/>), and <c>voice lexicon-gaps</c> counts the words neither lexicon
 /// holds (<see cref="LexiconGaps"/>).
 /// </summary>
 internal static class VoiceCommand
@@ -113,6 +117,30 @@ internal static class VoiceCommand
             TimeSpan.FromSeconds(Math.Clamp(parse.GetValue(idleOption), 1, 600)),
             Math.Clamp(parse.GetValue(repeatsOption), 1, 50)))));
 
+        var clipsOption = new Option<string?>("--clips") { HelpName = "folder", Description = "A folder of your own clips, outside any git working copy: each a 16 kHz mono 16-bit WAV file with a .txt beside it of the words said, the name in square brackets, or a phrase." };
+        var namesOption = new Option<int>("--names") { Description = "The most names of each source said in the voice's clips, from 1 to 100.", DefaultValueFactory = _ => 15 };
+        namesOption.Validators.Add(result =>
+        {
+            if (result.GetValueOrDefault<int>() is < 1 or > 100)
+            {
+                result.AddError("--names must be from 1 to 100.");
+            }
+        });
+        var measureNames = new Command("measure-names", "Hear the same clips under each candidate prompt of names, and count the names heard as spelt and the commands still matched (docs/voice-listening.md \"Measuring the Names Heard\").")
+        {
+            clipsOption,
+            namesOption,
+            modelOption,
+            voiceOption,
+            session.KeepOpen,
+        };
+        measureNames.SetAction((parse, cancellation) => session.RunAsync(parse, () => MeasureNamesAsync(
+            parse.GetValue(clipsOption),
+            parse.GetValue(namesOption),
+            parse.GetValue(modelOption),
+            parse.GetValue(voiceOption),
+            cancellation)));
+
         var sendOption = new Option<bool>("--send") { Description = "Send the mute key once, 5 seconds from now, so that the voice chat can record it." };
         var testOption = new Option<bool>("--test") { Description = "Hold the mute key for 5 seconds, so that the voice chat's mute icon shows it works." };
         var muteKey = new Command("mute-key", "Check the voice chat's mute key against the game's bindings and offer a free one, or send or hold it to set the chat up.")
@@ -187,7 +215,7 @@ internal static class VoiceCommand
         };
         lexiconGaps.SetAction((parse, cancellation) => session.RunAsync(parse, () => LexiconGaps.RunNowAsync(parse.GetValue(listOption), cancellation)));
 
-        return new Command(Name, "Pick or forget the push-to-talk buttons, set up the chat's mute key, pick where the app speaks, and make, test and measure what the app hears and says.") { pick, clear, check, muteKey, playback, clips, testSpeech, measure, measureLlm, lexiconGaps };
+        return new Command(Name, "Pick or forget the push-to-talk buttons, set up the chat's mute key, pick where the app speaks, and make, test and measure what the app hears and says.") { pick, clear, check, muteKey, playback, clips, testSpeech, measure, measureNames, measureLlm, lexiconGaps };
     }
 
     /// <summary>
@@ -323,6 +351,59 @@ internal static class VoiceCommand
         var speech = new WhisperLoader(AppContext.BaseDirectory, model is null ? Path.Combine(AppFolder.Path, SpeechFiles.Model.Name) : Path.GetFullPath(model));
         var voice = voiceFolder is null ? Voice() : new SherpaLoader(AppContext.BaseDirectory, Path.GetFullPath(voiceFolder));
         return new VoiceMeasure(speech, voice, new CurrentProcessGauge(), TimeProvider.System, Thread.Sleep, Console.Out).Run(clip, idle, repeats);
+    }
+
+    /// <summary>
+    /// Runs <see cref="NameHearing"/> on the published DLLs, the player's models, the universe's files and the ledger.
+    /// A universe's file or a ledger that can't be read offers no names, with a note. Exits as it does, or 1 for a
+    /// folder of clips it refuses.
+    /// </summary>
+    private static async Task<int> MeasureNamesAsync(string? clipsFolder, int perSource, string? model, string? voiceFolder, CancellationToken cancellation)
+    {
+        IReadOnlyList<HearingClip> own = [];
+        if (clipsFolder is not null)
+        {
+            if (NameHearing.ReadOwn(clipsFolder, Console.Out) is not { } read)
+            {
+                return 1;
+            }
+
+            own = read;
+        }
+
+        var ships = new List<UniverseShip>();
+        var stores = new List<PlaceStore>();
+        foreach (var path in UniverseFile.Paths(AppFolder.Path))
+        {
+            try
+            {
+                ships.AddRange(UniverseFile.ReadShips(path));
+                stores.Add(UniverseFile.Read(path));
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or SqliteLoadException or SqliteException)
+            {
+                Console.Out.WriteLine($"The game's data can't be read: {e.GetType().Name}.");
+            }
+        }
+
+        if (stores.Count == 0)
+        {
+            Console.Out.WriteLine($"No game data, so no maker, ship or place is offered: build it with \"mags {GameDataCommand.UpdateCommand}\".");
+        }
+
+        IReadOnlyList<LedgerRecord> records = [];
+        try
+        {
+            records = (await LedgerFile.ReadAsync(Path.Combine(AppFolder.Path, LedgerFile.FileName), Task.Delay, cancellation)).Records;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Out.WriteLine($"The ledger can't be read, so none of your ships or stops is offered: {e.GetType().Name}.");
+        }
+
+        var speech = new WhisperLoader(AppContext.BaseDirectory, model is null ? Path.Combine(AppFolder.Path, SpeechFiles.Model.Name) : Path.GetFullPath(model));
+        var voice = voiceFolder is null ? Voice() : new SherpaLoader(AppContext.BaseDirectory, Path.GetFullPath(voiceFolder));
+        return new NameHearing(speech.LoadTrial, voice, TimeProvider.System, Console.Out).Run(NameSets.Gather(ships, stores, records), own, perSource, cancellation);
     }
 
     /// <summary>The made-up answer <c>test-speech</c> speaks: figures, a ship, a stop and the game's own words.</summary>
