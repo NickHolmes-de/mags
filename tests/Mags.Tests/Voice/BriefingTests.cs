@@ -71,6 +71,86 @@ public sealed class BriefingTests
         Assert.Empty((BriefingFacts.None with { Description = "An entry." }).Names);
     }
 
+    private static readonly SessionEvents FullSession = new(
+        new SessionRun(SessionActivity.Contract, GameName.Of("Cutlass Black"), SessionOutcome.Profit),
+        GameName.Of("Lorville"),
+        new SessionLoss(GameName.Of("Cutlass Black"), SessionLossReason.Combat),
+        Died: true);
+
+    [Fact]
+    public void Briefing_WithASession_PutsItAfterTheShip_AndBeforeTheNote()
+    {
+        var briefing = LlmAllowList.Briefing(Everything, new StateNow([new(StateNoteField.HeartRate, StateNoteBand.High)], Situation.InFlight, FullSession));
+
+        Assert.Equal(
+            "At \"Everus Harbor\", on \"Hurston\", in \"Stanton\". Its entry on the charts: \"A station in orbit of Hurston.\" " +
+            "The charts may be out of date. Aboard \"Cutlass Black\". " +
+            "This session's last run: a contract aboard \"Cutlass Black\", closed in profit. " +
+            "Last stop this session: \"Lorville\". Ship lost this session: \"Cutlass Black\", in combat. The player died this session. " +
+            "Not well now: heart rate high. Now: in flight.",
+            briefing);
+    }
+
+    [Fact]
+    public void Briefing_ASessionWithNothingYet_AddsNothing()
+    {
+        Assert.Null(LlmAllowList.Briefing(BriefingFacts.None, StateNow.None with { Session = SessionEvents.None }));
+        Assert.Equal("Now: on foot.", LlmAllowList.Briefing(BriefingFacts.None, new StateNow([], Situation.OnFoot, SessionEvents.None)));
+    }
+
+    [Fact]
+    public void SessionLines_EachEventAlone_IsItsOwnLine()
+    {
+        Assert.Equal("This session's last run: a trade run, closed at a loss.",
+            SessionTable.Lines(SessionEvents.None with { LastRun = new(SessionActivity.Trade, null, SessionOutcome.Loss) }, null));
+        Assert.Equal("This session's last run: mining aboard \"Prospector\", closed even.",
+            SessionTable.Lines(SessionEvents.None with { LastRun = new(SessionActivity.Mining, GameName.Of("Prospector"), SessionOutcome.Even) }, null));
+        Assert.Equal("Last stop this session: \"Lorville\".", SessionTable.Lines(SessionEvents.None with { LastStop = GameName.Of("Lorville") }, null));
+        Assert.Equal("Ship lost this session: a ship.", SessionTable.Lines(SessionEvents.None with { Loss = new(null, null) }, null));
+        Assert.Equal("Ship lost this session: \"Cutlass Black\", by self-destruct.",
+            SessionTable.Lines(SessionEvents.None with { Loss = new(GameName.Of("Cutlass Black"), SessionLossReason.SelfDestruct) }, null));
+        Assert.Equal("The player died this session.", SessionTable.Lines(SessionEvents.None with { Died = true }, null));
+    }
+
+    [Fact]
+    public void SessionLines_TheLastStopWhereThePlayerIs_IsLeftOut() =>
+        Assert.Null(SessionTable.Lines(SessionEvents.None with { LastStop = GameName.Of("Lorville") }, GameName.Of("Lorville")));
+
+    [Fact]
+    public void SessionLines_NoSession_IsNull() =>
+        Assert.Null(SessionTable.Lines(null, null));
+
+    [Fact]
+    public void SessionLines_EveryWordOfTheTables_IsCovered()
+    {
+        Assert.All(Enum.GetValues<SessionActivity>(), activity => Assert.True(SessionTable.Activities.ContainsKey(activity)));
+        Assert.All(Enum.GetValues<SessionOutcome>(), outcome => Assert.True(SessionTable.Outcomes.ContainsKey(outcome)));
+        Assert.All(Enum.GetValues<SessionLossReason>(), reason => Assert.True(SessionTable.Reasons.ContainsKey(reason)));
+    }
+
+    [Fact]
+    public void SessionLines_TheLongest_FitTheBound_AndHoldNoDigit()
+    {
+        var name = GameName.Of(new string('n', 200));
+        var session = new SessionEvents(new SessionRun(SessionActivity.Contract, name, SessionOutcome.Profit), name, new SessionLoss(name, SessionLossReason.CriticalFailure), Died: true);
+
+        var lines = SessionTable.Lines(session, null)!;
+
+        Assert.True(lines.Length <= SessionTable.Longest);
+        Assert.DoesNotContain(lines, char.IsAsciiDigit);
+    }
+
+    [Fact]
+    public void SessionLines_AQuoteInAName_CannotCloseItsQuotes() =>
+        Assert.Equal("Last stop this session: \"The 'Stop'\".", SessionTable.Lines(SessionEvents.None with { LastStop = GameName.Of("The \"Stop\"") }, null));
+
+    [Fact]
+    public void SessionNames_HoldEachNameWritten_AndNoLastStopWhereThePlayerIs()
+    {
+        Assert.Equal(["Cutlass Black", "Lorville", "Cutlass Black"], FullSession.Names(null));
+        Assert.Equal(["Cutlass Black", "Cutlass Black"], FullSession.Names(GameName.Of("Lorville")));
+    }
+
     [Fact]
     public void ReadBriefing_TheMadeUpStore_GivesWhereTheEntryAndTheShip_AndNothingElseOfNow()
     {

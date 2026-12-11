@@ -15,13 +15,14 @@ public static class LlmAllowList
 {
     /// <summary>
     /// The briefing of the moment for the first message (docs/voice-llm-briefing.md "The Briefing"): the store's lines
-    /// (<see cref="BriefingTable.Lines"/>), then the state note and the situation, each only when known, holding no
-    /// number; null with none of them.
+    /// (<see cref="BriefingTable.Lines"/>), what has happened this session (<see cref="SessionTable.Lines"/>), then the
+    /// state note and the situation, each only when known, holding no number; null with none of them.
     /// </summary>
     public static string? Briefing(BriefingFacts facts, StateNow state)
     {
+        ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(state);
-        var parts = new[] { BriefingTable.Lines(facts), StateNote(state.Items), Situation(state.Situation) }.OfType<string>().ToList();
+        var parts = new[] { BriefingTable.Lines(facts), SessionTable.Lines(state.Session, facts.Place), StateNote(state.Items), Situation(state.Situation) }.OfType<string>().ToList();
         return parts.Count == 0 ? null : string.Join(" ", parts);
     }
 

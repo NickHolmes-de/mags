@@ -134,7 +134,16 @@ internal sealed record ShipNow(
 /// Works the situation out from the ship just read, null with no stream (<see cref="SituationWatch.Of"/>); called on the
 /// dispatcher. None when not given.
 /// </param>
-internal sealed class ReadingQueries(Action<Action> post, Func<PlayerNow?> player, Func<ShipNow?> ship, Func<ShipNow?, Situation?>? situation = null) : IGameReadings
+/// <param name="session">
+/// Reads what has happened this session (<see cref="SessionNow.ReadAsync"/>), beside the dispatcher's read; none when not
+/// given. One that fails gives none, and the note and the situation still come.
+/// </param>
+internal sealed class ReadingQueries(
+    Action<Action> post,
+    Func<PlayerNow?> player,
+    Func<ShipNow?> ship,
+    Func<ShipNow?, Situation?>? situation = null,
+    Func<CancellationToken, Task<SessionEvents?>>? session = null) : IGameReadings
 {
     /// <summary>The note with no ship seated: <c>trip_fuel</c>'s reason, so that the two never word it apart.</summary>
     public const string NoShipNote = NowAdapter.NoShipNote;
@@ -142,15 +151,40 @@ internal sealed class ReadingQueries(Action<Action> post, Func<PlayerNow?> playe
     public const string LandedNote = "landed";
     public const string NoReadingNote = "no reading at this burn";
 
-    /// <summary>The note's items and the situation, by one read on the dispatcher, from one reading of the ship.</summary>
-    public Task<StateNow> StateNoteAsync(CancellationToken cancellation) =>
-        OnDispatcherAsync(
+    /// <summary>
+    /// The note's items and the situation, by one read on the dispatcher, from one reading of the ship; and what has
+    /// happened this session, read at once beside it.
+    /// </summary>
+    public async Task<StateNow> StateNoteAsync(CancellationToken cancellation)
+    {
+        var events = SessionAsync(cancellation);
+        var state = await OnDispatcherAsync(
             () =>
             {
                 var shipNow = ship();
                 return new StateNow(NoteItems(player(), shipNow), situation?.Invoke(shipNow));
             },
-            cancellation);
+            cancellation).ConfigureAwait(false);
+        return state with { Session = await events.ConfigureAwait(false) };
+    }
+
+    /// <summary>What has happened this session; none when not given, or when its read throws, so that the state still comes.</summary>
+    private async Task<SessionEvents?> SessionAsync(CancellationToken cancellation)
+    {
+        if (session is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await session(cancellation).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// What is out of its normal band in <paramref name="player"/> and <paramref name="ship"/>, by the bands' one table

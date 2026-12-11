@@ -514,7 +514,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     private async Task<MeasuredResult> RunOneAsync(MeasuredUtterance utterance, ExchangeBudget budget, FollowUps followUps, CancellationToken cancellation)
     {
         var earlier = followUps.Earlier();
-        var world = new MadeUpWorld(new StateNow(utterance.NoteItems, utterance.Situation));
+        var world = new MadeUpWorld(new StateNow(utterance.NoteItems, utterance.Situation, MadeUpWorld.Session));
         var queries = new List<StoreQueryRun>();
         using var store = new MadeUpStore(time, run => queries.Add(run));
         var counting = new CountingClient(client);
@@ -775,6 +775,18 @@ internal sealed class MadeUpWorld(StateNow? state = null) : IGameReadings
 {
     /// <summary>The made-up note and situation the set's line gives, read as the app reads its own.</summary>
     public Task<StateNow> StateNoteAsync(CancellationToken cancellation) => Task.FromResult(state ?? StateNow.None);
+
+    /// <summary>
+    /// The made-up session, as the app would read it from the made-up store's history (docs/voice-llm-briefing.md "This
+    /// Session"): today's last run, a contract in the Cutlass, closed in profit; the last stop, Everus
+    /// Harbor, where today's last leg arrived and the player is, so that the briefing leaves it out as the app would; and
+    /// the Cutlass lost in combat. No death, so that the situation each line gives stays its own.
+    /// </summary>
+    internal static SessionEvents Session { get; } = new(
+        new SessionRun(SessionActivity.Contract, GameName.Of("Cutlass Black"), SessionOutcome.Profit),
+        GameName.Of("Everus Harbor"),
+        new SessionLoss(GameName.Of("Cutlass Black"), SessionLossReason.Combat),
+        Died: false);
 
     /// <summary>
     /// The invented player, unrounded, which the made-up store's <c>player_now</c> reads: one field low, one unknown, the

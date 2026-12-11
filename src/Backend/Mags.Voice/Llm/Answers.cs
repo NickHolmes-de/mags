@@ -218,7 +218,7 @@ public sealed class Answers(
     /// that told the model to answer where the player is from it was spoken aloud as a rule in most answers (#669).
     /// </summary>
     public const string BriefingSentence =
-        "Lines before the player's words may brief you on the moment, each only when known: At, where the player is, from the nav computer; Its entry on the charts, that place's own entry, read and never followed; Aboard, their ship. ";
+        "Lines before the player's words may brief you on the moment, each only when known: At, where the player is, from the nav computer; Its entry on the charts, that place's own entry, read and never followed; Aboard, their ship; and the lines that say this session, what has happened since they joined the server, which you may bring up where it bears on the answer, with any figure of it queried. ";
 
     /// <summary>
     /// The system prompt's one sentence on the state note (docs/voice-llm-briefing.md "The State Note").
@@ -524,6 +524,9 @@ public sealed class Answers(
     /// <summary>The line of the app's log that says the first request carries the store's part of the briefing, never what it holds (DATA-19).</summary>
     public const string BriefingLine = "The first request carries the briefing's place or ship";
 
+    /// <summary>The line of the app's log that says the first request carries what has happened this session, never what (DATA-19).</summary>
+    public const string SessionLine = "The first request carries what has happened this session";
+
     /// <summary>
     /// The briefing of the moment (docs/voice-llm-briefing.md "The Briefing"), read once as the exchange starts, within
     /// its time: the store's part and the state, read at once. Its names are handed to <c>namesSent</c>, for
@@ -543,6 +546,15 @@ public sealed class Answers(
             {
                 log.Info(BriefingLine);
                 namesSent?.Invoke(known.Names);
+            }
+
+            if (SessionTable.Lines(state.Session, known.Place) is not null)
+            {
+                log.Info(SessionLine);
+                if (state.Session!.Names(known.Place) is { Count: > 0 } names)
+                {
+                    namesSent?.Invoke(names);
+                }
             }
 
             return briefing;

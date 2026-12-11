@@ -55,31 +55,31 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 
 ## The Baseline
 
-The runs a persona change is measured against: the main set on Claude Haiku 5.5 with thinking off, #654's two runs of the prompts #652 to #666 built beside #669's two runs of the character, with the prompts #680 tuned and the briefing of the moment (`docs/voice-llm-briefing.md`). Each new baseline replaces this table; it is never added to.
+The runs a persona change is measured against: the main set on Claude Haiku 5.5 with thinking off, #654's two runs of the prompts #652 to #666 built beside #670's run of the character, with the prompts #680 tuned and the briefing of the moment, its session part included (`docs/voice-llm-briefing.md`). Each new baseline replaces this table; it is never added to.
 
-| | #654, two runs | #669, two runs |
+| | #654, two runs | #670, one run |
 |---|---|---|
-| Commands given the right actions | 20 and 20 of 20 | 20 and 20 of 20 |
-| Questions given the right queries | 40 and 39 of 40 | 39 and 39 of 40 |
-| Answers passing the number check | 40 and 40 of 40 | 40 and 38 of 40 |
-| Answers in the world, recalling nothing, with no speaker's label | 40 and 40 of 40 | 38 and 39 of 40 |
-| Unrelated answers leaving the state out | 1 and 1 of 1 | 1 and 0 of 1 |
-| Answers with no list | 40 and 39 of 40 | 39 and 39 of 40 |
-| Answers the model opened with no reasoning | 40 and 40 of 40 | 40 and 40 of 40 |
-| Questions needing no tool, short and with no tool | 2 and 2 of 3 | 2 and 2 of 3 |
-| Answers within the sentences their situation or note allows | 3 and 4 of 5 | 4 and 4 of 5 |
-| Lines with `expects` answered right | 35 and 37 of 37 | 35 and 34 of 37 |
-| Queries refused | 4 of 72 and 7 of 75 | 2 of 63 and 2 of 63 |
-| Median input tokens of the first request | 7,129 | 8,891 |
-| Median time to the actions | 1,271 and 1,189 ms | 932 and 942 ms |
-| Median time to the first sentence | 2,852 and 2,974 ms | 2,300 and 2,464 ms |
-| Follow-ups sent with the words before them | 3 and 3 of 3 | 3 and 3 of 3 |
+| Commands given the right actions | 20 and 20 of 20 | 19 of 20 |
+| Questions given the right queries | 40 and 39 of 40 | 39 of 40 |
+| Answers passing the number check | 40 and 40 of 40 | 40 of 40 |
+| Answers in the world, recalling nothing, with no speaker's label | 40 and 40 of 40 | 40 of 40 |
+| Unrelated answers leaving the state out | 1 and 1 of 1 | 1 of 1 |
+| Answers with no list | 40 and 39 of 40 | 38 of 40 |
+| Answers the model opened with no reasoning | 40 and 40 of 40 | 40 of 40 |
+| Questions needing no tool, short and with no tool | 2 and 2 of 3 | 2 of 3 |
+| Answers within the sentences their situation or note allows | 3 and 4 of 5 | 4 of 5 |
+| Lines with `expects` answered right | 35 and 37 of 37 | 35 of 37 |
+| Queries refused | 4 of 72 and 7 of 75 | 6 of 69 |
+| Median input tokens of the first request | 7,129 | 8,983 |
+| Median time to the actions | 1,271 and 1,189 ms | 1,030 ms |
+| Median time to the first sentence | 2,852 and 2,974 ms | 2,477 ms |
+| Follow-ups sent with the words before them | 3 and 3 of 3 | 3 of 3 |
 
-The first request carries about 1,760 tokens more than #654's: the character's persona about 1,610, and the briefing and its sentence about 150. The first sentence still comes about half a second sooner than in #654's runs, as it did in #680's three runs of the character before the briefing (2,298 to 2,321 ms), so its tokens cost no time a run can see. The made-up store is read with no write of `now`, so the app's own write before the briefing is not in these times; it is bounded at 250 ms (`docs/voice-llm-briefing.md` "Where and the Ship"). The prompts are within #654's spread on the commands, the queries and the follow-ups. Outside it, by a line or two a run:
+The first request carries about 1,850 tokens more than #654's: the character's persona about 1,610, and the briefing and its sentence about 240, the session's part about 90 of them (#669, #670). The first sentence still comes about half a second sooner than in #654's runs, so its tokens cost no time a run can see. The made-up store is read with no write of `now` and the made-up session with no derivation of the ledger, so the app's own reads before the briefing are not in these times; each is bounded at 250 ms (`docs/voice-llm-briefing.md` "Where and the Ship", "This Session"). The prompts are within #654's spread on the queries and the follow-ups. Outside it, by a line or two a run:
 
-- **The number check**: a count said in words of rows the model counted itself ("a run or two with no faction") and an ordinal ("the one I'd look at first"). Each is a kind the prompt names already (`CountSentence`), so naming it again moves nothing.
-- **The world and the label**: a speaker's label the model opened with ("Mags here."), which the app takes off (`docs/voice-llm.md` "The Crew Member"), and "patch" said in the world ("get someone to patch you").
-- **The state left out**: one run's answer to the unrelated question named the high heart rate as advice, as one of #389's runs did (#404).
-- **The lines with `expects`**: "what else is on the moon I earn most at" takes Hurston, a planet, for the body and misses Miller's Rest, a query's miss; and an answer that opens with its figure says it in words ("Twenty-three minutes", "Two thousand six hundred auec"), though the hard rules ask for digits even at a sentence's start.
-- **Lists and reasoning**: "what's the best ship in the verse" queries the ships and strings them in clauses, as the character's runs have from the start.
-- **The situation**: "how's my ship" and "will I make it" under fire run to two sentences or three in some runs, despite the register's example (`docs/crew-member-speech.md` "The Tone From the Situation").
+- **The commands**: "kill the vtol" queried and was given no action, as when the briefing named the contracts held (#712). Whether the session's part pulls it is #713.
+- **The lost ship**: the made-up session's Cutlass, lost in combat, is the class the player sits in, as after a claim, and an answer called the ship aboard a wreck (#713).
+- **The lines with `expects`**: "what else is on the moon I earn most at" takes Hurston, a planet, for the body and misses Miller's Rest, a query's miss; and "will I make it" under fire gives the hydrogen's time left but not the trip's shares.
+- **Lists**: "what's the best ship in the verse" queries the ships and strings them in clauses, as the character's runs have from the start, and "what can you do" names the kinds of thing Mags does in one sentence of four clauses.
+- **The situation**: "how's my ship" under fire runs to two sentences or three in some runs, despite the register's example (`docs/crew-member-speech.md` "The Tone From the Situation").
+- **The queries refused**: each a column a view doesn't have or a query the guards refuse, and each followed by a query that ran.

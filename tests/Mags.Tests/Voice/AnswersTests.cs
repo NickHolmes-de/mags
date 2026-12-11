@@ -733,6 +733,43 @@ public sealed class AnswersTests : IDisposable
     }
 
     [Fact]
+    public async Task Ask_WithASession_SendsItAfterTheShip_LogsOnlyThatItDid_AndHandsOnItsNames()
+    {
+        _store.Briefing = AtEverus;
+        _readings.Session = new SessionEvents(
+            new SessionRun(SessionActivity.Contract, GameName.Of("Cutlass Black"), SessionOutcome.Loss),
+            GameName.Of("Lorville"),
+            null,
+            Died: true);
+        var named = new List<IReadOnlyList<string>>();
+        var answers = new Answers(_sender, _readings, new ExchangeBudget(TimeProvider.System), Say, (_, _) => { }, _time, _log, store: _store, namesSent: named.Add);
+        _llm.Answer("Rough day.");
+
+        await answers.AskAsync("how's it going", TestContext.Current.CancellationToken);
+
+        Assert.Contains(
+            "Aboard \"Cutlass Black\". This session's last run: a contract aboard \"Cutlass Black\", closed at a loss. Last stop this session: \"Lorville\". The player died this session. The player said:",
+            Assert.IsType<TextBlock>(_llm.Requests[0].Messages[0].Content[0].Value).Text,
+            StringComparison.Ordinal);
+        var log = _logText.ToString();
+        Assert.Contains(Answers.SessionLine, log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Lorville", log, StringComparison.Ordinal);
+        Assert.Equal([AtEverus.Names, _readings.Session.Names(AtEverus.Place)], named);
+    }
+
+    [Fact]
+    public async Task Ask_ASessionWithNothingYet_SendsNoLine_AndLogsNone()
+    {
+        _readings.Session = SessionEvents.None;
+        _llm.Answer("Nothing to say.");
+
+        await _answers.AskAsync("hello", TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("this session", Assert.IsType<TextBlock>(_llm.Requests[0].Messages[0].Content[0].Value).Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Answers.SessionLine, _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Ask_OnlyTheChartsDated_SendsThatLine_ButLogsNoPlaceOrShip_AndHandsOnNoNames()
     {
         _store.Briefing = BriefingFacts.None with { ChartsDated = true };

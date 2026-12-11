@@ -63,6 +63,9 @@ internal sealed class SituationWatch(TimeProvider time)
     /// <summary>The log's death line, at its time.</summary>
     public void Died(DateTimeOffset at) => _died = at;
 
+    /// <summary>The time of the log's last death line; null for none (docs/voice-llm-briefing.md "This Session").</summary>
+    public DateTimeOffset? LastDied => _died;
+
     /// <summary>
     /// A new balance: a rise is a credit, as the recorder records it. A balance unknown while the stream is up, as a
     /// frame without the <c>actor</c> part, is kept across, as the recorder counts a rise across it as a credit it saw.

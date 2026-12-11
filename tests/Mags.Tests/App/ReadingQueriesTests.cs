@@ -283,6 +283,33 @@ public sealed class ReadingQueriesTests
     }
 
     [Fact]
+    public async Task StateNote_GivesTheSession_ReadBesideIt()
+    {
+        var posted = new List<Action>();
+        var session = SessionEvents.None with { Died = true };
+        var readings = new ReadingQueries(posted.Add, () => null, () => null, session: _ => Task.FromResult<SessionEvents?>(session));
+
+        var asked = readings.StateNoteAsync(TestContext.Current.CancellationToken);
+        Assert.Single(posted)();
+
+        Assert.Same(session, (await asked).Session);
+    }
+
+    [Fact]
+    public async Task StateNote_ASessionReadThatThrows_GivesNoSession_ButStillTheState()
+    {
+        var posted = new List<Action>();
+        var readings = new ReadingQueries(posted.Add, () => null, () => new ShipNow(Ship: null), _ => Situation.OnFoot, _ => throw new InvalidOperationException("MARKER"));
+
+        var asked = readings.StateNoteAsync(TestContext.Current.CancellationToken);
+        Assert.Single(posted)();
+
+        var state = await asked;
+        Assert.Null(state.Session);
+        Assert.Equal(Situation.OnFoot, state.Situation);
+    }
+
+    [Fact]
     public async Task StateNote_GivesTheSituation_ByTheSameRead_FromTheSameShip()
     {
         var posted = new List<Action>();

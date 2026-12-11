@@ -91,6 +91,9 @@ internal sealed class FakeGameReadings : IGameReadings
     /// <summary>The situation the same read gives; none by default.</summary>
     public Situation? Situation { get; set; }
 
+    /// <summary>What has happened this session, by the same read; none by default.</summary>
+    public SessionEvents? Session { get; set; }
+
     /// <summary>Thrown by the state note's read, when set.</summary>
     public Exception? NoteFails { get; set; }
 
@@ -100,7 +103,7 @@ internal sealed class FakeGameReadings : IGameReadings
     public Task<StateNow> StateNoteAsync(CancellationToken cancellation)
     {
         NoteReads++;
-        return NoteFails is { } failure ? Task.FromException<StateNow>(failure) : Task.FromResult(new StateNow(Note, Situation));
+        return NoteFails is { } failure ? Task.FromException<StateNow>(failure) : Task.FromResult(new StateNow(Note, Situation, Session));
     }
 }
 
