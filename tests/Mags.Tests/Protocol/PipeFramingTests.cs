@@ -80,6 +80,7 @@ public sealed class PipeFramingTests
             """{"type":"overlayHotkeyState","current":{"key":"o","ctrl":true,"alt":true,"shift":false,"win":false},"free":{"key":"f9","ctrl":false,"alt":false,"shift":false,"win":false},"refusal":"boundInGame","boundTo":"Flight Ready"}"""
         },
         { new AppMessage.OverlayHotkeyState(null, null, HotkeyRefusal.TakenByAnotherProgram, null), """{"type":"overlayHotkeyState","current":null,"free":null,"refusal":"takenByAnotherProgram","boundTo":null}""" },
+        { new AppMessage.ShowPage(SettingsPage.Notes), """{"type":"showPage","page":"notes","section":null}""" },
     };
 
     /// <summary>Each case of the UI's messages, with its JSON.</summary>
@@ -116,6 +117,9 @@ public sealed class PipeFramingTests
         { new UiMessage.KeyChanged("anthropic"), """{"type":"keyChanged","service":"anthropic"}""" },
         { new UiMessage.UpdateGameData(), """{"type":"updateGameData"}""" },
         { new UiMessage.ListPhrases(), """{"type":"listPhrases"}""" },
+        { new UiMessage.ListNotes(), """{"type":"listNotes"}""" },
+        { new UiMessage.EraseNote(2, "Flies the Cutlass."), """{"type":"eraseNote","index":2,"note":"Flies the Cutlass."}""" },
+        { new UiMessage.EraseAllNotes(), """{"type":"eraseAllNotes"}""" },
         { new UiMessage.SetOverlayHotkey(new Hotkey("1", Ctrl: false, Alt: false, Shift: false, Win: true)), """{"type":"setOverlayHotkey","hotkey":{"key":"1","ctrl":false,"alt":false,"shift":false,"win":true}}""" },
         { new UiMessage.SetOverlayHotkey(null), """{"type":"setOverlayHotkey","hotkey":null}""" },
         { new UiMessage.HotkeyOutcome(ModeOutcome.FrontNotTaken), """{"type":"hotkeyOutcome","outcome":"frontNotTaken"}""" },
@@ -140,6 +144,27 @@ public sealed class PipeFramingTests
             Encoding.UTF8.GetString(bytes, 4, bytes.Length - 4));
         stream.Position = 0;
         Assert.Equal([entry], Assert.IsType<AppMessage.PanelsState>(await PipeFraming.ReadAppMessageAsync(stream, Token)).Entries);
+    }
+
+    [Fact]
+    public async Task WriteAsync_MagsNotes_WriteTheirJsonAndReadBack()
+    {
+        using var stream = new MemoryStream();
+
+        await PipeFraming.WriteAsync(stream, new AppMessage.MagsNotes(["Hates hauling.", "Flies the Cutlass."], null), Token);
+        var listLength = stream.Length;
+        await PipeFraming.WriteAsync(stream, new AppMessage.MagsNotes([], NoteErasure.NotWritten), Token);
+        var bytes = stream.ToArray();
+        stream.Position = 0;
+
+        Assert.Equal("""{"type":"notes","kept":["Hates hauling.","Flies the Cutlass."],"erasure":null}""", Encoding.UTF8.GetString(bytes, 4, (int)listLength - 4));
+        Assert.Equal("""{"type":"notes","kept":[],"erasure":"notWritten"}""", Encoding.UTF8.GetString(bytes, (int)listLength + 4, bytes.Length - (int)listLength - 4));
+        var listed = Assert.IsType<AppMessage.MagsNotes>(await PipeFraming.ReadAppMessageAsync(stream, Token));
+        Assert.Equal(["Hates hauling.", "Flies the Cutlass."], listed.Kept);
+        Assert.Null(listed.Erasure);
+        var erased = Assert.IsType<AppMessage.MagsNotes>(await PipeFraming.ReadAppMessageAsync(stream, Token));
+        Assert.Empty(erased.Kept);
+        Assert.Equal(NoteErasure.NotWritten, erased.Erasure);
     }
 
     [Fact]

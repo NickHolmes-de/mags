@@ -90,15 +90,17 @@ internal sealed class NotesFile(string path, AppLog log, Action<TimeSpan>? wait 
     }
 
     /// <summary>
-    /// Erases the note at <paramref name="index"/>, counted from 0 as the notes are read: true when it is erased, false
-    /// when there is none there, and null when the file can't be read or written.
+    /// Erases the note at <paramref name="index"/>, counted from 0 as the notes are read, and only while it reads
+    /// <paramref name="expected"/> when that is given, so that a list since changed erases nothing it did not show: true
+    /// when it is erased, false when there is none there or it reads otherwise, and null when the file can't be read or
+    /// written.
     /// </summary>
-    public bool? Erase(int index)
+    public bool? Erase(int index, string? expected = null)
     {
         var found = true;
         var changed = Change(notes =>
         {
-            if (index < 0 || index >= notes.Count)
+            if (index < 0 || index >= notes.Count || (expected is not null && notes[index] != expected))
             {
                 found = false;
                 return null;

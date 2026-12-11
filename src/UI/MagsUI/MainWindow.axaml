@@ -37,6 +37,9 @@
     <DataTemplate DataType="pages:PhrasesModel">
       <pages:PhrasesPage />
     </DataTemplate>
+    <DataTemplate DataType="pages:NotesModel">
+      <pages:NotesPage />
+    </DataTemplate>
     <DataTemplate DataType="pages:GeneralModel">
       <pages:GeneralPage />
     </DataTemplate>

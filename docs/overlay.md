@@ -184,6 +184,15 @@ One panel of up to three lines, each shown only when it has a figure. Its code: 
 - **A figure below 0** is a positive figure with its word, "loss" or "down", as the views give it (`docs/crew-member-query.md` "The Views"), so that a sign is never missed. The pipe carries the signed figure, and the UI words it (`EarningsPanelModel.LinesOf`).
 - **Computed** off the dispatcher at each change of the balance and once a minute, since the rate and the run's age move with time alone, and only while a UI is connected with the overlay on and the game runs, so that the ledger is read for nobody otherwise.
 
+## Mags's Notes
+
+The player sees and erases Mags's notes on them (`docs/crew-member-store.md` "Mags's Notes", `docs/crew-member-character.md` "The Choices Made", what his notebook keeps) on a page of the settings window, Mags's Notes, after Phrases, not in the report window nor a panel over the game. Its code: `NotesPage` over `NotesModel` in the UI, and `NotesAsks` in the background app; what it adds to the pipe is `docs/app-pipe.md` "Mags's Notes".
+
+- **Why the settings window**: the notes are what the app keeps about the player and sends in every exchange, a privacy control as the Anthropic key is, and read away from play. The report window holds the ledger's figures and what labels them; erasing a note there would put what Mags keeps beside what the game recorded, which the notes' file keeps apart from the ledger. A panel over the game would put erasing in reach of a stray click during play.
+- **What it shows**: each note after its letter, as the briefing names it, cleaned (GAME-22), with "Erase" beside it; how many are kept, of at most ten; and a muted line that the notes are kept on this PC and go to the LLM with every question.
+- **Erasing**: "Erase" on a note, or "Erase all", which asks "Erase every note?" with "Erase all" and "Keep them", since it can't be undone. No button is a default button (GAME-20). Once an erase is sent, the page's buttons are off until the app answers, so that no second erase names a list since changed. The answer's notes replace the list, with a line on what became of it: erased (the notes after it move up a letter), nothing erased since the notes had changed, or the notes can't be erased now. An erase that reaches no app says so and changes nothing.
+- **Asked for** each time the page is opened, and as the link comes back while it is shown. The UI holds no note beyond showing it, and forgets the list as the link goes.
+
 ## Its Memory and CPU
 
 - **The UI's targets**, and their reasons, are in `docs/app-measuring.md` "The UI Executable", measured with `scripts/measure.ps1 -Ui`. Every reading the overlay shows is measured against them, and one that changes says what it costs when it is added. The step as the overlay first draws over the game (#564) is outside the growth rule's warm-up.

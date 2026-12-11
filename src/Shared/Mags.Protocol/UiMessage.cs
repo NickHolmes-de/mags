@@ -42,8 +42,34 @@ namespace Mags.Protocol;
 [JsonDerivedType(typeof(ListUnplaced), "listUnplaced")]
 [JsonDerivedType(typeof(SetLabel), "setLabel")]
 [JsonDerivedType(typeof(HotkeyOutcome), "hotkeyOutcome")]
+[JsonDerivedType(typeof(ListNotes), "listNotes")]
+[JsonDerivedType(typeof(EraseNote), "eraseNote")]
+[JsonDerivedType(typeof(EraseAllNotes), "eraseAllNotes")]
 public closed record UiMessage
 {
+    /// <summary>
+    /// The Notes page asks for Mags's notes on the player; the app answers with an <see cref="AppMessage.MagsNotes"/>
+    /// (docs/app-pipe.md "Mags's Notes").
+    /// </summary>
+    public sealed record ListNotes : UiMessage;
+
+    /// <summary>
+    /// The player erased the note at <paramref name="Index"/>, counted from 0, oldest first, which the page showed as
+    /// <paramref name="Note"/>. The app erases it only while the note there is still that one, so that a list since
+    /// changed erases nothing it did not show, and refuses one outside <see cref="NoteBounds"/> (LOCAL-16). It answers
+    /// with an <see cref="AppMessage.MagsNotes"/> either way. Never logged.
+    /// </summary>
+    public sealed record EraseNote(int Index, string Note) : UiMessage
+    {
+        /// <summary>Never the note, so that a record printed by mistake can't put it in a log.</summary>
+        public override string ToString() => $"EraseNote {{ Index = {Index} }}";
+    }
+
+    /// <summary>
+    /// The player erased every note, once confirmed on the page; the app answers with an <see cref="AppMessage.MagsNotes"/>.
+    /// </summary>
+    public sealed record EraseAllNotes : UiMessage;
+
     /// <summary>
     /// What a press of the overlay's hotkey did in the UI, sent after each <see cref="AppMessage.OverlayHotkeyPressed"/>
     /// so that the app logs it, since the UI keeps no log (docs/app-pipe.md "The Overlay").

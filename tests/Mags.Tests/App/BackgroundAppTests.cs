@@ -976,6 +976,27 @@ public sealed class BackgroundAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Pipe_ListNotesAndEraseAll_AnswerWithTheNotes()
+    {
+        var run = _app.RunAsync();
+        await _tray.Started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await using var ui = await OpenUiAsync();
+
+        await ui.WriteAsync(new UiMessage.ListNotes(), TestContext.Current.CancellationToken);
+        var listed = await ReadUntilAsync<AppMessage.MagsNotes>(ui);
+        await ui.WriteAsync(new UiMessage.EraseAllNotes(), TestContext.Current.CancellationToken);
+        var erased = await ReadUntilAsync<AppMessage.MagsNotes>(ui);
+
+        Assert.Empty(listed.Kept);
+        Assert.Null(listed.Erasure);
+        Assert.Empty(erased.Kept);
+        Assert.Equal(NoteErasure.Erased, erased.Erasure);
+
+        await _app.ShutdownAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Pipe_PickButton_TheFirstButton_StartsPushToTalk()
     {
         var run = _app.RunAsync();

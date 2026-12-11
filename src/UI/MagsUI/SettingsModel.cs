@@ -52,6 +52,7 @@ internal sealed class SettingsModel : INotifyPropertyChanged
             AnthropicKey,
             GameData,
             Phrases,
+            Notes,
             General,
             About,
         ];
@@ -117,6 +118,9 @@ internal sealed class SettingsModel : INotifyPropertyChanged
     /// <summary>Phrases, the fixed phrases whose action has no key.</summary>
     public PhrasesModel Phrases { get; } = new();
 
+    /// <summary>Mags's Notes, which the player reads and erases.</summary>
+    public NotesModel Notes { get; } = new();
+
     /// <summary>General, whose folder the player picks.</summary>
     public GeneralModel General { get; }
 
@@ -158,6 +162,11 @@ internal sealed class SettingsModel : INotifyPropertyChanged
             if (value is PhrasesModel phrases)
             {
                 phrases.Opened();
+            }
+
+            if (value is NotesModel notes)
+            {
+                notes.Opened();
             }
 
             Raise(nameof(ShowsWalk));

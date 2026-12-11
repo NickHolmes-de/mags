@@ -88,6 +88,9 @@ internal sealed class BackgroundLink(Func<CancellationToken, Task<PipeHandshake>
     /// <summary>Raised on the loop's thread with the fixed phrases whose action has no key, as the app sends them.</summary>
     public event Action<AppMessage.Phrases>? PhrasesChanged;
 
+    /// <summary>Raised on the loop's thread with Mags's notes on the player, as the app sends them.</summary>
+    public event Action<AppMessage.MagsNotes>? NotesChanged;
+
     /// <summary>Raised on the loop's thread with the overlay's hotkey's state, as the app sends it.</summary>
     public event Action<AppMessage.OverlayHotkeyState>? OverlayHotkeyChanged;
 
@@ -246,6 +249,7 @@ internal sealed class BackgroundLink(Func<CancellationToken, Task<PipeHandshake>
                     AppMessage.Microphones microphones => Raised(MicrophonesChanged, microphones),
                     AppMessage.GameDataState data => Raised(GameDataChanged, data),
                     AppMessage.Phrases phrases => Raised(PhrasesChanged, phrases),
+                    AppMessage.MagsNotes notes => Raised(NotesChanged, notes),
                     AppMessage.OverlayHotkeyState hotkey => Raised(OverlayHotkeyChanged, hotkey),
                     AppMessage.TelemetryState telemetry => Raised(TelemetryChanged, telemetry),
                     AppMessage.VoiceState voice => Raised(VoiceChanged, voice),

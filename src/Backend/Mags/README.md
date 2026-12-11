@@ -7,7 +7,7 @@ The background executable: one NativeAOT program that is both the background app
 - `Program` and `AppCommands`: the command line, defined with `System.CommandLine`; with no command, the background app.
 - `App/BackgroundApp`: the background app and its wiring (`docs/app-wiring.md` "The Wiring").
 - `App/LedgerInput`: the adapters from the sources into the ledger's input.
-- `App/NotesFile`: Mags's notes on the player, `notes.json`, which `keep_note` writes and `mags notes` lists and erases (`docs/crew-member-store.md` "Mags's Notes").
+- `App/NotesFile`: Mags's notes on the player, `notes.json`, which `keep_note` writes and `mags notes` and the settings window's Mags's Notes page list and erase (`docs/crew-member-store.md` "Mags's Notes"); `App/NotesAsks` answers the page (`docs/app-pipe.md` "Mags's Notes").
 - `Install/Installer`: Velopack's start, the first line of `Main`, which runs an install's hooks (`docs/app-install.md` "The Install").
 
 ## Folders

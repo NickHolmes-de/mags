@@ -186,6 +186,9 @@ internal sealed partial class App : Application
             _settings.GameData.UpdateRequested += () => _ = link.SendAsync(new UiMessage.UpdateGameData(), _token);
             link.PhrasesChanged += phrases => Dispatcher.UIThread.Post(() => _settings.Phrases.Show(phrases));
             _settings.Phrases.ListWanted += () => _ = link.SendAsync(new UiMessage.ListPhrases(), _token);
+            link.NotesChanged += notes => Dispatcher.UIThread.Post(() => _settings.Notes.Show(notes));
+            _settings.Notes.ListWanted += () => _ = link.SendAsync(new UiMessage.ListNotes(), _token);
+            _settings.Notes.EraseRequested += erase => _ = RequestAsync(erase, _settings.Notes.NotSent);
             link.OverlayHotkeyChanged += state => Dispatcher.UIThread.Post(() =>
             {
                 _hotkey = state.Current;
@@ -349,6 +352,12 @@ internal sealed partial class App : Application
                 _ = _link?.SendAsync(new UiMessage.ListPhrases(), _token);
             }
 
+            // So does the Notes page.
+            if (ReferenceEquals(_settings.Current, _settings.Notes))
+            {
+                _ = _link?.SendAsync(new UiMessage.ListNotes(), _token);
+            }
+
             if (_keyChangeOwed is { } service)
             {
                 _keyChangeOwed = null;
@@ -373,6 +382,7 @@ internal sealed partial class App : Application
             _settings.Audio.Microphone.Clear();
             _settings.GameData.Show(null);
             _settings.Phrases.Show(null);
+            _settings.Notes.Show(null);
             _settings.Overlay.Show(null);
             _settings.ShowSetup(null);
             _settings.StatusPage.ShowActivity(null);

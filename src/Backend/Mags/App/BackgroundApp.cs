@@ -130,6 +130,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private readonly EarningsWatch _earnings;
     private readonly ReportAsks _reportAsks;
     private readonly UnplacedAsks _unplacedAsks;
+    private readonly NotesAsks _notesAsks;
     private readonly CollectionCounts _collections;
 
     // The store of places and whether it needs updating, on the dispatcher; the flag the tray's menu reads, from any thread.
@@ -520,6 +521,10 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _earnings = new EarningsWatch(ledgerRecords, () => _recorder.Session, TimeZoneInfo.Local, TimeProvider.System, scheduler, PostUnlessStopped, SendVoice, log, _factions.Current);
         _reportAsks = new ReportAsks(ledgerRecords, () => _places.Index, TimeZoneInfo.Local, TimeProvider.System, PostUnlessStopped, message => _pipe?.Send(message), log, _factions.Current);
         _unplacedAsks = new UnplacedAsks(ledgerRecords, Path.Combine(folder, LedgerFile.FileName), TimeZoneInfo.Local, TimeProvider.System, PostUnlessStopped, message => _pipe?.Send(message), log);
+
+        // One notes' file for the briefing and the Notes page, so that each sees the other's change at once.
+        var notes = new NotesFile(Path.Combine(folder, NotesFile.FileName), log);
+        _notesAsks = new NotesAsks(notes, PostUnlessStopped, message => _pipe?.Send(message), log);
         var ownPhrases = new OwnPhrases(_callouts, _speaker.Say, _debriefs.Requested, log);
         _commands = new CommandRunner(
             new GameCommands(_queue, () => bindings.Current, () => _detection.IsRunning),
@@ -573,7 +578,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             store: _storeQueries,
             transcribe: Transcript.For(log),
             followUps: _followUps,
-            notes: new NotesFile(Path.Combine(folder, NotesFile.FileName), log));
+            notes: notes);
 
         // Fuel for the trip: a quantum target set at a named stop, seated as the pilot, is checked against the fuel its
         // route usually takes in this ship (docs/voice-callouts.md "Fuel for the Trip").
@@ -769,6 +774,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
                 new("the debriefs", _debriefs.Cancel),
                 new("the report", _reportAsks.Stop),
                 new("the labels", _unplacedAsks.Stop),
+                new("the notes' page", _notesAsks.Stop),
                 new("the input queue", _queue.Complete),
                 new("the crew member's store", _storeStop.Cancel),
                 new("the collection counts", _collections.Stop),
@@ -1898,6 +1904,9 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             UiMessage.ListUnplaced => _unplacedAsks.List,
             UiMessage.SetLabel { Listing: var listing, Id: var id, Choice: var choice } => () => _unplacedAsks.Label(listing, id, choice),
             UiMessage.HotkeyOutcome { Outcome: var outcome } => () => LogHotkeyOutcome(outcome),
+            UiMessage.ListNotes => _notesAsks.List,
+            UiMessage.EraseNote { Index: var index, Note: var note } => () => _notesAsks.Erase(index, note),
+            UiMessage.EraseAllNotes => _notesAsks.EraseAll,
 
             // A hello after the handshake asks for nothing.
             UiMessage.Hello => () => { },
@@ -1942,6 +1951,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _debriefs.Dispose();
         _reportAsks.Dispose();
         _unplacedAsks.Dispose();
+        _notesAsks.Dispose();
         _speaker.Dispose();
         _commands.Dispose();
         _followUps.Dispose();

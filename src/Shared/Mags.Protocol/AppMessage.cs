@@ -45,8 +45,21 @@ namespace Mags.Protocol;
 [JsonDerivedType(typeof(ReportPeriods), "reportPeriods")]
 [JsonDerivedType(typeof(ReportPage), "reportPage")]
 [JsonDerivedType(typeof(UnplacedEntries), "unplacedEntries")]
+[JsonDerivedType(typeof(MagsNotes), "notes")]
 public closed record AppMessage
 {
+    /// <summary>
+    /// Mags's notes on the player, oldest first, each his own words as the briefing sends them, at most
+    /// <see cref="NoteBounds.MostNotes"/> of <see cref="NoteBounds.Longest"/> characters (docs/app-pipe.md "Mags's
+    /// Notes"): in answer to <see cref="UiMessage.ListNotes"/>, with no <paramref name="Erasure"/>, and to each erase,
+    /// with what became of it. The UI cleans each before it shows it (GAME-22). Never logged.
+    /// </summary>
+    public sealed record MagsNotes(IReadOnlyList<string> Kept, NoteErasure? Erasure) : AppMessage
+    {
+        /// <summary>Never the notes, so that a record printed by mistake can't put them in a log.</summary>
+        public override string ToString() => $"MagsNotes {{ Kept = {Kept.Count}, Erasure = {Erasure} }}";
+    }
+
     /// <summary>
     /// The UI is to open the report window, or bring it forward, as the tray's "Report" asks, and at its unplaced entries'
     /// page when <paramref name="Unplaced"/>, as "Label entries" asks (docs/report-window.md).

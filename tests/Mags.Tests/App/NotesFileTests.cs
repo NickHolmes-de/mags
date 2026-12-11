@@ -89,6 +89,23 @@ public sealed class NotesFileTests : IDisposable
     }
 
     [Fact]
+    public void Erase_ANoteThatNowReadsOtherwise_ErasesNothing()
+    {
+        var notes = Notes();
+        notes.Keep("Hates hauling.", null);
+        notes.Keep("Flies the Cutlass.", null);
+
+        // The page showed the second note, and another process erased the first since.
+        Assert.True(Notes().Erase(0));
+        Assert.False(notes.Erase(1, "Flies the Cutlass."));
+        Assert.False(notes.Erase(0, "Hates hauling."));
+
+        Assert.Equal(["Flies the Cutlass."], Notes().Read());
+        Assert.True(notes.Erase(0, "Flies the Cutlass."));
+        Assert.Empty(Notes().Read());
+    }
+
+    [Fact]
     public void EraseAll_DeletesTheFile_AndAnotherInstanceReadsNone()
     {
         var notes = Notes();

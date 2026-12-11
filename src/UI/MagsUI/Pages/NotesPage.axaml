@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pages="using:MagsUI.Pages"
+             x:Class="MagsUI.Pages.NotesPage"
+             x:DataType="pages:NotesModel">
+  <!-- The window scrolls the page (MainWindow.axaml). No button is a default button, so that a key meant for the game presses none (GAME-20). -->
+  <StackPanel>
+    <StackPanel Spacing="8" Margin="0,0,0,12">
+      <TextBlock Classes="h1" Text="{Binding Title}" Margin="0,0,0,12" />
+      <TextBlock TextWrapping="Wrap"
+                 Classes="muted"
+                 Text="What Mags has learnt of you, in his own words, kept on this PC. Every question he answers carries these notes to the LLM. Erase any you don't want him to keep." />
+      <TextBlock TextWrapping="Wrap"
+                 IsVisible="{Binding SummaryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding SummaryText}" />
+    </StackPanel>
+    <!-- Off while an erase waits for the app's answer, so that no second erase names a list since changed. -->
+    <ItemsControl ItemsSource="{Binding Rows}" IsEnabled="{Binding CanAct}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="pages:NoteRow">
+          <Grid ColumnDefinitions="28,*,Auto" Margin="0,0,0,10">
+            <TextBlock Grid.Column="0" Classes="muted" VerticalAlignment="Center" Text="{Binding Letter, StringFormat='({0})'}" />
+            <TextBlock Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Text}" />
+            <Button Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Content="Erase" Command="{Binding Erase}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" IsEnabled="{Binding CanAct}">
+      <Button Content="Erase all" Command="{Binding EraseAll}" IsVisible="{Binding !ConfirmingAll}" />
+      <TextBlock VerticalAlignment="Center" Text="Erase every note?" IsVisible="{Binding ConfirmingAll}" />
+      <Button Content="Erase all" Command="{Binding ConfirmEraseAll}" IsVisible="{Binding ConfirmingAll}" />
+      <Button Content="Keep them" Command="{Binding CancelEraseAll}" IsVisible="{Binding ConfirmingAll}" />
+    </StackPanel>
+    <TextBlock TextWrapping="Wrap"
+               Classes="muted"
+               Margin="0,12,0,0"
+               IsVisible="{Binding OutcomeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               Text="{Binding OutcomeText}" />
+  </StackPanel>
+</UserControl>

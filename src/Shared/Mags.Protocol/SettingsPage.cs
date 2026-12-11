@@ -5,7 +5,7 @@ namespace Mags.Protocol;
 
 /// <summary>
 /// A page of the settings window, in order (docs/app-ui.md "The Settings Window"): the overview, Status, the
-/// setup's steps in the first start's order, then Phrases, General and About. Written as its camelCase name, in a message and after
+/// setup's steps in the first start's order, then Phrases, Notes, General and About. Written as its camelCase name, in a message and after
 /// <see cref="Contract.PageArgument"/>.
 /// </summary>
 [JsonConverter(typeof(SettingsPageConverter))]
@@ -37,6 +37,9 @@ public enum SettingsPage
 
     /// <summary>The fixed phrases whose action has no keyboard binding.</summary>
     Phrases,
+
+    /// <summary>Mags's notes on the player, each of which can be erased.</summary>
+    Notes,
 
     /// <summary>Start with Windows, and the game's folder.</summary>
     General,

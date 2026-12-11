@@ -31,6 +31,7 @@ internal abstract class PageModel(SettingsPage page)
         SettingsPage.AnthropicKey => "Anthropic Key",
         SettingsPage.GameData => "Game Data",
         SettingsPage.Phrases => "Phrases",
+        SettingsPage.Notes => "Mags's Notes",
         SettingsPage.General => "General",
         SettingsPage.About => "About",
         _ => page.ToString(),

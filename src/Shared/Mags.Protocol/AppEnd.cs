@@ -104,7 +104,7 @@ public sealed class AppEnd : IDisposable
                 or UiMessage.SetPlaybackDevice or UiMessage.SetMicrophone or UiMessage.MakeClips or UiMessage.TestSpeech or UiMessage.KeyChanged
                 or UiMessage.UpdateGameData or UiMessage.ListPhrases or UiMessage.SetOverlayHotkey or UiMessage.TryVoiceAgain or UiMessage.SwitchOnTelemetry
                 or UiMessage.ListConversation or UiMessage.AskTyped or UiMessage.SetPanel or UiMessage.AskReport or UiMessage.ListUnplaced or UiMessage.SetLabel
-                or UiMessage.HotkeyOutcome => null,
+                or UiMessage.HotkeyOutcome or UiMessage.ListNotes or UiMessage.EraseNote or UiMessage.EraseAllNotes => null,
         };
         if (version is not { } clientVersion)
         {
