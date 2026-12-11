@@ -559,7 +559,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     /// <param name="followUps">The words held of the lines before: its chain's for a follow-up, none otherwise.</param>
     private async Task<MeasuredResult> RunOneAsync(MeasuredUtterance utterance, ExchangeBudget budget, FollowUps followUps, CancellationToken cancellation)
     {
-        var (earlier, answerBefore) = followUps.Held();
+        var (earlier, answerBefore, _) = followUps.Held();
         var world = new MadeUpWorld(new StateNow(utterance.NoteItems, utterance.Situation, MadeUpWorld.Session));
         var queries = new List<StoreQueryRun>();
         using var store = new MadeUpStore(time, run => queries.Add(run));

@@ -1,7 +1,8 @@
 namespace Mags.Voice.Llm;
 
 /// <summary>What <see cref="FollowUps"/> holds: the player's words, oldest first, and Mags's last answer, or null.</summary>
-public sealed record FollowUpsHeld(IReadOnlyList<string> Words, string? Answer)
+/// <param name="Unasked">Whether the answer is a remark he made at a moment, unasked (docs/voice-callouts.md "The Exchange").</param>
+public sealed record FollowUpsHeld(IReadOnlyList<string> Words, string? Answer, bool Unasked = false)
 {
     /// <summary>Nothing held.</summary>
     public static FollowUpsHeld None { get; } = new([], null);
@@ -12,7 +13,8 @@ public sealed record FollowUpsHeld(IReadOnlyList<string> Words, string? Answer)
 /// exchange ran no query, held in memory alone and sent before the next question's words, so that a follow-up ("and
 /// last month?") is understood and an answer to his question back ("which ship?") is used (docs/voice-llm.md "One
 /// Exchange", DATA-31). It never holds a query's result or a tool's input, nor an answer of an exchange that ran a
-/// query, since either may hold text from the game and would stop a command under GAME-16. It drops them five minutes
+/// query, since either may hold text from the game and would stop a command under GAME-16. A remark Mags made at a
+/// moment is held as his last answer, marked as unasked (<see cref="Remarked"/>, #719). It drops them five minutes
 /// after the last exchange ended, on a timer so that they are not held past it, and at <see cref="Forget"/>, which the
 /// shutdown calls.
 /// </summary>
@@ -33,6 +35,7 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
     private readonly Lock _gate = new();
     private readonly List<string> _words = [];
     private string? _answer;
+    private bool _unasked;
     private ITimer? _timer;
     private long _endedAt;
     private long _endings;
@@ -70,7 +73,7 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
         lock (_gate)
         {
             DropIfQuietLocked();
-            return new([.. _words], _answer);
+            return new([.. _words], _answer, _answer is not null && _unasked);
         }
     }
 
@@ -113,18 +116,34 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
                     _words.RemoveAt(0);
                 }
 
-                _answer = answer is { Length: > LongestAnswer } ? EndOf(answer) : answer;
+                (_answer, _unasked) = (Cut(answer), false);
             }
 
-            if (_words.Count == 0)
+            if (_words.Count == 0 && _answer is null)
             {
                 return;
             }
 
-            _endedAt = time.GetTimestamp();
-            _timer?.Dispose();
-            var ending = ++_endings;
-            _timer = time.CreateTimer(_ => Drop(ending), null, Quiet, Timeout.InfiniteTimeSpan);
+            RestartLocked();
+        }
+    }
+
+    /// <summary>
+    /// Mags made <paramref name="remark"/> at a moment, unasked: it replaces the answer held, adds no words of the
+    /// player's, and the five minutes start again from now, so that the player's reply to it is understood (#719).
+    /// </summary>
+    public void Remarked(string remark)
+    {
+        ArgumentNullException.ThrowIfNull(remark);
+        lock (_gate)
+        {
+            if (_forgotten)
+            {
+                return;
+            }
+
+            (_answer, _unasked) = (Cut(remark), true);
+            RestartLocked();
         }
     }
 
@@ -155,17 +174,34 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
         }
     }
 
-    /// <summary>The last <see cref="LongestAnswer"/> characters of the answer, never starting inside a surrogate pair.</summary>
-    private static string EndOf(string answer)
+    /// <summary>
+    /// The last <see cref="LongestAnswer"/> characters of the answer, never starting inside a surrogate pair; the
+    /// answer as it is when shorter, and null with none.
+    /// </summary>
+    private static string? Cut(string? answer)
     {
+        if (answer is not { Length: > LongestAnswer })
+        {
+            return answer;
+        }
+
         var start = answer.Length - LongestAnswer;
         return answer[(char.IsLowSurrogate(answer[start]) ? start + 1 : start)..];
+    }
+
+    /// <summary>Starts the five minutes again from now.</summary>
+    private void RestartLocked()
+    {
+        _endedAt = time.GetTimestamp();
+        _timer?.Dispose();
+        var ending = ++_endings;
+        _timer = time.CreateTimer(_ => Drop(ending), null, Quiet, Timeout.InfiniteTimeSpan);
     }
 
     // The timer drops them; this holds the bound should it fire late.
     private void DropIfQuietLocked()
     {
-        if (_words.Count > 0 && time.GetElapsedTime(_endedAt) >= Quiet)
+        if ((_words.Count > 0 || _answer is not null) && time.GetElapsedTime(_endedAt) >= Quiet)
         {
             DropLocked();
         }

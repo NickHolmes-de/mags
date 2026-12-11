@@ -195,6 +195,53 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
+    public void Queue_PlaysARemarkLast_AndShowsItAsAnAnswer()
+    {
+        _speaker.Start();
+        _speaker.Hold(true);
+
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark));
+        _speaker.Say(new TextSaying("Two.", SpeechPriority.Debrief));
+        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
+        _speaker.Hold(false);
+        Quiet();
+
+        Assert.Equal(["clip hydrogen_tight", "say Two.", "say First one."], _events);
+        Assert.Equal(new SpokenLine(SpokenKind.Answer, "First one."), _lines[^1]);
+    }
+
+    [Fact]
+    public void Remark_LetsACalloutInBetweenItsSentences()
+    {
+        _voice.Loaded = voice => voice.Speaking = sentence =>
+        {
+            if (sentence == "First one.")
+            {
+                _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
+            }
+        };
+        _speaker.Start();
+
+        _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark));
+        Quiet();
+
+        Assert.Equal(["say First one.", "clip hydrogen_tight", "say Second two."], _events);
+    }
+
+    [Fact]
+    public void Remark_OfAnEndedExchange_IsDropped()
+    {
+        using var exchange = new CancellationTokenSource();
+        exchange.Cancel();
+        _speaker.Start();
+
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark, Exchange: exchange.Token));
+        Quiet();
+
+        Assert.Empty(_lines);
+    }
+
+    [Fact]
     public void Queue_RaisesEachLineAsItStarts_WithAClipsWordsAndASentenceAsWritten()
     {
         _speaker.Start();
@@ -358,6 +405,48 @@ public sealed class SpeakerTests : IDisposable
         Quiet();
 
         Assert.True(pressCut);
+    }
+
+    [Fact]
+    public void Hold_WithOnlyARemarkOfAnExchangeNotEndedWaiting_SaysItCutNoAnswer()
+    {
+        using var exchange = new CancellationTokenSource();
+        _speaker.Start();
+        _speaker.Hold(true);
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark, Exchange: exchange.Token));
+
+        Assert.False(_speaker.Hold(true));
+    }
+
+    [Fact]
+    public void Remark_BegunOnce_AsItsFirstSentenceStarts_AndNeverWhenDropped()
+    {
+        var begun = 0;
+        using var ended = new CancellationTokenSource();
+        ended.Cancel();
+        _speaker.Start();
+
+        _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark, () => begun++, ended.Token));
+        _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark, Begun: () => begun++));
+        Quiet();
+
+        Assert.Equal(1, begun);
+    }
+
+    [Fact]
+    public void Remark_InTheSilentMode_IsBegunAsItsFirstLineIsShown()
+    {
+        var begun = 0;
+        _speaker.SetSilent(true);
+        _speaker.Start();
+
+        _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark, Begun: () => begun++));
+        ReadThrough(1);
+        ReadThrough(2);
+        Quiet();
+
+        Assert.Equal(1, begun);
+        Assert.Equal(2, _lines.Count);
     }
 
     [Fact]

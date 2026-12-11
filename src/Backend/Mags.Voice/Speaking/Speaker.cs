@@ -7,7 +7,7 @@ namespace Mags.Voice.Speaking;
 /// <summary>
 /// The one queue everything the app says goes through, on a thread of its own from voice's load to the app's exit
 /// (docs/voice-callouts.md "The Rules", docs/voice-speaking.md "The Speaking Voice"). One thing plays at a time: an answer first, then a callout, then a
-/// debrief, which lets the others in between its sentences. Nothing starts while a push-to-talk button is held, and a
+/// debrief, then a remark, each of the last two letting an answer or a callout in between its sentences. Nothing starts while a push-to-talk button is held, and a
 /// press stops what plays at once and drops it. A callout that waited 30 seconds, or whose condition is gone, is
 /// dropped. Dynamic text is made ready (<see cref="SpokenText"/>), checked word by word against the voice's lexicons,
 /// and spoken sentence by sentence as the voice makes it. The voice is loaded on a worker thread as the queue starts,
@@ -544,9 +544,12 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
         return cut;
     }
 
-    /// <summary>Whether a saying is an answer whose exchange has not yet ended, so that it would still be spoken.</summary>
+    /// <summary>
+    /// Whether a saying is an answer whose exchange has not yet ended, so that it would still be spoken; a remark, which
+    /// carries its exchange's token too, is none, since the player asked nothing.
+    /// </summary>
     private static bool IsLiveAnswer(Saying saying) =>
-        saying.Value is TextSaying { Exchange: { CanBeCanceled: true, IsCancellationRequested: false } };
+        saying.Value is TextSaying { Priority: SpeechPriority.Answer, Exchange: { CanBeCanceled: true, IsCancellationRequested: false } };
 
     /// <summary>Waits until nothing plays or waits; false when it timed out. After the exit nothing plays.</summary>
     public bool WaitUntilQuiet(TimeSpan timeout)
@@ -582,7 +585,7 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
                 _work.RemoveAll(cancelled.Contains);
 
                 // What is to be said goes before work, so that the clips' making never holds up an answer.
-                next = _held ? null : Take(SpeechPriority.Debrief);
+                next = _held ? null : Take(SpeechPriority.Remark);
                 if (next is null && !_held && _work.Count > 0)
                 {
                     work = _work[0];
@@ -950,7 +953,8 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
     private void SpeakSentences(TextSaying text, ISpeechSynthesis voice, List<(string Written, string Prepared)> sentences, int spelled, bool shown, CancellationToken token)
     {
         var start = time.GetTimestamp();
-        var kind = text.Priority == SpeechPriority.Debrief ? SpokenKind.Debrief : SpokenKind.Answer;
+        var kind = KindOf(text);
+        var heard = false;
         using (var stream = output.Open(voice.SampleRate))
         {
             foreach (var (written, prepared) in sentences)
@@ -969,13 +973,18 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
                     {
                         begun = true;
                         LineStarted(new SpokenLine(kind, written));
+                        if (!heard)
+                        {
+                            heard = true;
+                            text.Begun?.Invoke();
+                        }
                     }
 
                     stream.Write(chunk, token);
                     return true;
                 });
                 token.ThrowIfCancellationRequested();
-                if (text.Priority == SpeechPriority.Debrief && Waiting(SpeechPriority.Callout))
+                if (LetsIn(text) && Waiting(SpeechPriority.Callout))
                 {
                     stream.Drain(token);
                     PlayWaiting(token);
@@ -1002,7 +1011,7 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
             return;
         }
 
-        var kind = text.Priority == SpeechPriority.Debrief ? SpokenKind.Debrief : SpokenKind.Answer;
+        var kind = KindOf(text);
         var shown = 0;
         foreach (var sentence in SpokenText.Sentences(text.Text))
         {
@@ -1014,9 +1023,14 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
 
             token.ThrowIfCancellationRequested();
             LineStarted(new SpokenLine(kind, written));
+            if (shown == 0)
+            {
+                text.Begun?.Invoke();
+            }
+
             Hold(written, token);
             shown++;
-            if (text.Priority == SpeechPriority.Debrief && Waiting(SpeechPriority.Callout))
+            if (LetsIn(text) && Waiting(SpeechPriority.Callout))
             {
                 PlayWaiting(token);
             }
@@ -1024,6 +1038,12 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
 
         log.Info(string.Create(CultureInfo.InvariantCulture, $"Showed {shown} sentences of {text.Priority} text, since {why}"));
     }
+
+    /// <summary>How a text's lines are shown: a remark's as an answer's (docs/voice-callouts.md "The Exchange").</summary>
+    private static SpokenKind KindOf(TextSaying text) => text.Priority == SpeechPriority.Debrief ? SpokenKind.Debrief : SpokenKind.Answer;
+
+    /// <summary>Whether a text lets an answer or a callout play between two of its sentences: a debrief and a remark do.</summary>
+    private static bool LetsIn(TextSaying text) => text.Priority >= SpeechPriority.Debrief;
 
     /// <summary>
     /// Holds the speaker's thread for a line's reading time in the silent mode, 1.5 seconds and 0.3 seconds a word, so
@@ -1035,7 +1055,7 @@ public sealed class Speaker(IAudioOutput output, ISynthesisLoader voiceLoader, C
         Task.Delay(ReadingTime + (ReadingTimePerWord * words), time, token).GetAwaiter().GetResult();
     }
 
-    /// <summary>Plays what waits that is more urgent than a debrief, between two of its sentences.</summary>
+    /// <summary>Plays what waits that is more urgent than a debrief, between two sentences of a debrief or a remark.</summary>
     private void PlayWaiting(CancellationToken token)
     {
         while (true)

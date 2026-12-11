@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Mags.Voice.Llm;
@@ -8,8 +10,8 @@ namespace Mags.Voice.Llm;
 /// are left out, since they are the build's and the same in every line. Only a build published with the transcript
 /// writes one; its text is never shown, so that no log can carry it (DATA-19).
 /// </summary>
-/// <param name="Source"><c>spoken</c> or <c>typed</c>.</param>
-/// <param name="Words">The player's words as recognised or typed.</param>
+/// <param name="Source"><c>spoken</c>, <c>typed</c>, or <c>moment</c> for a moment's exchange.</param>
+/// <param name="Words">The player's words as recognised or typed; for a moment, its fixed line.</param>
 /// <param name="Model">The model the requests went to; none when no request was sent.</param>
 /// <param name="Messages">
 /// Every message the last request sent, as the request wrote it, then the last response's blocks as the LLM's message,
@@ -33,4 +35,28 @@ public sealed record TranscriptLine(
     string Ending)
 {
     public override string ToString() => "TranscriptLine";
+
+    /// <summary>
+    /// Every message <paramref name="request"/> sent, as <see cref="MessagesClient"/> writes them, then the blocks of
+    /// <paramref name="response"/> as the LLM's message; null when no request was sent.
+    /// </summary>
+    internal static JsonElement? MessagesOf(LlmRequest? request, LlmResponse? response)
+    {
+        if (request is null)
+        {
+            return null;
+        }
+
+        IEnumerable<LlmMessage> all = response is null
+            ? request.Messages
+            : [.. request.Messages, new LlmMessage("assistant", response.Content)];
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            MessagesClient.WriteMessages(json, all);
+        }
+
+        using var document = JsonDocument.Parse(buffer.WrittenMemory);
+        return document.RootElement.Clone();
+    }
 }

@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Mags.Calendar;
 using Mags.Logging;
@@ -197,7 +195,7 @@ public sealed class Answers(
     /// with no such line gets one line asking for the whole question.
     /// </summary>
     public const string MemorySentence =
-        "A line Asked before in the first message gives the player's words of up to two exchanges before this one, oldest first, and a line You answered last what you said in the last of them, when you called no query there; they are all that is kept of them: read the question in their light where it follows on from them, such as \"and last month?\" or the player's answer to what you asked them, and query again for its figures. " +
+        "A line Asked before in the first message gives the player's words of up to two exchanges before this one, oldest first, and a line You answered last what you said in the last of them, when you called no query there, or a line You said last, unasked what you said since without being asked; they are all that is kept of them: read the question in their light where it follows on from them, such as \"and last month?\" or the player's answer to what you asked them, and query again for its figures. " +
         "You may refer back to what those lines and your notes hold, and to nothing else: with no such line never to an earlier exchange at all, so never say \"you said earlier\", \"as we discussed\" or \"last time you asked\" of anything they don't hold. " +
         "Only an answer in which you called no query reaches the next exchange, so ask the player back, where you must know what they mean to answer, or offer what a crew mate would, only in such an answer. " +
         "What your books hold of the player's past, such as the last run or a ship lost, is no earlier exchange: bring it up where it bears on the answer, querying for it. " +
@@ -228,9 +226,19 @@ public sealed class Answers(
     /// <summary>The line of the app's log that says the first request carries Mags's last answer, never what it was (DATA-19).</summary>
     public const string AnsweredLine = "The first request carries the last answer";
 
-    /// <summary>The first message's line of what Mags answered in the last exchange, in quotes; null with none.</summary>
-    internal static string? Answered(string? answer) =>
-        answer is null ? null : $"{LastAnswerLine} \"{answer}\".";
+    /// <summary>
+    /// The start of the first message's line of what Mags said last at a moment, unasked (docs/voice-callouts.md "The
+    /// Exchange", DATA-31), in place of <see cref="LastAnswerLine"/>, which <see cref="MemorySentence"/> names.
+    /// </summary>
+    public const string RemarkLine = "You said last, unasked:";
+
+    /// <summary>
+    /// The first message's line of what Mags answered in the last exchange, or said last unasked, in quotes; null with
+    /// none.
+    /// </summary>
+    internal static string? Answered(string? answer, bool unasked = false) =>
+        answer is null ? null : $"{(unasked ? RemarkLine : LastAnswerLine)} \"{answer}\".";
+
     /// <summary>
     /// The system prompt's sentence on the briefing's lines from the store (docs/voice-llm-briefing.md "What Is Answered
     /// From It"): what each holds, and the place's and the ship's entries as data. It says nothing of when to query, since
@@ -435,7 +443,6 @@ public sealed class Answers(
     private async Task<ExchangeEnding> RunAsync(string words, bool typed, FollowUpsHeld earlier, Sent sent, CancellationToken cancellation, CancellationToken exchange)
     {
         var speak = sent.Say;
-        var today = LocalCalendar.LocalDate(time.GetUtcNow(), time.LocalTimeZone);
         var briefing = await BriefingAsync(cancellation).ConfigureAwait(false);
         var asked = Earlier(earlier.Words);
         if (asked is not null)
@@ -443,14 +450,14 @@ public sealed class Answers(
             log.Info(FollowUpLine);
         }
 
-        var answeredLast = Answered(earlier.Answer);
+        var answeredLast = Answered(earlier.Answer, earlier.Unasked);
         if (answeredLast is not null)
         {
             log.Info(AnsweredLine);
         }
 
         var before = string.Concat(new[] { asked, answeredLast }.OfType<string>().Select(l => l + " "));
-        var opening = $"Today is {LocalCalendar.DayOf(today)}, in the month {LocalCalendar.MonthOf(today)}. {(briefing is null ? string.Empty : briefing + " ")}{before}The player {(typed ? "typed" : "said")}: {words}";
+        var opening = $"{Today(time)} {(briefing is null ? string.Empty : briefing + " ")}{before}The player {(typed ? "typed" : "said")}: {words}";
         // The names' line reads the earlier words and the last answer too, so that a follow-up of a question that named a
         // ship or a part ("and its shields?"), or an answer to Mags's question back that named one, gets those names.
         var names = await NamesAsync(string.Join(" ", [.. earlier.Words, .. earlier.Answer is null ? Array.Empty<string>() : [earlier.Answer], words]), cancellation).ConfigureAwait(false);
@@ -567,12 +574,19 @@ public sealed class Answers(
     /// <summary>The line of the app's log that says the first request carries what has happened this session, never what (DATA-19).</summary>
     public const string SessionLine = "The first request carries what has happened this session";
 
+    /// <summary>The first message's sentence of today's date, which every exchange opens with.</summary>
+    internal static string Today(TimeProvider time)
+    {
+        var today = LocalCalendar.LocalDate(time.GetUtcNow(), time.LocalTimeZone);
+        return $"Today is {LocalCalendar.DayOf(today)}, in the month {LocalCalendar.MonthOf(today)}.";
+    }
+
     /// <summary>
     /// The briefing of the moment (docs/voice-llm-briefing.md "The Briefing"), read once as the exchange starts, within
     /// its time: the store's part and the state, read at once. Its names are handed to <c>namesSent</c>, for
-    /// <c>measure-llm</c>'s number check. Null with nothing known.
+    /// <c>measure-llm</c>'s number check. Null with nothing known. A moment's exchange reads the same (<see cref="Moments"/>).
     /// </summary>
-    private async Task<string?> BriefingAsync(CancellationToken cancellation)
+    internal async Task<string?> BriefingAsync(CancellationToken cancellation)
     {
         // Both reads are awaited together, so that one cancelled or failed leaves neither running unobserved.
         var facts = StoreFactsAsync(cancellation);
@@ -952,29 +966,13 @@ public sealed class Answers(
         /// <summary>The exchange's line of the transcript; only called while it is written.</summary>
         public TranscriptLine Line(DateTimeOffset started, DateTimeOffset ended, bool typed, string words, ExchangeEnding ending)
         {
-            JsonElement? messages = null;
-            if (_lastRequest is not null)
-            {
-                IEnumerable<LlmMessage> all = _lastResponse is null
-                    ? _lastRequest.Messages
-                    : [.. _lastRequest.Messages, new LlmMessage("assistant", _lastResponse.Content)];
-                var buffer = new ArrayBufferWriter<byte>();
-                using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
-                {
-                    MessagesClient.WriteMessages(json, all);
-                }
-
-                using var document = JsonDocument.Parse(buffer.WrittenMemory);
-                messages = document.RootElement.Clone();
-            }
-
             return new(
                 started,
                 ended,
                 typed ? "typed" : "spoken",
                 words,
                 _lastRequest?.Model,
-                messages,
+                TranscriptLine.MessagesOf(_lastRequest, _lastResponse),
                 _requests ?? [],
                 Sentences(),
                 _clips ?? [],

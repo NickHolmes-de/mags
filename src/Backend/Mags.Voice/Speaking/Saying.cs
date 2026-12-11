@@ -15,12 +15,17 @@ public sealed record ClipSaying(string Clip, SpeechPriority Priority = SpeechPri
 /// <summary>The acknowledgement tone, for a command sent.</summary>
 public sealed record ToneSaying;
 
-/// <summary>Dynamic text, spoken through the voice: an answer or a debrief. It is held only until it is spoken.</summary>
+/// <summary>Dynamic text, spoken through the voice: an answer, a debrief or a remark. It is held only until it is spoken.</summary>
 /// <param name="Exchange">
-/// For an answer, the token of the exchange it answers, so that a sentence still queued once the player has moved on
+/// For an answer or a remark, the token of its exchange, so that a sentence still queued once the player has moved on
 /// is dropped (docs/voice-llm.md "One Exchange"); none for a debrief.
 /// </param>
-public sealed record TextSaying(string Text, SpeechPriority Priority = SpeechPriority.Answer, CancellationToken Exchange = default)
+/// <param name="Begun">
+/// Called once, on the speaker's thread, as its first sentence starts to be heard or shown, and never when it is dropped
+/// before then, so that a remark is held for a follow-up only once the player has heard it (docs/voice-callouts.md "The
+/// Exchange").
+/// </param>
+public sealed record TextSaying(string Text, SpeechPriority Priority = SpeechPriority.Answer, Action? Begun = null, CancellationToken Exchange = default)
 {
     /// <summary>The text is never shown, so that no log or exception's message can carry it (DATA-19).</summary>
     public override string ToString() => $"TextSaying {{ Priority = {Priority} }}";

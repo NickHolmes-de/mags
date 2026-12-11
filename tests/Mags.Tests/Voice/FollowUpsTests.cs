@@ -131,6 +131,58 @@ public sealed class FollowUpsTests : IDisposable
     }
 
     [Fact]
+    public void Remarked_ReplacesTheAnswer_AsUnasked_AddsNoWords_AndStartsTheFiveMinutes()
+    {
+        _followUps.Ended("one", answered: true, "Which one?");
+
+        _followUps.Remarked("Fancy a bevvy, la?");
+
+        var held = _followUps.Held();
+        Assert.Equal(("Fancy a bevvy, la?", true), (held.Answer, held.Unasked));
+        Assert.Equal(["one"], held.Words);
+        Assert.Equal([FollowUps.Quiet, FollowUps.Quiet], _time.Dues);
+        Assert.Equal(1, _time.Pending);
+    }
+
+    [Fact]
+    public void Remarked_WithNothingElseHeld_IsDroppedAfterFiveQuietMinutes_AndByTheTimer()
+    {
+        _followUps.Remarked("Fancy a bevvy, la?");
+        Assert.True(_followUps.Held().Unasked);
+        _time.Advance(FollowUps.Quiet);
+
+        Assert.Null(_followUps.LastAnswer());
+
+        _followUps.Remarked("Home again.");
+        _time.FireAll();
+
+        Assert.Null(_followUps.LastAnswer());
+        Assert.False(_followUps.Held().Unasked);
+    }
+
+    [Fact]
+    public void Ended_Answered_AfterARemark_HoldsTheAnswerAsAsked()
+    {
+        _followUps.Remarked("Fancy a bevvy, la?");
+
+        _followUps.Ended("go on then", answered: true, "Sound.");
+
+        Assert.Equal("Sound.", _followUps.Held().Answer);
+        Assert.False(_followUps.Held().Unasked);
+    }
+
+    [Fact]
+    public void Remarked_AfterForget_HoldsNothing()
+    {
+        _followUps.Forget();
+
+        _followUps.Remarked("Home again.");
+
+        Assert.Null(_followUps.LastAnswer());
+        Assert.Equal(0, _time.Pending);
+    }
+
+    [Fact]
     public void Ended_ALongAnswer_HoldsItsEnd_NeverHalfASurrogatePair()
     {
         var question = " Which ship?";

@@ -11,4 +11,10 @@ public enum SpeechPriority
 
     /// <summary>A debrief, which lets a callout or an answer in between its sentences.</summary>
     Debrief,
+
+    /// <summary>
+    /// A remark of Mags's at a moment (docs/voice-callouts.md "In the Queue"): last, and letting a callout or an answer in
+    /// between its sentences, as a debrief does.
+    /// </summary>
+    Remark,
 }

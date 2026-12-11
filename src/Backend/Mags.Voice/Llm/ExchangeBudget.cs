@@ -14,8 +14,12 @@ public sealed class ExchangeBudget(TimeProvider time)
     private readonly Lock _gate = new();
     private readonly Queue<DateTimeOffset> _starts = new();
 
-    /// <summary>Counts an exchange that starts now; false, counting nothing, when the bound is reached.</summary>
-    public bool TryStart()
+    /// <summary>
+    /// Counts an exchange that starts now; false, counting nothing, when the bound is reached, or when fewer than
+    /// <paramref name="leave"/> of the hour's exchanges remain, so that a moment's exchange never costs the player an
+    /// answer (docs/voice-callouts.md "The Bounds").
+    /// </summary>
+    public bool TryStart(int leave = 0)
     {
         var now = time.GetUtcNow();
         lock (_gate)
@@ -25,7 +29,7 @@ public sealed class ExchangeBudget(TimeProvider time)
                 _starts.Dequeue();
             }
 
-            if (_starts.Count >= Most)
+            if (_starts.Count >= Most || Most - _starts.Count < leave)
             {
                 return false;
             }
