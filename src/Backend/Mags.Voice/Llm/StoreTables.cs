@@ -212,13 +212,15 @@ public static class StoreTables
     /// Each ship record a player may own (docs/universe-store.md "Ships"): its class (the game's key), the class as the
     /// ledger speaks it, its display name, whether it is the record its name stands for, its kind, maker, career and role,
     /// its crew, and its cargo, ore hold, tanks, shields, power and cooling, each summed over its stock loadout, and its
-    /// quantum drive's speed, each null where it has none.
+    /// quantum drive's speed, each null where it has none; and the game's text about it, without any sentence holding a
+    /// digit.
     /// </summary>
     public static StoreTable Ships { get; } = Table(Universe, "ships",
         ("class", Word), ("ship", Name), ("name", Name), ("stock", Word), ("kind", Word), ("manufacturer", Name),
         ("career", Name), ("role", Name), ("crew_count", Count), ("cargo_scu", Scu), ("ore_scu", Scu),
         ("hydrogen_scu", Scu), ("quantum_fuel_scu", Scu), ("shield_points", Points), ("shield_regen_points_per_second", Points),
-        ("power_segments", Count), ("coolant_units", Points), ("quantum_speed_km_per_second", KilometresPerSecond));
+        ("power_segments", Count), ("coolant_units", Points), ("quantum_speed_km_per_second", KilometresPerSecond),
+        ("description", Description));
 
     /// <summary>Each component, ship's gun and missile of a ship's flattened stock loadout, by the ship's class and the item's record.</summary>
     public static StoreTable ShipLoadouts { get; } = Table(Universe, "ship_loadouts",
@@ -261,9 +263,12 @@ public static class StoreTables
     public static StoreTable BlueprintPools { get; } = Table(Universe, "blueprint_pools",
         ("pool", Word), ("blueprint", Word));
 
-    /// <summary>Each faction (docs/universe-store.md "Contracts, Factions and Standings"), and its name.</summary>
+    /// <summary>
+    /// Each faction (docs/universe-store.md "Contracts, Factions and Standings"), its name, and the game's text about it,
+    /// without any sentence holding a digit.
+    /// </summary>
     public static StoreTable Factions { get; } = Table(Universe, "factions",
-        ("faction", Word), ("name", Name));
+        ("faction", Word), ("name", Name), ("description", Description));
 
     /// <summary>Each standing scope that is no placeholder: a ladder, as a player says it, and its name.</summary>
     public static StoreTable Ladders { get; } = Table(Universe, "ladders",

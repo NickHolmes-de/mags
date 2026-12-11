@@ -18,18 +18,24 @@ public sealed class BriefingTests
         GameName.Of("Stanton"),
         "A station in orbit of Hurston.",
         GameName.Of("Cutlass Black"),
-        ChartsDated: true);
+        ChartsDated: true,
+        "A light freighter.");
 
     [Fact]
-    public void Briefing_WithEverything_HoldsWhereTheEntryTheChartsAndTheShip_ThenTheNoteAndTheSituation()
+    public void Briefing_WithEverything_HoldsWhereTheEntryTheChartsAndTheShipWithItsEntry_ThenTheNoteAndTheSituation()
     {
         var briefing = LlmAllowList.Briefing(Everything, new StateNow([new(StateNoteField.HeartRate, StateNoteBand.High)], Situation.InFlight));
 
         Assert.Equal(
             "At \"Everus Harbor\", on \"Hurston\", in \"Stanton\". Its entry on the charts: \"A station in orbit of Hurston.\" " +
-            "The charts may be out of date. Aboard \"Cutlass Black\". Not well now: heart rate high. Now: in flight.",
+            "The charts may be out of date. Aboard \"Cutlass Black\". Its maker's entry: \"A light freighter.\" " +
+            "Not well now: heart rate high. Now: in flight.",
             briefing);
     }
+
+    [Fact]
+    public void Lines_AShipsEntryWithNoShip_IsLeftOut() =>
+        Assert.Equal("The charts may be out of date.", BriefingTable.Lines(BriefingFacts.None with { ChartsDated = true, ShipDescription = "An entry." }));
 
     [Fact]
     public void Briefing_WithNothingKnown_IsNull() =>
@@ -59,16 +65,16 @@ public sealed class BriefingTests
     public void Lines_TheLongestFacts_FitTheBound()
     {
         var name = GameName.Of(new string('n', 200));
-        var facts = new BriefingFacts(name, GameName.Of(new string('b', 200)), GameName.Of(new string('s', 200)), new string('d', 500), name, ChartsDated: true);
+        var facts = new BriefingFacts(name, GameName.Of(new string('b', 200)), GameName.Of(new string('s', 200)), new string('d', 500), name, ChartsDated: true, new string('e', 500));
 
         Assert.True(BriefingTable.Lines(facts)!.Length <= BriefingTable.Longest);
     }
 
     [Fact]
-    public void Names_HoldsEachNameAndTheEntry_ButNoEntryWithNoPlace()
+    public void Names_HoldsEachNameAndEachEntry_ButNoEntryWithNoPlaceOrShip()
     {
-        Assert.Equal(["Everus Harbor", "Hurston", "Stanton", "A station in orbit of Hurston.", "Cutlass Black"], Everything.Names);
-        Assert.Empty((BriefingFacts.None with { Description = "An entry." }).Names);
+        Assert.Equal(["Everus Harbor", "Hurston", "Stanton", "A station in orbit of Hurston.", "Cutlass Black", "A light freighter."], Everything.Names);
+        Assert.Empty((BriefingFacts.None with { Description = "An entry.", ShipDescription = "An entry." }).Names);
     }
 
     private static readonly SessionEvents FullSession = new(
@@ -84,7 +90,7 @@ public sealed class BriefingTests
 
         Assert.Equal(
             "At \"Everus Harbor\", on \"Hurston\", in \"Stanton\". Its entry on the charts: \"A station in orbit of Hurston.\" " +
-            "The charts may be out of date. Aboard \"Cutlass Black\". " +
+            "The charts may be out of date. Aboard \"Cutlass Black\". Its maker's entry: \"A light freighter.\" " +
             "This session's last run: a contract aboard \"Cutlass Black\", closed in profit. " +
             "Last stop this session: \"Lorville\". Ship lost this session: \"Cutlass Black\", in combat. The player died this session. " +
             "Not well now: heart rate high. Now: in flight.",
@@ -162,12 +168,33 @@ public sealed class BriefingTests
         Assert.Equal(["Everus Harbor", "Hurston", "Stanton"], new[] { facts.Place, facts.Body, facts.System }.Select(n => n?.Text));
         Assert.StartsWith("A made-up station", facts.Description, StringComparison.Ordinal);
         Assert.Equal("Cutlass Black", facts.Ship?.Text);
+        Assert.StartsWith("A made-up light freighter", facts.ShipDescription, StringComparison.Ordinal);
+        Assert.Contains("Its maker's entry: \"A made-up light freighter", lines, StringComparison.Ordinal);
         Assert.False(facts.ChartsDated);
 
         // The fuel (40%), the target, the contracts held and the minutes since each was taken are left out.
         Assert.DoesNotContain(lines, char.IsAsciiDigit);
         Assert.DoesNotContain("Lorville", lines, StringComparison.Ordinal);
         Assert.DoesNotContain("Crusader", lines, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReadBriefing_TwoShipRecordsOfOneName_GiveTheEntryOfOneThatHasIt()
+    {
+        using var store = CrewStore.Open();
+        var universe = new StoreRows(StoreTables.Universe);
+        foreach (var (shipClass, stock, entry) in new[] { ("AAAA_Foo", StoreTables.Yes, (string?)null), ("BBBB_Foo", StoreTables.No, "A made-up runabout."), ("CCCC_Foo", StoreTables.No, null) })
+        {
+            universe.Add(StoreTables.Ships, shipClass, "Foo", "Foo", stock, "spaceship", null, null, null, null, null, null, null, null, null, null, null, null, null, entry);
+        }
+
+        store.Write(universe);
+        var now = new StoreRows(StoreTables.Now);
+        now.Add(StoreTables.State, null, null, null, "Foo", "BBBB_Foo", StoreTables.Yes, null, null, null, StoreTables.No, null, StoreTables.No);
+        store.Write(now);
+        using var connection = QueryViews.Open(store.Databases);
+
+        Assert.Equal("A made-up runabout.", new StoreQueryTool(connection).ReadBriefing().ShipDescription);
     }
 
     [Fact]

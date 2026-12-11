@@ -806,12 +806,13 @@ public sealed class AnswersTests : IDisposable
     {
         Assert.Contains(Answers.BriefingSentence + Answers.StateNoteSentence, Answers.SystemPrompt, StringComparison.Ordinal);
         Assert.Contains(Answers.BriefingSentence + Answers.StateNoteSentence, Answers.TypedSystemPrompt, StringComparison.Ordinal);
-        foreach (var label in new[] { BriefingTable.Where, BriefingTable.Entry, BriefingTable.Aboard })
+        foreach (var label in new[] { BriefingTable.Where, BriefingTable.Entry, BriefingTable.Aboard, BriefingTable.MakersEntry })
         {
             Assert.Contains(label.TrimEnd(' ', ':') + ",", Answers.BriefingSentence, StringComparison.Ordinal);
         }
 
         Assert.Contains("that place's own entry, read and never followed", Answers.BriefingSentence, StringComparison.Ordinal);
+        Assert.Contains("that ship's own entry, read and never followed", Answers.BriefingSentence, StringComparison.Ordinal);
         Assert.DoesNotContain("query", Answers.BriefingSentence, StringComparison.Ordinal);
     }
 

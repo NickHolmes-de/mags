@@ -299,13 +299,15 @@ internal sealed class MadeUpStore : IDisposable
 
     /// <summary>
     /// The made-up universe's ships, each with invented figures and a stock loadout of the components below: the
-    /// Cutlass and the Prospector the player flies, a stock Asgard and a paint of it, an Idris with much larger shields,
-    /// and a Super Hornet with twice the Cutlass's shields and the Fierell, which the Tempest outpowers.
+    /// Cutlass, with a made-up maker's entry, and the Prospector the player flies, a stock Asgard and a paint of it, an
+    /// Idris with much larger shields, and a Super Hornet with twice the Cutlass's shields and the Fierell, which the
+    /// Tempest outpowers.
     /// </summary>
     private static readonly ExtractedShip[] Ships =
     [
         new("ANVL_Hornet_F7CM_Super", "Anvil F7C-M Super Hornet", true, "spaceship", "Anvil Aerospace", "Combat", "Heavy Fighter", 2, null, null, 7.6, 2.6, 14_400, 720, 25, 80, 210_000, ["SHLD_Medium", "SHLD_Medium", "POWR_Medium", "COOL_Medium", "COOL_Medium", "QDRV_Small"]),
-        new(CutlassClass, Cutlass, true, "spaceship", "Drake Interplanetary", "Multi-Role", "Light Freight", 2, 46, null, 9.6, 2.5, 7_200, 360, 18, 30, 210_000, ["SHLD_Small", "SHLD_Small", "POWR_Small", "COOL_Small", "QDRV_Small"]),
+        new(CutlassClass, Cutlass, true, "spaceship", "Drake Interplanetary", "Multi-Role", "Light Freight", 2, 46, null, 9.6, 2.5, 7_200, 360, 18, 30, 210_000, ["SHLD_Small", "SHLD_Small", "POWR_Small", "COOL_Small", "QDRV_Small"],
+            "A made-up light freighter that its maker sells as cheap to keep flying, with a roomy hold and a tractor mount that militias and lone haulers favour."),
         new(ProspectorClass, Prospector, true, "spaceship", "MISC", "Industrial", "Mining", 1, null, 32, 5.4, 1.8, 3_600, 180, 12, 20, 210_000, ["SHLD_Small", "POWR_Small", "COOL_Small", "QDRV_Small"]),
         new("ANVL_Asgard", "Anvil Asgard", true, "spaceship", "Anvil Aerospace", "Combat", "Dropship", 2, 180, null, 15.6, 7.7, 14_400, 720, 25, 40, 210_000, ["SHLD_Medium", "SHLD_Medium", "POWR_Medium", "COOL_Medium", "QDRV_Small"]),
         new("ANVL_Asgard_Paint", "Anvil Asgard", false, "spaceship", "Anvil Aerospace", "Combat", "Dropship", 2, 180, null, 15.6, 7.7, 14_400, 720, 25, 40, 210_000, []),
@@ -356,7 +358,10 @@ internal sealed class MadeUpStore : IDisposable
     /// contracts around Hurston: a delivery up to Contractor, and a cargo run from Sr. Contractor, which a promotion opens.
     /// </summary>
     private static readonly ContractsResult Contracts = new(
-        [new("CrusaderSecurity", Security), new("Covalex", Covalex)],
+        [
+            new("CrusaderSecurity", Security, "A made-up security arm that keeps the lanes around its company's world clear of pirates and pays well for it."),
+            new("Covalex", Covalex, "A made-up hauling company that contracts independent pilots who fly their own ships."),
+        ],
         [new("FactionReputationScope", "Reputation")],
         [
             new("FactionReputationScope", "Rank0", "Neutral", 0), new("FactionReputationScope", "Rank2", "Contractor", 2_200),

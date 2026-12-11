@@ -2,11 +2,13 @@
 
 What the game's archive, `Data.p4k`, holds about ships, items, blueprints, contracts, factions, mining and refining that the extraction does not read yet, how the game's names join, and what the archive does not hold, so that a task that extends the store starts from what is known, and a community service is asked only for what the archive lacks (`docs/security/cloud-services.md` "The Price Download"). What the extraction reads, and the rules it reads it by, is `docs/universe-store.md` "The Tables" and the extraction's code (`Mags.GameData`'s `Extraction/`); the places are `docs/locations.md`.
 
-The facts are from #372's, #373's and #534's probes of LIVE 4.10 (`sc-alpha-4.10.0`, build 13220821), read on the PC with the repo's own readers from throwaway code that is not committed. Where the developer's logs were checked against the archive, the probes only counted the lines and read out none. A probe of a later build may find them moved.
+The facts are from #372's, #373's, #534's and #671's probes of LIVE 4.10 (`sc-alpha-4.10.0`, build 13220821), read on the PC with the repo's own readers from throwaway code that is not committed. Where the developer's logs were checked against the archive, the probes only counted the lines and read out none. A probe of a later build may find them moved.
 
 ## Ships
 
-Ships and items are one kind of record, `EntityClassDefinition` in the DataForge database (`docs/locations.md` "The DataForge Database"): an item holds `SAttachableComponentParams`, and a ship or vehicle `VehicleComponentParams` as well. What a record is depends on which parameter structs its `Components` holds. The store's ships, their sums and their stock loadouts are `docs/universe-store.md` "Ships".
+Ships and items are one kind of record, `EntityClassDefinition` in the DataForge database (`docs/locations.md` "The DataForge Database"): an item holds `SAttachableComponentParams`, and a ship or vehicle `VehicleComponentParams` as well. What a record is depends on which parameter structs its `Components` holds. The store's ships, their sums, their stock loadouts and their text are `docs/universe-store.md` "Ships".
+
+- **A ship's text** is `VehicleComponentParams.vehicleDescription`, a `global.ini` key (`@vehicle_DescANVL_Asgard`) whose text opens with a `Manufacturer:` and a `Focus:` line, then the maker's prose, its lines separated by `\n` as two characters. On LIVE 4.10 the prose runs to about 360 characters, 730 at most. Copies of a ship (AI crews, editions) mostly share their ship's key; wrecks name `@procedural_text_null`, which has no text.
 
 ### The Claim
 
@@ -52,13 +54,20 @@ The store's blueprints, recipes, resources and pools are `docs/universe-store.md
 
 The store's contracts, legacy contracts included, their areas and pools, the factions, the ladders and their standings are `docs/universe-store.md` "Contracts, Factions and Standings". These are there and not extracted:
 
-- **A faction's lore**: `global.ini` holds, beside a faction's `_RepUI_Name`, its `_RepUI_Headquarters` ("Mars, Sol System"), `_Focus`, `_Founded`, `_Leadership` and `_Description`: lore rather than where the faction offers work.
+- **A faction's other lore**: `global.ini` holds, beside a faction's `_RepUI_Name` and `_RepUI_Description` ("A Faction's Lore"), its `_RepUI_Headquarters` ("Mars, Sol System"), `_Focus`, `_Founded` and `_Leadership`: lore rather than where the faction offers work.
 - **A ladder's map**: `standingMap`'s `reputationCeiling` and `initialReputation`, and each standing's drift (`driftReputation` over `driftTimeHours`) and `gated`, whose meaning is not stated.
 - **A contract's other prerequisites**: a crime stat's range, a reputation range or its exclusion, contracts completed before (by tag), and a location's property.
 - **Its difficulty and time**: `contractResults.difficulty` (four ratings, such as `Hard_PvE_or_Easy_PvP_action_5`) and `timeToComplete`, a `single` whose unit is not stated. A legacy contract's `missionDifficulty` is 2 or 3 instead.
 - **A legacy contract's aUEC**: its broker entry's `missionReward.reward`, an `int32` in `UEC`, a fixed amount on all of them, which no other contract has. Which of its five reward lists is which outcome is not stated; only the first holds an amount.
 - **The other broker entries**: the `MissionBrokerEntry` records no released `ContractLegacy` names are an older form of mission, with their own givers, rewards and localities, not traced further.
 - **When a contract is shared**, nothing found says whether the others gain its reputation. Only a reputation prerequisite has `includePrerequisiteWhenSharing`.
+
+### A Faction's Lore
+
+- **No field of the record names it**: `FactionReputation` holds `displayName` and no description; its `reputationContextPropertiesUI` names only how its standings are sorted and shown.
+- **The key beside its name's**: a `displayName` of `@<prefix>_RepUI_Name` or `@<prefix>_RepUI_DisplayName` has its text at `@<prefix>_RepUI_Description` (`@Crusader_RepUI_Name`, `@Crusader_RepUI_Description`), so the extraction joins them by the key (`ContractsExtraction.DescriptionKey`). On LIVE 4.10 that gives 35 of the 39 factions a text, and 34 keep one: every sentence of Unified Distribution Management's holds a digit (`docs/universe-store.md` "The Rules for Every Table").
+- **The four it misses**: two whose name is a placeholder (`Iasi`, the Interstellar Cartography Centre), Wildstar Racing (`@RacingRep_Guild_DisplayName`, with no description key) and Recco Battaglia (`@mg_battaglia_contractor`), whose text is at `@ReccoBattaglia_RepUI_Description`, which nothing in the record joins to it. Battaglia gives 25 released contracts; every other faction that gives one has its text.
+- **More texts than factions**: `global.ini` holds descriptions for groups with no `FactionReputation` record, such as Crusader Security's and the Nine Tails'. They join to nothing, and are not read.
 
 ### Where a Contract Is Offered
 

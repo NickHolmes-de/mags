@@ -191,7 +191,8 @@ public static class ShipsExtraction
             Rounded(power),
             Rounded(coolant),
             Rounded(speed),
-            kept);
+            kept,
+            vehicle.HasField("vehicleDescription") ? VerseText.Ship(names.ResolveName(vehicle.GetString("vehicleDescription")), name) : null);
     }
 
     private static double? Add(double? sum, double? value) => value is { } add ? (sum ?? 0) + add : sum;

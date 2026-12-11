@@ -58,13 +58,32 @@ public sealed class NowContractsTests : IDisposable
 
         var (columns, rows) = Read(held, factions);
 
-        Assert.Equal(["faction", "difficulty", "minutes_since_taken"], columns);
+        Assert.Equal(["faction", "difficulty", "minutes_since_taken", "faction_description"], columns);
         Assert.Equal(3, rows.Count);
         Assert.Equal(["Example Security", "very_hard"], rows[0][..2]);
         Assert.Equal(["Courier", "easy"], rows[1][..2]);
         Assert.Equal([LedgerMeasures.FactionUnknown, null], rows[2][..2]);
         Assert.DoesNotContain(rows, row => row.Any(value => value is not null && (value.Contains("Example_", StringComparison.Ordinal) || value.Contains(DefinitionId, StringComparison.Ordinal))));
         Assert.Equal(["20.0", "5.0", "1.0"], rows.Select(row => row[2]));
+    }
+
+    [Fact]
+    public void ContractsNow_AFactionTheUniverseKnows_GivesItsDescriptionOnce_AndAnotherNone()
+    {
+        var universe = new StoreRows(StoreTables.Universe);
+        universe.Add(StoreTables.Factions, "FactionReputation_Example", "Example Security", "A made-up security firm.");
+        universe.Add(StoreTables.Factions, "FactionReputation_Example_Old", "Example Security", null);
+        _store.Write(universe);
+        var factions = new ContractFactions([("LIVE", [new StoreContract(DefinitionId, "Example_Bounty_VeryHard", "Example Security")])]);
+        var held = new HeldContracts("LIVE",
+        [
+            new HeldContract(Guid.NewGuid(), "Example_Bounty_VeryHard", DefinitionId, T0.AddMinutes(10)),
+            new HeldContract(Guid.NewGuid(), "Courier_Delivery_Easy", null, T0.AddMinutes(25)),
+        ]);
+
+        var (_, rows) = Read(held, factions);
+
+        Assert.Equal(["A made-up security firm.", null], rows.Select(row => row[3]));
     }
 
     [Fact]

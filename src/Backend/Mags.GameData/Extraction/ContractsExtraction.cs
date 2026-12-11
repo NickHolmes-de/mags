@@ -18,6 +18,9 @@ internal sealed partial class ContractsExtraction
     // another struct, read through their broker entries (Legacy).
     private static readonly string[] ContractLists = ["contracts", "introContracts", "serviceBeaconContracts", "PVPBountyContract"];
 
+    // The ends of a faction's name key that its description key shares the rest of.
+    private static readonly string[] NameKeyEnds = ["_RepUI_Name", "_RepUI_DisplayName"];
+
     private readonly RecordWalk _walk;
     private readonly GlobalIni _names;
     private readonly IReadOnlySet<string> _places;
@@ -45,7 +48,21 @@ internal sealed partial class ContractsExtraction
         var extraction = new ContractsExtraction(records, names, places);
         var walk = extraction._walk;
         var factions = new List<ExtractedFaction>();
-        walk.Each("FactionReputation", record => factions.Add(new(ClassOf(record), names.ResolveName(record.Instance.GetString("displayName")))));
+        // Only the first faction of a name keeps its text, so that contracts_now, which joins a faction's text by its
+        // name, gives each contract held one row.
+        var described = new HashSet<string>(StringComparer.Ordinal);
+        walk.Each("FactionReputation", record =>
+        {
+            var displayName = record.Instance.GetString("displayName");
+            var name = names.ResolveName(displayName);
+            var description = name is not null && !described.Contains(name) && DescriptionKey(displayName) is { } key ? VerseText.Kept(names.ResolveName(key)) : null;
+            if (description is not null)
+            {
+                described.Add(name!);
+            }
+
+            factions.Add(new(ClassOf(record), name, description));
+        });
         var ladders = new List<ExtractedLadder>();
         var standings = new List<ExtractedStanding>();
         walk.Each("SReputationScopeParams", record =>
@@ -83,6 +100,28 @@ internal sealed partial class ContractsExtraction
         });
         areas.AddRange(all.Locations.Order(StringComparer.Ordinal).Select(place => new ExtractedArea(place, place)));
         return new ContractsResult(factions, ladders, standings, contracts, areas, walk.Missing, walk.Unreadable, all.Unknown.Count);
+    }
+
+    /// <summary>
+    /// A faction's description key, from its name's (docs/game-data.md "A Faction's Lore"): <c>@Covalex_RepUI_Name</c>
+    /// gives <c>@Covalex_RepUI_Description</c>. Null for a name key of another form, which no record field joins to its text.
+    /// </summary>
+    internal static string? DescriptionKey(string nameKey)
+    {
+        if (!nameKey.StartsWith('@'))
+        {
+            return null;
+        }
+
+        foreach (var end in NameKeyEnds)
+        {
+            if (nameKey.EndsWith(end, StringComparison.OrdinalIgnoreCase) && nameKey.Length > end.Length + 1)
+            {
+                return nameKey[..^end.Length] + "_RepUI_Description";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

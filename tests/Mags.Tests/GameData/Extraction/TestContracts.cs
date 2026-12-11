@@ -169,6 +169,21 @@ internal sealed class TestContracts
     public Guid Faction(string record, string? name) =>
         _db.Record($"FactionReputation.{record}", _faction, _db.Instance(_faction, Named("faction", record, name)));
 
+    /// <summary>
+    /// A faction named as the game names one with lore, by <c>@&lt;prefix&gt;&lt;nameEnd&gt;</c>, with its description
+    /// by <c>@&lt;prefix&gt;_RepUI_Description</c> when <paramref name="description"/> is given.
+    /// </summary>
+    public Guid LoreFaction(string record, string prefix, string name, string? description, string nameEnd = "_RepUI_Name")
+    {
+        Ships.Text(prefix + nameEnd, name);
+        if (description is not null)
+        {
+            Ships.Text($"{prefix}_RepUI_Description", description);
+        }
+
+        return _db.Record($"FactionReputation.{record}", _faction, _db.Instance(_faction, $"@{prefix}{nameEnd}"));
+    }
+
     /// <summary>A standing that needs <paramref name="least"/> reputation.</summary>
     public Guid Standing(string record, string? name, long least) =>
         _db.Record($"SReputationStandingParams.{record}", _standing, _db.Instance(_standing, Named("standing", record, name), least));

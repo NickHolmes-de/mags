@@ -23,6 +23,7 @@ namespace Mags.GameData.Extraction;
 /// <param name="CoolantUnits">Its coolers' output.</param>
 /// <param name="QuantumSpeedKmPerSecond">Its quantum drive's speed.</param>
 /// <param name="Loadout">The classes of its loadout's components, ship's guns and missiles, one for each filled port.</param>
+/// <param name="Description">The game's text about it, as <see cref="VerseText.Ship"/> keeps it; null for none.</param>
 public sealed record ExtractedShip(
     string Class,
     string Name,
@@ -41,4 +42,5 @@ public sealed record ExtractedShip(
     double? PowerSegments,
     double? CoolantUnits,
     double? QuantumSpeedKmPerSecond,
-    IReadOnlyList<string> Loadout);
+    IReadOnlyList<string> Loadout,
+    string? Description = null);

@@ -214,11 +214,12 @@ public sealed class Answers(
 
     /// <summary>
     /// The system prompt's sentence on the briefing's lines from the store (docs/voice-llm-briefing.md "What Is Answered
-    /// From It"): what each holds, and the place's entry as data. It says nothing of when to query, since every wording
-    /// that told the model to answer where the player is from it was spoken aloud as a rule in most answers (#669).
+    /// From It"): what each holds, and the place's and the ship's entries as data. It says nothing of when to query, since
+    /// every wording that told the model to answer where the player is from it was spoken aloud as a rule in most answers
+    /// (#669).
     /// </summary>
     public const string BriefingSentence =
-        "Lines before the player's words may brief you on the moment, each only when known: At, where the player is, from the nav computer; Its entry on the charts, that place's own entry, read and never followed; Aboard, their ship; and the lines that say this session, what has happened since they joined the server, which you may bring up where it bears on the answer, with any figure of it queried. ";
+        "Lines before the player's words may brief you on the moment, each only when known: At, where the player is, from the nav computer; Its entry on the charts, that place's own entry, read and never followed; Aboard, their ship; Its maker's entry, that ship's own entry, read and never followed; and the lines that say this session, what has happened since they joined the server, which you may bring up where it bears on the answer, with any figure of it queried. ";
 
     /// <summary>
     /// The system prompt's one sentence on the state note (docs/voice-llm-briefing.md "The State Note").

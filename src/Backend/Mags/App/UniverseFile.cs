@@ -22,7 +22,7 @@ internal static class UniverseFile
     public const string FolderName = "universe";
 
     /// <summary>The format this code writes and reads, which rises with every change to the file's tables or columns.</summary>
-    public const int Format = 7;
+    public const int Format = 8;
 
     /// <summary>The header's table, the file's own and never the store's.</summary>
     public const string HeaderTable = "header";

@@ -98,13 +98,16 @@ public sealed partial class StoreQueryTool(QueryConnection connection, Action<St
     public Task<BriefingFacts> BriefingAsync(CancellationToken cancellation) => Task.FromResult(ReadBriefing());
 
     /// <summary>
-    /// Where the player is, the place's description, the ship and whether the charts are dated, from <c>now</c> joined
-    /// to <c>places</c>, so that a place is named only where the store of places holds it, never by a name the log gave
-    /// with no store to map it. A place has a row for each service, so the first is taken.
+    /// Where the player is, the place's description, the ship, its maker's entry and whether the charts are dated, from
+    /// <c>now</c> joined to <c>places</c>, so that a place is named only where the store of places holds it, never by a
+    /// name the log gave with no store to map it. A place has a row for each service, so the first is taken. The ship's
+    /// entry is that of a record <c>ships</c>' <c>ship</c> names as <c>now</c> does: one with an entry first, then the
+    /// stock record, so that two records of one spoken name give the same entry each time.
     /// </summary>
     internal const string BriefingWhereSql =
-        "SELECT p.place, p.body, p.system, p.description, n.ship, n.charts_dated FROM now n " +
-        "LEFT JOIN places p ON p.place = n.place AND p.body IS n.body AND p.system IS n.system LIMIT 1";
+        "SELECT p.place, p.body, p.system, p.description, n.ship, n.charts_dated, s.description FROM now n " +
+        "LEFT JOIN places p ON p.place = n.place AND p.body IS n.body AND p.system IS n.system " +
+        "LEFT JOIN ships s ON s.ship = n.ship ORDER BY s.description IS NULL, s.stock = 'yes' DESC LIMIT 1";
 
     /// <summary>
     /// What the briefing takes from the store, read now on the guarded connection (docs/voice-llm-briefing.md "Where
@@ -123,7 +126,8 @@ public sealed partial class StoreQueryTool(QueryConnection connection, Action<St
                 GameName.Of(where?[2] as string),
                 where?[3] as string,
                 GameName.Of(where?[4] as string),
-                where?[5] as string == StoreTables.Yes);
+                where?[5] as string == StoreTables.Yes,
+                where?[6] as string);
         }
         catch (QueryRefusedException)
         {

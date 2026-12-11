@@ -20,7 +20,7 @@ internal static class ContractsAdapter
         ArgumentNullException.ThrowIfNull(contracts);
         foreach (var faction in contracts.Factions)
         {
-            rows.Add(StoreTables.Factions, faction.Faction, faction.Name);
+            rows.Add(StoreTables.Factions, faction.Faction, faction.Name, faction.Description);
         }
 
         foreach (var ladder in contracts.Ladders)

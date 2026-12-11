@@ -36,6 +36,23 @@ public sealed class ShipsExtractionTests
     }
 
     [Fact]
+    public void Build_AShipsDescription_LosesItsMakerAndFocusLinesAndItsSentencesThatHoldADigit()
+    {
+        _test.Text("vehicle_DescANVL_Asgard", "Manufacturer: Anvil Aerospace\\nFocus: Drop Ship\\n \\nAn armoured drop ship. Its ramp takes a Size 2 vehicle. It flies troops in.");
+        _test.Ship("ANVL_Asgard", "Anvil Asgard", _maker);
+
+        Assert.Equal("An armoured drop ship. It flies troops in.", Only().Description);
+    }
+
+    [Fact]
+    public void Build_AShipWithoutADescriptionsText_HasNone()
+    {
+        _test.Ship("ANVL_Asgard", "Anvil Asgard", _maker);
+
+        Assert.Null(Only().Description);
+    }
+
+    [Fact]
     public void Build_CargoGrids_AreSummedInCellsOfOneAndAQuarterMetres()
     {
         var big = _test.Grid("Grid_Big", 6.25f, 11.25f, 5f);

@@ -166,6 +166,44 @@ public sealed class ContractsExtractionTests
     }
 
     [Fact]
+    public void Build_AFactionsDescription_IsTheKeyBesideItsNamesWithoutTheSentencesThatHoldADigit()
+    {
+        _test.LoreFaction("Covalex", "Covalex", "Covalex", "A hauling company.\\nFounded in 2900. It contracts <EM4>independent</EM4> pilots.");
+        _test.LoreFaction("Adagio", "Adagio", "Adagio Holdings", "A salvage company.", "_RepUI_DisplayName");
+
+        var factions = Build().Factions;
+
+        Assert.Equal("A hauling company. It contracts independent pilots.", factions.Single(f => f.Faction == "Covalex").Description);
+        Assert.Equal("A salvage company.", factions.Single(f => f.Faction == "Adagio").Description);
+    }
+
+    [Fact]
+    public void Build_TwoFactionsOfOneName_OnlyTheFirstKeepsItsDescription()
+    {
+        _test.LoreFaction("Covalex", "Covalex", "Covalex", "A hauling company.");
+        _test.LoreFaction("Covalex_Old", "CovalexOld", "Covalex", "An older hauling company.");
+
+        Assert.Equal(["A hauling company.", null], Build().Factions.Where(f => f.Name == "Covalex").Select(f => f.Description));
+    }
+
+    [Fact]
+    public void Build_AFactionWithNoDescriptionKeyOrText_HasNone()
+    {
+        _test.LoreFaction("Covalex", "Covalex", "Covalex", null);
+
+        Assert.All(Build().Factions, f => Assert.Null(f.Description));
+    }
+
+    [Theory]
+    [InlineData("@Covalex_RepUI_Name", "@Covalex_RepUI_Description")]
+    [InlineData("@Adagio_RepUI_DisplayName", "@Adagio_RepUI_Description")]
+    [InlineData("@mg_battaglia_contractor", null)]
+    [InlineData("@_RepUI_Name", null)]
+    [InlineData("Covalex_RepUI_Name", null)]
+    public void DescriptionKey_IsTheNameKeysPrefixWithTheDescriptionsEnd(string nameKey, string? expected) =>
+        Assert.Equal(expected, ContractsExtraction.DescriptionKey(nameKey));
+
+    [Fact]
     public void Build_AReferenceToNoRecord_IsCounted_AndAGeneratorItCantRead()
     {
         var gone = Guid.NewGuid();

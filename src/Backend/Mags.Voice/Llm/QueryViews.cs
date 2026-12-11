@@ -140,20 +140,25 @@ public static class QueryViews
     public const string WarningsNow = "CREATE TEMP VIEW warnings_now AS SELECT light, level FROM now.warnings";
 
     /// <summary>
-    /// Each contract the player is on, as this run of the game shows it: its faction, its difficulty and the minutes since
-    /// it was taken (docs/crew-member-query.md "The Views"). A contract taken in an earlier run of the game is not in it.
+    /// Each contract the player is on, as this run of the game shows it: its faction, its difficulty, the minutes since
+    /// it was taken, and the game's text about the faction, joined by its name from the one faction of that name the
+    /// extraction gives a text, so that a contract is one row (docs/crew-member-query.md "The Views"). A contract taken
+    /// in an earlier run of the game is not in it.
     /// </summary>
-    public const string ContractsNow = "CREATE TEMP VIEW contracts_now AS SELECT faction, difficulty, minutes_since_taken FROM now.contracts";
+    public const string ContractsNow =
+        "CREATE TEMP VIEW contracts_now AS SELECT c.faction, c.difficulty, c.minutes_since_taken, f.description AS faction_description " +
+        "FROM now.contracts c LEFT JOIN universe.factions f ON f.name = c.faction AND f.description IS NOT NULL";
 
     /// <summary>
     /// Each kept ship record (docs/crew-member-query.md "The Universe's Views"): the ship as the ledger speaks it, its
     /// display name, whether it is the stock record of its name, its kind, maker, career, role and crew, and its cargo,
-    /// ore hold, tanks, shields, power, cooling and quantum drive's speed, summed over its stock loadout.
+    /// ore hold, tanks, shields, power, cooling and quantum drive's speed, summed over its stock loadout; and the game's
+    /// text about it.
     /// </summary>
     public const string Ships =
         "CREATE TEMP VIEW ships AS SELECT ship, name, stock, kind, manufacturer, career, role, crew_count, cargo_scu, ore_scu, " +
         "hydrogen_scu, quantum_fuel_scu, shield_points, shield_regen_points_per_second, power_segments, coolant_units, " +
-        "quantum_speed_km_per_second FROM universe.ships";
+        "quantum_speed_km_per_second, description FROM universe.ships";
 
     /// <summary>What each ship carries stock, grouped by item: the item's name, type, size, grade and class, and how many.</summary>
     public const string StockLoadouts =
@@ -398,7 +403,7 @@ public static class QueryViews
         "universe.ships.manufacturer", "universe.ships.career", "universe.ships.role", "universe.ships.crew_count",
         "universe.ships.cargo_scu", "universe.ships.ore_scu", "universe.ships.hydrogen_scu", "universe.ships.quantum_fuel_scu",
         "universe.ships.shield_points", "universe.ships.shield_regen_points_per_second", "universe.ships.power_segments",
-        "universe.ships.coolant_units", "universe.ships.quantum_speed_km_per_second",
+        "universe.ships.coolant_units", "universe.ships.quantum_speed_km_per_second", "universe.ships.description",
         "universe.ship_loadouts.ship", "universe.ship_loadouts.item",
         "universe.items.item", "universe.items.name", "universe.items.type", "universe.items.size", "universe.items.grade",
         "universe.items.class", "universe.items.manufacturer",
@@ -415,7 +420,7 @@ public static class QueryViews
         "universe.contract_pools.contract", "universe.contract_pools.pool", "universe.contract_pools.pool_chance_share",
         "universe.contracts.id", "universe.contracts.title", "universe.contracts.kind", "universe.contracts.faction", "universe.contracts.ladder",
         "universe.contracts.min_standing", "universe.contracts.max_standing", "universe.contracts.gives_reputation", "universe.contracts.reputation_outcome",
-        "universe.factions.faction", "universe.factions.name", "universe.ladders.ladder", "universe.ladders.name",
+        "universe.factions.faction", "universe.factions.name", "universe.factions.description", "universe.ladders.ladder", "universe.ladders.name",
         "universe.standings.ladder", "universe.standings.standing", "universe.standings.name", "universe.standings.min_reputation",
         "universe.contract_areas.contract", "universe.contract_areas.area", "universe.areas.area", "universe.areas.place", "universe.places.record",
         "universe.rock_parts.rock", "universe.rock_parts.ore", "universe.rock_parts.least_share", "universe.rock_parts.most_share",

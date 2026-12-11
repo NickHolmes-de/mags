@@ -81,7 +81,8 @@ internal sealed class TestShips
             new Field("crewSize", Int32Type),
             new Field("vehicleName", LocaleType),
             new Field("vehicleCareer", LocaleType),
-            new Field("vehicleRole", LocaleType));
+            new Field("vehicleRole", LocaleType),
+            new Field("vehicleDescription", LocaleType));
         _manufacturer = _db.Struct("SCItemManufacturer", -1, new Field("Localization", ClassType, Struct: localization));
         var vec3 = _db.Struct("Vec3", -1, new Field("x", SingleType), new Field("y", SingleType), new Field("z", SingleType));
         _inventory = _db.Struct("InventoryContainer", -1, new Field("interiorDimensions", ClassType, Struct: vec3));
@@ -334,7 +335,10 @@ internal sealed class TestShips
     public Guid Item(string itemClass, string type, params Entry[] loadout) =>
         loadout.Length == 0 ? Entity(itemClass, Attach(type)) : Entity(itemClass, Attach(type), DefaultLoadout(Manual(loadout)));
 
-    /// <summary>A vehicle, named by <c>@vehicle_Name&lt;class&gt;</c> when <paramref name="name"/> is given, with its stock loadout.</summary>
+    /// <summary>
+    /// A vehicle, named by <c>@vehicle_Name&lt;class&gt;</c> when <paramref name="name"/> is given, with its stock loadout.
+    /// Its description is <c>@vehicle_Desc&lt;class&gt;</c>, which has text only when <see cref="Text"/> gives it one.
+    /// </summary>
     public Guid Ship(string shipClass, string? name, Guid maker, int crew = 1, string subType = "Vehicle_Spaceship", params Entry[] loadout) =>
         Vehicle(shipClass, name, maker, crew, subType, Manual(loadout));
 
@@ -364,7 +368,7 @@ internal sealed class TestShips
         }
 
         Text("vehicle_focus_combat", "Combat").Text("vehicle_class_dropship", "<= PLACEHOLDER =>");
-        var vehicle = new Ptr(_vehicle, _db.Instance(_vehicle, new Ref(maker), crew, $"@vehicle_Name{shipClass}", "@vehicle_focus_combat", "@vehicle_class_dropship"));
+        var vehicle = new Ptr(_vehicle, _db.Instance(_vehicle, new Ref(maker), crew, $"@vehicle_Name{shipClass}", "@vehicle_focus_combat", "@vehicle_class_dropship", $"@vehicle_Desc{shipClass}"));
         return Entity(shipClass, Attach("NOITEM_Vehicle", subType), vehicle, DefaultLoadout(loadout));
     }
 

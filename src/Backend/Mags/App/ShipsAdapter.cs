@@ -36,7 +36,8 @@ internal static class ShipsAdapter
                 ship.ShieldRegenPointsPerSecond,
                 ship.PowerSegments,
                 ship.CoolantUnits,
-                ship.QuantumSpeedKmPerSecond);
+                ship.QuantumSpeedKmPerSecond,
+                ship.Description);
             foreach (var item in ship.Loadout)
             {
                 rows.Add(StoreTables.ShipLoadouts, ship.Class, item);

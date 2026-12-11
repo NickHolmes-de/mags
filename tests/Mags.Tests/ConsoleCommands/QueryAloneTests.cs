@@ -145,7 +145,7 @@ public sealed class QueryAloneTests : IDisposable
     public void TheDescription_IsCounted()
     {
         // The description is on the cached prefix: its length is in docs/voice-llm-views.md "The Store's Query".
-        Assert.InRange(LlmTools.QueryTool.Description.Length, 4_000, 12_200);
+        Assert.InRange(LlmTools.QueryTool.Description.Length, 4_000, 12_500);
     }
 
     /// <summary>
