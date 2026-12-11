@@ -61,13 +61,13 @@
 
   <!-- Version stamp: the minor version is the milestone being worked towards (CLAUDE.md "Working Conventions"),
        raised by hand when the next one starts. The SDK appends the git commit to the informational version,
-       e.g. 0.5.0+<sha>, so that a log names the build it came from. -->
+       e.g. 0.N.0+<sha>, so that a log names the build it came from. -->
   <PropertyGroup>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
   </PropertyGroup>
 
   <!-- The developer's transcript (docs/app-files.md "The Transcript", DATA-30): only a build given Transcript=true, as
-       scripts/publish.ps1 -Transcript gives it, defines TRANSCRIPT and is marked 0.5.0+<sha>.transcript, before any
+       scripts/publish.ps1 -Transcript gives it, defines TRANSCRIPT and is marked 0.N.0+<sha>.transcript, before any
        .dirty, so that the log's first line shows which build ran and scripts/pack.ps1 can refuse it (DEV-18). -->
   <PropertyGroup Condition="'$(Transcript)' == 'true'">
     <DefineConstants>$(DefineConstants);TRANSCRIPT</DefineConstants>
@@ -82,7 +82,7 @@
   </Target>
 
   <!-- A build from a working tree with uncommitted changes to tracked files
-       is marked 0.5.0+<sha>.dirty, so a log never claims a commit it is not. -->
+       is marked 0.N.0+<sha>.dirty, so a log never claims a commit it is not. -->
   <Target Name="MarkUncommittedChanges"
           AfterTargets="AddSourceRevisionToInformationalVersion"
           Condition="'$(SourceRevisionId)' != ''">

@@ -72,8 +72,8 @@ A companion app for Star Citizen, written in C# and published as one NativeAOT e
 
 The order of work, by title. The line marked `(current)` is the current milestone, wherever it stands. A milestone's scope is its description on GitHub.
 
-- Mags Speaks (current)
-- Alternative Voices
+- Mags Speaks
+- Alternative Voices (current)
 - The Notebook and Goals
 - Ship Builds
 - Phase 4: Front Ends
