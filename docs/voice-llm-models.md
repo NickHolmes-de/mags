@@ -108,16 +108,21 @@ What a count can see of Mags's remarks (`docs/voice-callouts.md` "The Measure").
 
 ### Its Baseline
 
-#722's one run on Claude Haiku 5.5, thinking off. It spoke no remark: every one ran past its length (#728).
+#728's two runs on Claude Haiku 5.5, thinking off, with the prompt asking a sentence under the length allowed and a situation's sentence of its own (`docs/voice-callouts.md` "The Exchange").
 
-| | #722, one run |
+| | #728, two runs |
 |---|---|
-| Moments passing in silence | 12 of 12: too long 7, `[quiet]` 5 |
-| Remarks with no figure | 7 of 7 |
-| Remarks within their moment's length | 0 of 7: 3 to 5 sentences where 2 are allowed |
-| Remarks in the world | 7 of 7 |
-| Remarks with no label and no reasoning | 7 of 7 |
-| Remarks naming no action | 7 of 7 |
-| Median time to the remark or the silence | 1,326 ms |
+| Moments passing in silence | 7 of 12 (too long 1, `[quiet]` 6) and 5 of 12 (`[quiet]` 5) |
+| Remarks with no figure | 6 of 6 and 7 of 7 |
+| Remarks within their moment's length | 5 of 6 and 7 of 7 |
+| Remarks in the world | 6 of 6 and 7 of 7 |
+| Remarks with no label and no reasoning | 6 of 6 and 7 of 7 |
+| Remarks naming no action | 6 of 6 and 7 of 7 |
+| Median time to the remark or the silence | 978 and 1,118 ms |
 
-`[quiet]` came at one close call, one fight over, both long quiets and one session's start. What the counts can't see, read in the remarks: three said the note's item back (food low, the coolers' warning, the cold), which the prompt forbids; several spoke of checking the books, as if about to act; and two said the Cutlass was still in one piece though the session lost one, as in #713.
+One sentence was asked: every remark spoken but one ran to two, and the one too long ran to three, at a place of loss. `[quiet]` came at every long quiet in port and, in one run, at both sessions' starts, so the long quiet's fragment of his past was never heard; whether that silence is right is play's to judge. What the counts can't see, read in the remarks:
+
+- **The state note**: no remark said an item back.
+- **The prompt said back**: one remark spoke the length rule ("Just one sentence, the crew mate's line here, and that's the lot."), a form of the reasoning spoken that #727 asks how to deal with as a class.
+- **The books** were named in passing ("the books say that last run paid"), not as something he was about to do, except one "I'll be making you sit with the ore figures".
+- **The lost ship**: several said the Cutlass was still in one piece, or that it took a beating, though the made-up session lost one, as in #713.

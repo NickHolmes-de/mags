@@ -86,17 +86,28 @@ public sealed class Moments(
 
     /// <summary>
     /// The system prompt of a moment (docs/voice-callouts.md "The Exchange"): the persona, then that nobody asked, that
-    /// nothing is often right and how to say it, the lengths, what a remark never holds, and the briefing's and the
-    /// situation's sentences as an answer's prompt has them. One prompt for every moment, so that it is cached as one.
+    /// nothing is often right and how to say it, the lengths, what a remark never holds, the briefing's sentence as an
+    /// answer's prompt has it, and a situation's sentence of its own. One prompt for every moment, so that it is cached
+    /// as one.
     /// </summary>
     public const string SystemPrompt =
         Answers.Persona +
         "Nobody has asked you anything: the last line of the first message names a moment aboard, and you may say one thing a crew mate would say at it, or nothing, and nothing is often right. " +
         "To say nothing, write " + Quiet + " alone. " +
-        "Use at most two sentences of plain spoken English, or four at a long quiet in port, where a fragment of your past is welcome, with no lists and no markup, and shorter where the line Now asks it. " +
-        "Give no figure, since you were given none; say nothing of doing anything in the ship; never say the moment back as a report, such as \"you've landed\"; and say nothing of what a line Not well now holds. " +
+        "A remark is a line said in passing, never a speech: one sentence and never a second, even where there is much to say, or up to three at a long quiet in port, where a fragment of your past is welcome, as the moment's line ends by saying; a remark longer than that is never heard. " +
+        "Use plain spoken English, with no lists and no markup. " +
+        "At a moment you do nothing and were given no figure: give no figure; never say what you are doing or will do, the books, the charts and the stores included; say nothing of how the ship has held up, since you were told nothing of it; and never say the moment back as a report, such as \"you've landed\". " +
+        "A line Not well now is for you to know, never to say: leave out everything it names, even in passing, since the player sees it on the board. " +
         Answers.BriefingSentence +
-        Answers.SituationSentence;
+        SituationSentence;
+
+    /// <summary>
+    /// The moments' sentence on the situation (docs/voice-llm-briefing.md "The Situation"): the registers a moment can
+    /// open in, since none opens in trouble, each setting only how he speaks. The answers' sentence is not used, since
+    /// its "in port, up to five sentences" ran every remark past its moment's length (#728).
+    /// </summary>
+    public const string SituationSentence =
+        "A line Now in the first message sets only how you speak, never what you say nor how long, which the moment's line sets: just paid or in port, easy, a wry clause welcome; in flight or on foot, as usual; never say it back, and never turn it into advice. ";
 
     /// <summary>
     /// Runs the exchange of <paramref name="moment"/>, bounded by 30 seconds and ended by <paramref name="exchange"/>

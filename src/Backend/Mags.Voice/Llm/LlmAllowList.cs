@@ -45,7 +45,7 @@ public static class LlmAllowList
     /// A moment's line for the first message of its exchange (docs/voice-callouts.md "The Exchange"), from
     /// <see cref="MomentTable"/>'s fixed words alone, holding no number and no text from the game.
     /// </summary>
-    public static string Moment(Moment moment) => MomentTable.Rows[moment].Line;
+    public static string Moment(Moment moment) => MomentTable.Rows[moment].Sent;
 
     /// <summary>
     /// The names' line for the first message (docs/voice-llm.md "One Exchange", docs/crew-member-query.md "The Universe's Views"): each name of

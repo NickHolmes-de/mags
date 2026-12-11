@@ -81,7 +81,9 @@ public sealed class MomentsTests : IDisposable
         Assert.Equal(Moments.SystemPrompt, request.System);
         Assert.StartsWith(Answers.Persona, request.System, StringComparison.Ordinal);
         Assert.Contains(Answers.BriefingSentence, request.System, StringComparison.Ordinal);
-        Assert.Contains(Answers.SituationSentence, request.System, StringComparison.Ordinal);
+        Assert.EndsWith(Moments.SituationSentence, request.System, StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.SituationSentence, request.System, StringComparison.Ordinal);
+        Assert.DoesNotContain("five sentences", request.System, StringComparison.Ordinal);
         Assert.Contains("write [quiet] alone", request.System, StringComparison.Ordinal);
         Assert.DoesNotContain("game", request.System[Answers.Persona.Length..], StringComparison.OrdinalIgnoreCase);
     }
@@ -95,17 +97,17 @@ public sealed class MomentsTests : IDisposable
         await _moments.OpenAsync(Moment.LongQuiet, exchange: TestContext.Current.CancellationToken);
 
         var opening = Assert.IsType<TextBlock>(Assert.Single(Assert.Single(Assert.Single(_llm.Requests).Messages).Content).Value).Text;
-        Assert.Matches(@"^Today is \d{4}-\d{2}-\d{2}, in the month \d{4}-\d{2}\. Now: in port\. Moment: a long quiet in port\.$", opening);
+        Assert.Matches(@"^Today is \d{4}-\d{2}-\d{2}, in the month \d{4}-\d{2}\. Now: in port\. Moment: a long quiet in port\. Up to three sentences, never more, or \[quiet\]\.$", opening);
         Assert.DoesNotContain("The player said", opening, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(Moment.PlaceOfLoss, "Moment: landed where a ship was lost before.", 2)]
-    [InlineData(Moment.CloseCall, "Moment: a close call on fuel, now past.", 2)]
-    [InlineData(Moment.FightOver, "Moment: a fight just ended.", 2)]
-    [InlineData(Moment.BackInPort, "Moment: back in port.", 2)]
-    [InlineData(Moment.LongQuiet, "Moment: a long quiet in port.", 4)]
-    [InlineData(Moment.SessionStart, "Moment: the start of a session.", 2)]
+    [InlineData(Moment.PlaceOfLoss, "Moment: landed where a ship was lost before. One sentence and never a second, or [quiet].", 2)]
+    [InlineData(Moment.CloseCall, "Moment: a close call on fuel, now past. One sentence and never a second, or [quiet].", 2)]
+    [InlineData(Moment.FightOver, "Moment: a fight just ended. One sentence and never a second, or [quiet].", 2)]
+    [InlineData(Moment.BackInPort, "Moment: back in port. One sentence and never a second, or [quiet].", 2)]
+    [InlineData(Moment.LongQuiet, "Moment: a long quiet in port. Up to three sentences, never more, or [quiet].", 4)]
+    [InlineData(Moment.SessionStart, "Moment: the start of a session. One sentence and never a second, or [quiet].", 2)]
     public async Task Open_EachMoment_SendsOnlyItsFixedLine_FromTheAllowListsEnum(Moment moment, string line, int sentences)
     {
         _llm.Answer("[quiet]");
@@ -121,7 +123,7 @@ public sealed class MomentsTests : IDisposable
     public void MomentTable_HasARowForEveryMoment_AndNoLineWithADigit()
     {
         Assert.Equal(Enum.GetValues<Moment>().Order(), MomentTable.Rows.Keys.Order());
-        Assert.All(MomentTable.Rows.Values, row => Assert.DoesNotMatch(@"\d", row.Line));
+        Assert.All(MomentTable.Rows.Values, row => Assert.DoesNotMatch(@"\d", row.Sent));
     }
 
     [Theory]
@@ -278,10 +280,10 @@ public sealed class MomentsTests : IDisposable
         await _moments.OpenAsync(Moment.FightOver, exchange: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _transcript.Count);
-        Assert.Equal(("moment", "Moment: back in port.", Moments.SpokenLine), (_transcript[0].Source, _transcript[0].Words, _transcript[0].Ending));
+        Assert.Equal(("moment", "Moment: back in port. One sentence and never a second, or [quiet].", Moments.SpokenLine), (_transcript[0].Source, _transcript[0].Words, _transcript[0].Ending));
         Assert.Equal(["Home again."], _transcript[0].Answer);
         Assert.Single(_transcript[0].Requests);
-        Assert.Equal(("Moment: a fight just ended.", $"{Moments.SilenceLine}: [quiet]"), (_transcript[1].Words, _transcript[1].Ending));
+        Assert.Equal(("Moment: a fight just ended. One sentence and never a second, or [quiet].", $"{Moments.SilenceLine}: [quiet]"), (_transcript[1].Words, _transcript[1].Ending));
         Assert.Empty(_transcript[1].Answer);
     }
 
