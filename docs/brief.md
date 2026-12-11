@@ -110,7 +110,7 @@ From Phase 3, the app has a window of its own, with two faces:
 - **Destructive actions** (eject, self-destruct, and the like) are confirmed by voice before they are sent.
 - **Speaking**: fixed callouts are prerecorded clips, so that they play at once. Dynamic text, such as an answer or a debrief, goes through text-to-speech.
 - **Text-to-speech runs on the PC** (`docs/voice-speaking.md` "The Speaking Voice"): Kokoro v1.0 with its `bf_isabella` voice, through sherpa-onnx, loaded as the app starts, so that a player needs no account or key beyond the LLM's. The fixed clips are made by the same voice, so that callouts and answers sound alike. A lexicon of the game's words is kept beside Kokoro's, since a word in neither would be dropped, and numbers are written out in words before they are spoken.
-- **Quiet by default**: rules decide when it speaks, not the LLM, so that it does not chatter.
+- **Quiet by default**: rules decide when it speaks, not the LLM, so that it does not chatter. At a moment the rules open, the LLM decides what the crew member says, or that he says nothing (`docs/voice-callouts.md` "Mags's Moments").
 
 ### The LLM's Place
 

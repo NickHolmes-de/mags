@@ -30,11 +30,11 @@ Quiet by default (`docs/brief.md` "Voice"): a command that was sent gets a short
 
 ## When the App Speaks Unasked
 
-What the app says without being asked: the callouts and the debriefs. Rules in the code decide each one, never the LLM, so that it does not chatter (`docs/brief.md` "Voice"). Silence means nothing needs saying.
+What the app says without being asked: the callouts, the debriefs and Mags's remarks at moments. Rules in the code decide when each may come, never the LLM, so that it does not chatter (`docs/brief.md` "Voice"); at a moment, the LLM decides what Mags says, or that he says nothing ("Mags's Moments"). Silence means nothing needs saying.
 
 ### The Rules
 
-- **One voice at a time.** Everything the app says goes through one queue, `Speaker`, on a thread of its own from voice's load to the app's exit, in this order of priority: what answers the player's own utterance (the clips above and an answer), then a callout, then a debrief. A callout waits for the end of an answer, and plays between two sentences of a debrief, which then goes on. The Audio page's clips and test speech are work on the same thread, after all of these, a clip or a part at a time (`docs/voice-speaking.md` "The Clips").
+- **One voice at a time.** Everything the app says goes through one queue, `Speaker`, on a thread of its own from voice's load to the app's exit, in this order of priority: what answers the player's own utterance (the clips above and an answer), then a callout, then a debrief, then a remark ("Mags's Moments"). A callout waits for the end of an answer, and plays between two sentences of a debrief or a remark, which then goes on. The Audio page's clips and test speech are work on the same thread, after all of these, a clip or a part at a time (`docs/voice-speaking.md` "The Clips").
 - **Nothing plays while a push-to-talk button is held**, so that the microphone never hears the app. A press stops whatever is playing at once: `PushToTalk` raises `Held` as a button comes to be held and as it is let go, and the speaker stops and waits meanwhile. A clip or an answer cut short is dropped too, since the player pressed to speak again, and so is the rest of that answer still queued: the press ends its exchange, and the speaker drops a sentence whose exchange has ended rather than speak it after the release (`docs/voice-llm.md` "One Exchange"). A callout cut short is not played again, since the player heard its start. A debrief cut short is dropped, and "debrief" asks for it again ("The App's Own Phrases"). So a tap of either button, too short to be a command, silences the app for that moment.
 - **A saying that fails is dropped, and the queue goes on**: playback that fails is logged as a warning, and any other exception is logged by its type (DATA-6), as the dispatcher logs one, so that one saying can't end the speaker's thread. A voice that fails to load in any way is missing, as when its files are, so that the speaker never throws on its account.
 - **An answer's sentence is checked just before it is spoken**, and dropped when its exchange has ended (`TextSaying.Exchange`), so that an answer the player moved on from says nothing more.
@@ -49,6 +49,7 @@ What the app says without being asked: the callouts and the debriefs. Rules in t
 - **The tray menu's "Callouts" and "Debriefs" items**, each with a check mark, switch each on and off. They are on until the player first switches them off, and kept in the settings, so that the choice lasts. The settings window's Audio page has a Callouts and a Debriefs switch too, which the background app keeps in step with the tray's, each way (`docs/app-pipe.md` "The Settings").
 - **"Mute callouts"**, spoken, silences both until "callouts on" or until the game stops. It is held in memory only (`Callouts.Muted`), so that a mute forgotten in one session does not silence the next. A callout that falls due while muted counts as played, so that nothing stale plays once the mute ends. The tray's items are the lasting setting, kept as `callouts` and `debriefs` in the settings. `CommandRunner` hands the app's own phrases to `OwnPhrases`, in the executable's `App`, which plays "Callouts muted." or "Callouts on.", and asks `DebriefTriggers` for a debrief.
 - **A press** stops what is playing ("The Rules").
+- **Mags's remarks** have their own switch, and "mute callouts" holds them too ("Mags's Moments", "When He Never Speaks").
 
 ### The App's Own Phrases
 
@@ -56,12 +57,92 @@ Commands to the app, not to the game. They are matched as the fixed phrases are 
 
 | Phrase | Variants | What it does |
 |---|---|---|
-| mute callouts | quiet, be quiet | Silences the callouts and the debriefs until "callouts on" or the session's end. Plays "Callouts muted." |
+| mute callouts | quiet, be quiet | Silences the callouts, the debriefs and Mags's remarks until "callouts on" or the session's end. Plays "Callouts muted." |
 | callouts on | unmute callouts | Ends the mute. Plays "Callouts on." |
 | debrief | debrief me, debrief run | The debrief of the last run closed this session, or of the session so far with none (`docs/voice-debriefs.md` "The Debriefs") |
 | debrief session | session debrief | The debrief of the session so far |
 
 They are kept in a table of their own beside the phrase table, so that a test checks that no phrase or variant of one is also in the other, once normalised.
+
+### Mags's Moments
+
+At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Designed by #675 for #676 to build; a point still open with the developer names its question, and the design follows the recommendation until it is answered.
+
+#### The Moments
+
+| Moment | Opens when | Its line | Length |
+|---|---|---|---|
+| A place of loss (#717) | Landed at a stop, settled 30 s, that a ship lost in an earlier session names as the stop at its time (`docs/ledger-measures.md` "What a Loss Cost"); once a stop a session | `Moment: landed where a ship was lost before.` | Up to two sentences |
+| A close call | The `fuel low` situation held in this flight, then the ship landed or was refilled, settled 30 s | `Moment: a close call on fuel, now past.` | Up to two sentences |
+| A fight over | The `under fire` situation held, then 2 minutes with neither light lit, the player seated and not dead since | `Moment: a fight just ended.` | Up to two sentences |
+| Back in port | Landed at a stop, settled 30 s, at least 10 minutes after the take-off | `Moment: back in port.` | Up to two sentences |
+| A long quiet in port | The `in port` situation for 20 minutes with no exchange and nothing said by the app; once a stay, which ends at a take-off or on leaving the armistice zone | `Moment: a long quiet in port.` | Up to four sentences, a fragment of his past welcome |
+| A session's start | 2 minutes in the universe after the recorder's session started (`docs/ledger.md` "A Session") | `Moment: the start of a session.` | Up to two sentences |
+
+- **The signals are those the situation and the session already read**: `CurrentTrip`'s landing, seat and ship, the situation's watch (`SituationWatch`, `docs/voice-llm-briefing.md` "The Situation"), the recorder's session and its confirmed refills, and the stop as the session's line finds it, the destination of the last jump arrived as the store of places names it (`docs/voice-llm-briefing.md` "This Session"). A stop the store doesn't name opens no moment. The stops of earlier losses are derived off the dispatcher from the ledger's records, as the session's part is, and kept while the ledger's file is the same.
+- **The 30 seconds settled** keep a landing that bounces, or a refill still climbing, from opening one. The 10 minutes keep a hop between pads from being "back in port".
+- **One at a time**: when two open together, the first in the table's order is taken and the rest dropped, so that landing at a place of loss after a close call is one moment, not three. A moment dropped is not held for later, since it speaks of a moment that passes.
+- **Not a moment**, each for its reason:
+  - **A run paid**: the run's debrief speaks within 2 minutes of its close (`docs/voice-debriefs.md` "When One Is Given"), so a remark too would be a second saying about one run (#716).
+  - **A death**: the respawn's screens are up, and a line nobody asked for then risks a jibe at a loss, which he never makes (`docs/crew-member-character.md` "His Flaws"). The `just died` register serves the player's own question. Play shows whether one is missed.
+  - **A goal met or a reminder due**: said in a fixed form, with no LLM (`docs/crew-member-speech.md` "Unasked Speech").
+  - **A grudge against a faction or a ship**: no source the code can read gives one, and a faction's name pulled commands off course in the briefing (#712, #717). His notes, in every briefing, may still colour a remark at any moment.
+  - **What the HUD shows**: the state is never spoken unasked ("What Is Not a Callout"), and a remark never says the state note's items.
+- **A moment is added** only with its row here and its reason, as a callout is.
+
+#### The Exchange
+
+- **One request**, made by `Moments` in `Mags.Voice` (`Llm/`), beside `Debriefs`, with a system prompt of its own and **no tools**, so that nothing it returns can act in the game (GAME-11, GAME-15) and no query brings in a figure or text from the game.
+- **The system prompt**, `Moments.SystemPrompt`, opens with the persona (`docs/crew-member-speech.md` "The Persona"), then says: the moment is the code's, not the player's words; he may say one thing a crew mate would say at it, or nothing, and nothing is often right; to say nothing, he writes `[quiet]` alone; the length the moment's row gives, cut as the situation's register asks; no figure, since he was given none; nothing about an action, and the moment itself never said back as a report ("you've landed"); and the briefing's and the situation's sentences, as an answer's prompt has them (`Answers.BriefingSentence`, `Answers.SituationSentence`).
+- **The first message**: today's date, the whole briefing an answer carries (`docs/voice-llm-briefing.md` "The Briefing"), with its notes, state note and situation, then the moment's line in place of "The player said:". The line is a fixed phrase from `MomentTable`, leaving only as the allow-list's enum (`LlmAllowList.Moment`, DATA-17's test), so it holds no text from the game and no figure. Nothing of an earlier exchange is sent, since DATA-31 carries the player's words to their next question only.
+- **The model** is the answers' (`docs/voice-llm-models.md` "The Model for Each Job"), so that the week of play on each model judges his answers and his remarks together. Thinking off, `max_tokens` 200, and CLOUD-4's 15 and 30 seconds.
+- **What the code does with the text**: the speaker's label taken off and the opening's reasoning held back, as an answer's (`docs/voice-llm.md` "The Crew Member"). Then it is **silence** when it is empty, holds `[quiet]` anywhere, in any case, or was only reasoning, and when it runs past its length: the length is checked whole before any of it is spoken, as a debrief's is, and a remark too long is dropped, never cut. There is no fallback: silence is the fallback. A failed request, a timeout or a refusal is silence too, with no clip, since nobody asked.
+- **Its figures are not checked**, as an answer's are not (`CLAUDE.md` "Ground Rules"): he was given none, the prompt asks for none, and the measure counts any he writes ("The Measure").
+- **A remark spoken** goes to the speaker as a remark, through text-to-speech, sentence by sentence, with its exchange's token, is shown in the overlay's voice panel and its history as an answer's sentences are, and is carried to the next exchange as his last answer (#719): `FollowUps` holds it in a line `You said last, unasked: "…"`, in place of any answer held, with no words of the player's added, and its five minutes start at its end, so that "go on then" after "Fancy a bevvy, la?" is understood. It holds no text from the game, being written from the briefing and the moment's fixed words, as an answer that called no query is from the player's words and the briefing. The build widens DATA-31 to name it, and GAME-16's sentence on the last answer (`docs/security/player-data.md`, `docs/security/the-game.md`). A moment passed in silence changes nothing held.
+- **No note is kept**: `keep_note` is not offered, since a moment holds nothing the player said (DATA-32).
+- **The transcript** (`docs/app-files.md` "The Transcript") records a moment's exchange as it does any other, with its moment and whether it passed in silence, so that the developer reads what he said and when he kept quiet.
+
+#### The Bounds
+
+- **At most 4 moments in any 60 minutes, and at least 10 minutes between two**, counting each moment opened, whether it ended in a remark or in silence, since each costs a request. One that opens outside the bounds is dropped. So a moment is an event of play, and an hour of play hears a few remarks at most.
+- **It shares CLOUD-7's hourly bound**: a moment is an exchange (`docs/security/cloud-services.md`), counted among the 60 as a debrief is (`ExchangeBudget`), and is opened only while at least 10 of the hour's 60 remain, so that a remark never costs the player an answer.
+- **The worst hour is unchanged** (`docs/voice-llm-checking.md` "The Cost of the Worst Hour"): moments count within the 60 exchanges, and each makes one request where an exchange may make four, so they can only lower it.
+- **A usual moment** is one request of the persona, the briefing and the moment, a few thousand tokens in and under 200 out. Ten minutes apart, the cache has lapsed, so each writes its system prompt anew; four an hour cost well under a cent on Haiku 5.5.
+
+#### When He Never Speaks
+
+A moment opens only when all of these hold, and is dropped when any fails, never held:
+
+- **The game runs** and the player is in the universe with the stream up, as for a callout.
+- **Not in trouble**: no `under fire`, `just died` or `fuel low` situation, and no major item in the state note (`docs/crew-member-speech.md` "The Tone From the Situation"), since a remark then is noise.
+- **Not over anyone**: no push-to-talk button held; no exchange of the player's in flight, its answer queued or playing, or one ended in the last 2 minutes; no debrief due, waiting or playing; and no callout waiting or playing. So he never talks over the player or a warning.
+- **Not in the silent mode** (`docs/voice.md` "The Silent Mode"): a remark only shown would be a line of text nobody asked for over the game.
+- **The speaking voice loaded**, so that no request is made for a remark that can't be heard (#402's case for the debriefs).
+- **A key set**: without one, or offline, a moment passes with no request and no clip.
+- **"Remarks" on and no mute** (#718): the tray's "Remarks" item, with a check mark, and the Audio page's Remarks switch, kept in step as the callouts' and debriefs' are, on until the player first switches it off and kept in the settings as `remarks`; and no "mute callouts" ("quiet", "be quiet"), which holds remarks until "callouts on" or the game's stop, since "be quiet" said to Mags must quiet him.
+- **Within the bounds** above.
+
+Once opened:
+
+- **Its exchange ends as a player's does**, at a press, any utterance, a typed question or the shutdown (`docs/voice-llm.md` "One Exchange"), and its remark is dropped, since the player moved on.
+- **Checked again just before it plays**, as a callout is: dropped when the situation has turned to trouble, a mute or the switch has silenced it, or it has waited 30 seconds.
+- **A press cuts it**, and it is not played again; the rest of it is dropped with its exchange.
+
+#### In the Queue
+
+- **A remark comes last**: after an answer, a callout and a debrief ("The Rules"), and before the Audio page's work. A callout plays between two of its sentences, and it goes on after.
+- **It does not count towards the 30 seconds between callouts**, so that a remark never holds a warning back.
+
+#### The Measure
+
+- **Judged in play**: whether a moment should have opened, and whether his silence or his words were right, are the developer's, noted after a session as the character's moments are (`docs/crew-member-character.md` "How He Is Judged"), and filed by kind.
+- **What a count can see, `measure-llm` counts**: a set of its own, `tests/Mags.Tests/Voice/llm-moments-set.txt`, one line for each moment with a made-up briefing and situation, read with `--answers`, counting a figure (any digit), sentences past the moment's length, an out-of-world word (`LlmMeasure.OutOfWorldWords`), a label or reasoning spoken, and an action named, and printing the share that passed in silence without judging it. It guards the function half only: no figure, the length, and the code's reading of `[quiet]`. #676 runs it once built and gives its results in `docs/voice-llm-models.md`.
+
+#### The Code
+
+- **`MomentWatch`**, in the executable's `App`, a plain class as `Callouts` is: fed its own input union (the landing and take-off, the refills, the situation's changes, the session's start, the stops of earlier losses, each exchange and saying, and a tick each second from `CalloutClock`) with the time, and returning the moment due, at most one, under the bounds and every rule of "When He Never Speaks". So a test drives each moment opening, the order, the bounds and each case of never with a made-up clock, with no game, ledger or LLM.
+- **`Moments`**, in `Mags.Voice` (`Llm/`), builds the request, sends it through `LlmSender` and `ExchangeBudget` as the debriefs do, and gives a remark or silence. `MomentTable` holds the lines.
+- **The log** says "A moment opened", "A remark was spoken", or "A moment passed in silence" with why (`[quiet]`, too long, failed, timed out, the player moved on), and a moment dropped with which rule dropped it, never which moment nor any word (DATA-19).
 
 ## The Callouts
 

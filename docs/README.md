@@ -38,7 +38,7 @@ Read only what a task names or needs.
 - [The Briefing](voice-llm-briefing.md): the briefing of the moment each exchange carries: where the player is and the place's entry, the ship and its maker's entry, what is left out and why, what is answered from it, what has happened this session, Mags's notes on the player, the state note of what is not well, and the situation.
 - [Listening](voice-listening.md): push-to-talk with its private and shared modes, muting the voice chat, reading and picking the button, the audio, and the speech model and its pinned files.
 - [Voice Commands](voice-commands.md): the fixed phrases and how they are matched, carrying out a command, and confirming a destructive one.
-- [What the App Says](voice-callouts.md): what the player hears back, when the app speaks unasked and what silences it, the app's own phrases, and the callouts and the readings they speak.
+- [What the App Says](voice-callouts.md): what the player hears back, when the app speaks unasked and what silences it, the app's own phrases, Mags's moments (when he may speak unasked, the exchange that says something or nothing, its bounds and when he never speaks), and the callouts and the readings they speak.
 - [Speaking](voice-speaking.md): the prerecorded clips, where the app speaks, and the speaking voice and the game's lexicon.
 - [The Debriefs and Text From the Game](voice-debriefs.md): the debriefs and their fallback, and text from the game spoken.
 - [The Crew Member](crew-member.md): what the crew member is for, the aim the milestone Interactions and Knowledge designs from. It covers the purpose and why it is designed afresh, where its parts are, the five kinds of knowledge, the three abilities, what it does when it doesn't know, and the scenarios.

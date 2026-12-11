@@ -107,7 +107,7 @@ The set guards the function half only. The character, his voice, his dialect and
 
 ## Unasked Speech
 
-A goal met or a reminder due (`docs/crew-member-store.md` "Watching") is said in a fixed form, with no LLM:
+What Mags says in his own words at a moment the code opens is the LLM's, and is `docs/voice-callouts.md` "Mags's Moments". A goal met or a reminder due (`docs/crew-member-store.md` "Watching") is said in a fixed form, with no LLM:
 
 | Goal | What is said |
 |---|---|

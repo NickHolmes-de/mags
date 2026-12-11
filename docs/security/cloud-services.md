@@ -2,7 +2,7 @@
 
 How the app calls cloud services from `[Voice]`: where a request goes, which services may be chosen, the bounds on how many requests it makes and how long it waits, how it treats what comes back, and how it downloads the voice's model files. From `[Crew]`, also UEX's terms and the daily download of its prices ("The Price Download"). Requirements are written as `docs/security/README.md` "How a Requirement Is Written" says; this document's prefix is `CLOUD`. What a request may carry is `docs/security/player-data.md` "What Leaves the PC", and acting on the LLM's choice is `docs/security/the-game.md` "Acting in the Game". The threats these answer are T26, T29, T35, T38, T40, T41 and T42, from `[Crew]` T43 to T48, and from `[Overlay]` T62, in `docs/security/threats-by-boundary.md`.
 
-The services are speech-to-text, the LLM and text-to-speech, each called with a key the player holds (`docs/security/player-data.md` "The Keys"). Speech-to-text runs on the PC (ADR 0013), and so does text-to-speech (`docs/voice-speaking.md` "The Speaking Voice"); a requirement here holds only for the services that are cloud ones, so that what it says of speech-to-text holds only if a cloud one is ever chosen. An **exchange** is all the requests made for one utterance of the player's, or for one debrief.
+The services are speech-to-text, the LLM and text-to-speech, each called with a key the player holds (`docs/security/player-data.md` "The Keys"). Speech-to-text runs on the PC (ADR 0013), and so does text-to-speech (`docs/voice-speaking.md` "The Speaking Voice"); a requirement here holds only for the services that are cloud ones, so that what it says of speech-to-text holds only if a cloud one is ever chosen. An **exchange** is all the requests made for one utterance of the player's, for one debrief, or for one moment at which Mags may speak unasked (`docs/voice-callouts.md` "Mags's Moments").
 
 ## Where a Request Goes
 
@@ -26,7 +26,7 @@ What a cloud service costs, and how long the player waits, are bounded in the co
 
 > **CLOUD-8** `[Voice]` When the player sets a key, the app MUST tell them to set a monthly spending limit at its service, since only the service can enforce a cap on the bill (T27, T29). The bounds above keep the app's own requests in check; the service's limit also bounds a key that was taken.
 
-Together, CLOUD-5 to CLOUD-7 bound the worst hour at 60 speech-to-text requests, 240 requests to the LLM of at most 1,024 output tokens each, and 60 answers spoken. `docs/voice-llm-checking.md` "The Cost of the Worst Hour" states that hour's cost from the models' prices and the largest request the app builds, so that the bound is a sum the player can read.
+Together, CLOUD-5 to CLOUD-7 bound the worst hour at 60 speech-to-text requests, 240 requests to the LLM of at most 1,024 output tokens each, and 60 answers spoken. Mags's moments change none of it: each is an exchange of one request, counted among the 60, and the code opens at most four an hour and none while fewer than ten of the 60 remain, so that unasked speech never costs the player an answer (`docs/voice-callouts.md` "Mags's Moments"). `docs/voice-llm-checking.md` "The Cost of the Worst Hour" states that hour's cost from the models' prices and the largest request the app builds, so that the bound is a sum the player can read.
 
 ## What Comes Back
 
