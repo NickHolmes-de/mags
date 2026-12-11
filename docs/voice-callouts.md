@@ -66,7 +66,7 @@ They are kept in a table of their own beside the phrase table, so that a test ch
 
 ### Mags's Moments
 
-At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Designed by #675 for #676 to build; a point still open with the developer names its question, and the design follows the recommendation until it is answered.
+At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Designed by #675 for #676 to build; each of the developer's choices names the question that settled it (#716 to #719).
 
 #### The Moments
 
@@ -83,10 +83,10 @@ At a moment the code opens, Mags may say one thing a crew mate would, or nothing
 - **The 30 seconds settled** keep a landing that bounces, or a refill still climbing, from opening one. The 10 minutes keep a hop between pads from being "back in port".
 - **One at a time**: when two open together, the first in the table's order is taken and the rest dropped, so that landing at a place of loss after a close call is one moment, not three. A moment dropped is not held for later, since it speaks of a moment that passes.
 - **Not a moment**, each for its reason:
-  - **A run paid**: the run's debrief speaks within 2 minutes of its close (`docs/voice-debriefs.md` "When One Is Given"), so a remark too would be a second saying about one run (#716).
+  - **A run paid**: the run's debrief is that moment. It speaks within 2 minutes of the run's close (`docs/voice-debriefs.md` "When One Is Given"), so a remark too would be a second saying about one run; the debrief stays the figures, and the next exchange's `just paid` register carries the mood (#716). Should play show the debrief doesn't sound like him, its prompt may allow one wry clause of his own, by an edit.
   - **A death**: the respawn's screens are up, and a line nobody asked for then risks a jibe at a loss, which he never makes (`docs/crew-member-character.md` "His Flaws"). The `just died` register serves the player's own question. Play shows whether one is missed.
   - **A goal met or a reminder due**: said in a fixed form, with no LLM (`docs/crew-member-speech.md` "Unasked Speech").
-  - **A grudge against a faction or a ship**: no source the code can read gives one, and a faction's name pulled commands off course in the briefing (#712, #717). His notes, in every briefing, may still colour a remark at any moment.
+  - **A grudge against a faction or a ship**: his grudges against places are the ledger's places of loss, earned by what happened and with nothing new kept (#717). No source the code can read gives one against a faction or a ship, and a faction's name pulled commands off course in the briefing (#712). His notes, in every briefing, may still colour a remark at any moment. A list of grudges kept in the store is worth building only if play shows the places of loss are too few.
   - **What the HUD shows**: the state is never spoken unasked ("What Is Not a Callout"), and a remark never says the state note's items.
 - **A moment is added** only with its row here and its reason, as a callout is.
 
@@ -119,7 +119,7 @@ A moment opens only when all of these hold, and is dropped when any fails, never
 - **Not in the silent mode** (`docs/voice.md` "The Silent Mode"): a remark only shown would be a line of text nobody asked for over the game.
 - **The speaking voice loaded**, so that no request is made for a remark that can't be heard (#402's case for the debriefs).
 - **A key set**: without one, or offline, a moment passes with no request and no clip.
-- **"Remarks" on and no mute** (#718): the tray's "Remarks" item, with a check mark, and the Audio page's Remarks switch, kept in step as the callouts' and debriefs' are, on until the player first switches it off and kept in the settings as `remarks`; and no "mute callouts" ("quiet", "be quiet"), which holds remarks until "callouts on" or the game's stop, since "be quiet" said to Mags must quiet him.
+- **"Remarks" on and no mute** (#718): the tray's "Remarks" item, with a check mark, and the Audio page's Remarks switch, kept in step as the callouts' and debriefs' are, on until the player first switches it off and kept in the settings as `remarks`, so that a player may keep the callouts' warnings and lose Mags's remarks, or the other way round, as the debriefs have a switch of their own; and no "mute callouts" ("quiet", "be quiet"), which holds remarks until "callouts on" or the game's stop, since "be quiet" said to Mags must quiet him.
 - **Within the bounds** above.
 
 Once opened:
