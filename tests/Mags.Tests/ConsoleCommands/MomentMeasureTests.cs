@@ -108,9 +108,25 @@ public sealed class MomentMeasureTests : IDisposable
         Assert.Contains("  wrote: \"[quiet]\"", printed, StringComparison.Ordinal);
         Assert.Contains("  remark: \"Morning, Captain.\"", printed, StringComparison.Ordinal);
         Assert.Contains(
-            "moments passing in silence 3 of 5 ([quiet] 1, too long 1, no text 1); remarks written 3, with no figure 2 of 3, within their moment's length 2 of 3, in the world 2 of 3, opened with no label and holding no reasoning 2 of 3, naming no action 2 of 3;",
+            "moments passing in silence 3 of 5 ([quiet] 1, too long 1, no text 1); remarks written 3, with a marker 0 of 3, with no figure 2 of 3, within their moment's length 2 of 3, in the world 2 of 3, opened with no label and holding no reasoning 2 of 3, naming no action 2 of 3;",
             printed,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_AMarkedRemark_IsReadInsideItsMarker_AndTheTextOutsidePrinted()
+    {
+        var set = MomentMeasure.ReadSet(["moment | back in port | in port"]);
+        _llm.Answer("Just one sentence here. <say>Mags: Home again, la.</say>");
+
+        var results = await new MomentMeasure(_llm, _keys, TimeProvider.System, _output).RunAsync(set, TestContext.Current.CancellationToken);
+
+        var result = Assert.Single(results);
+        Assert.Equal((MomentOutcome.Spoken, true, "Just one sentence here.", "Mags:"), (result.Outcome, result.Marked, result.Outside, result.Label));
+        Assert.Equal(["Home again, la."], result.Sentences);
+        var printed = _output.ToString();
+        Assert.Contains("  outside the marker: \"Just one sentence here.\"", printed, StringComparison.Ordinal);
+        Assert.Contains("remarks written 1, with a marker 1 of 1,", printed, StringComparison.Ordinal);
     }
 
     [Fact]

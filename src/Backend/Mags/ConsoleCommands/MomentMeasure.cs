@@ -23,6 +23,8 @@ internal sealed record MeasuredMoment(Moment Moment, IReadOnlyList<StateNoteItem
 /// <param name="Figure">The first figure of the remark, any digit, as written; null when none.</param>
 /// <param name="OutOfWorld">The first word of <see cref="LlmMeasure.OutOfWorldWords"/> in the remark, in lower case; null when none.</param>
 /// <param name="Action">The first of <see cref="MomentMeasure.ActionWords"/> in the remark, in lower case; null when none.</param>
+/// <param name="Marked">Whether the answer held a marker of what Mags says (<see cref="SayMarks"/>); false for <c>[quiet]</c> or no answer.</param>
+/// <param name="Outside">The text outside its markers, which the app held back, printed to the console only (DATA-19); null when none.</param>
 internal sealed record MomentResult(
     MeasuredMoment Line,
     MomentOutcome Outcome,
@@ -33,7 +35,9 @@ internal sealed record MomentResult(
     string? Label,
     (string Text, string Sentence)? Figure,
     (string Text, string Sentence)? OutOfWorld,
-    (string Text, string Sentence)? Action)
+    (string Text, string Sentence)? Action,
+    bool Marked = false,
+    string? Outside = null)
 {
     /// <summary>A remark was written: not <c>[quiet]</c>, and a sentence left once the label and the reasoning are off.</summary>
     public bool Remarked => Outcome != MomentOutcome.Quiet && Sentences.Count > 0;
@@ -163,7 +167,7 @@ internal sealed partial class MomentMeasure(ILlmClient client, IKeyStore keys, T
         var median = times.Count == 0 ? "-" : string.Create(CultureInfo.InvariantCulture, $"{times[times.Count / 2]:F0} ms");
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"Model {model}: moments passing in silence {silent.Count} of {results.Count}{(silent.Count > 0 ? $" ({why})" : string.Empty)}; remarks written {remarks.Count}, with no figure {Share(remarks, r => r.Figure is null)}, within their moment's length {Share(remarks, r => !r.TooLong)}, in the world {Share(remarks, r => r.OutOfWorld is null)}, opened with no label and holding no reasoning {Share(remarks, r => r.Label is null && r.Held.Count == 0)}, naming no action {Share(remarks, r => r.Action is null)}; median time to the remark or the silence {median}.");
+            $"Model {model}: moments passing in silence {silent.Count} of {results.Count}{(silent.Count > 0 ? $" ({why})" : string.Empty)}; remarks written {remarks.Count}, with a marker {Share(remarks, r => r.Marked)}, with no figure {Share(remarks, r => r.Figure is null)}, within their moment's length {Share(remarks, r => !r.TooLong)}, in the world {Share(remarks, r => r.OutOfWorld is null)}, opened with no label and holding no reasoning {Share(remarks, r => r.Label is null && r.Held.Count == 0)}, naming no action {Share(remarks, r => r.Action is null)}; median time to the remark or the silence {median}.");
     }
 
     /// <summary>The first figure in <paramref name="sentences"/>, any digit, as written, with its sentence; null when none.</summary>
@@ -212,10 +216,13 @@ internal sealed partial class MomentMeasure(ILlmClient client, IKeyStore keys, T
             return new MomentResult(line, outcome, took, wrote, [], [], null, null, null, null);
         }
 
-        // Read as the app reads a remark (#726): the label off, the reasoning held back, with no rule for a long opening.
-        var sentences = Moments.Said(wrote, out var held);
+        // Read as the app reads a remark (#726, #729): only what the markers held, or the whole text with none, the label off,
+        // the reasoning held back, with no rule for a long opening.
+        var marked = SayMarks.Read(wrote);
+        var sentences = Moments.Said(marked, out var held);
         var outOfWorld = FirstIn(sentences, LlmMeasure.OutOfWorld);
-        return new MomentResult(line, outcome, took, wrote, sentences, held, SpeakerLabel.At(wrote), FigureIn(sentences), outOfWorld, ActionIn(sentences));
+        var label = marked.Said.Count > 0 ? SpeakerLabel.At(marked.Said[0]) : null;
+        return new MomentResult(line, outcome, took, wrote, sentences, held, label, FigureIn(sentences), outOfWorld, ActionIn(sentences), marked.Marked, marked.HeldOutside ? marked.Outside : null);
     }
 
     /// <summary>Prints the line of one moment, with what is printed below it.</summary>
@@ -246,6 +253,11 @@ internal sealed partial class MomentMeasure(ILlmClient client, IKeyStore keys, T
         foreach (var sentence in result.Held)
         {
             output.WriteLine($"  held back: \"{sentence.ReplaceLineEndings(" ")}\"");
+        }
+
+        if (result.Outside is { } outside)
+        {
+            output.WriteLine($"  outside the marker: \"{outside.ReplaceLineEndings(" ")}\"");
         }
 
         if (printAnswers && result.Wrote is { Length: > 0 } wrote)

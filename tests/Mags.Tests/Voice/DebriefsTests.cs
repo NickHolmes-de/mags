@@ -110,6 +110,39 @@ public sealed class DebriefsTests : IDisposable
     }
 
     [Fact]
+    public async Task Give_MarkedWords_SpeakOnlyWhatTheMarkersHold_AndLogTheRestHeldBack_WithNoWordOfIt()
+    {
+        _llm.Answer("Two figures, keep it tight. <say>Mags here. You made 12,400 aUEC</say> <say>That is 20,700 an hour.</say>");
+
+        await _debriefs.GiveAsync(Run, TestContext.Current.CancellationToken);
+
+        Assert.Equal("You made 12,400 aUEC. That is 20,700 an hour.", Assert.IsType<TextSaying>(Assert.Single(_said)).Text);
+        Assert.Contains(Answers.OutsideLine, _logText.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("tight", _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Give_UnmarkedWords_AreSpokenWhole_AndLoggedAsHavingNoMarker()
+    {
+        _llm.Answer("You made 12,400 aUEC. That is 20,700 an hour.");
+
+        await _debriefs.GiveAsync(Run, TestContext.Current.CancellationToken);
+
+        Assert.Equal("You made 12,400 aUEC. That is 20,700 an hour.", Assert.IsType<TextSaying>(Assert.Single(_said)).Text);
+        Assert.Contains(Answers.NoMarkerLine, _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Give_MarkedWordsLongerThanTheDebrief_CountEachCloseAsASentence()
+    {
+        _llm.Answer("<say>You made 12,400 aUEC</say><say>In 0.6 hours</say><say>At 20,700 an hour</say>");
+
+        await _debriefs.GiveAsync(Run, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Debriefs.Fallback(Run), Assert.IsType<TextSaying>(Assert.Single(_said)).Text);
+    }
+
+    [Fact]
     public async Task Give_WordsLongerThanTheDebrief_AreReplacedByTheFallback()
     {
         _llm.Answer("You made 12,400 aUEC. In 0.6 hours. At 20,700 an hour.");

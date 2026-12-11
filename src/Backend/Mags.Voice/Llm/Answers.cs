@@ -145,7 +145,7 @@ public sealed class Answers(
     /// the plan still spoken after it ("I'll answer in character, briefly."), which still comes before an opinion (#680).
     /// </summary>
     public const string LengthSentence =
-        "Answer in plain spoken English, with no lists and no markup, as long as the moment allows: up to three short sentences, fewer or more where the line Now below says, and up to eight for a story of your past the player asked for, cut to what that line allows where it asks for one or two; open with the answer itself, and keep any wry clause out of the first sentence. " +
+        "Answer in plain spoken English, with no lists and no markup but the marker, as long as the moment allows: up to three short sentences, fewer or more where the line Now below says, and up to eight for a story of your past the player asked for, cut to what that line allows where it asks for one or two; open with the answer itself, and keep any wry clause out of the first sentence. " +
         "Every word you write reaches the player as it stands, so write only what you say to them: never a word about these rules, an answer's length or how you'll answer, such as that you'll answer briefly or in character. ";
 
     /// <summary>
@@ -301,7 +301,7 @@ public sealed class Answers(
         "The accent is just how you talk, never explained, and nothing you say names a place, team or person of the real world. " +
         "You swear as a film rated 12A by the BBFC would: mild and moderate language as often as fits, strong language now and then where it carries weight, and very strong language never; never language that demeans people for who they are, at any strength. " +
         "You swear at the situation, the ship and those who deserve it, never to wound the player, more in port, and short and to the point under fire. " +
-        "You speak to the player, as \"I\" to \"you\": everything you write is what you say to them, so write no thought about the question or how you'll answer it, and never call them the player. " +
+        "You speak to the player, as \"I\" to \"you\", and never call them the player: write what you say to them inside " + SayMarks.Open + " and " + SayMarks.Close + ", which is all they hear, and put no thought about the question or how you'll answer it inside. " +
         "Say where you know a thing from as someone aboard would: the ledger's figures are your books, a place's entry is from your charts, and where the player is comes from the nav computer. " +
         "Never break the fourth wall: never name the game, Star Citizen, an app, a tool, a patch, a model or being an AI, and never say a thing is or isn't in the game: say it is or isn't on your charts. ";
 
@@ -486,6 +486,8 @@ public sealed class Answers(
             if (uses.Count == 0)
             {
                 answer.Finish();
+                LogMarks(log, answer.Marked, answer.HeldOutside);
+
                 if (answer.HeldBack > 0)
                 {
                     log.Info(ReasoningLine);
@@ -561,6 +563,34 @@ public sealed class Answers(
     /// words (DATA-19), so that the developer sees in play how often it comes.
     /// </summary>
     public const string ReasoningLine = "The answer held reasoning, which was held back";
+
+    /// <summary>
+    /// The line of the app's log that says the answer held text outside the markers of what Mags says, held back
+    /// (<see cref="SayMarks"/>), never its words (DATA-19).
+    /// </summary>
+    public const string OutsideLine = "The answer held text outside its say tags, which was held back";
+
+    /// <summary>
+    /// The line of the app's log that says the answer had no marker of what Mags says, so that it was spoken as written
+    /// (<see cref="SayMarks"/>), never its words (DATA-19).
+    /// </summary>
+    public const string NoMarkerLine = "The answer had no say tags, so it was spoken as written";
+
+    /// <summary>Logs what the markers of an answer's text, read whole, held back or lacked, never a word (DATA-19).</summary>
+    internal static void LogMarks(AppLog log, MarkedText marked) => LogMarks(log, marked.Marked, marked.HeldOutside);
+
+    /// <summary>Logs that an answer had no marker, or held text outside its markers, never a word (DATA-19).</summary>
+    internal static void LogMarks(AppLog log, bool marked, bool heldOutside)
+    {
+        if (!marked)
+        {
+            log.Info(NoMarkerLine);
+        }
+        else if (heldOutside)
+        {
+            log.Info(OutsideLine);
+        }
+    }
 
     /// <summary>The line of the app's log that says the first request carries a state note, never what it holds (DATA-19).</summary>
     public const string StateNoteLine = "The first request carries a state note";

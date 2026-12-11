@@ -50,9 +50,24 @@ public static partial class Reasoning
     public static Opening At(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        return At([text]);
+    }
+
+    /// <summary>
+    /// The reasoning in what the markers of a text held, or in the whole text when it had none (<see cref="SayMarks"/>),
+    /// read as the app reads an answer, each marker's close ending a sentence.
+    /// </summary>
+    public static Opening At(MarkedText marked)
+    {
+        ArgumentNullException.ThrowIfNull(marked);
+        return At(marked.Said);
+    }
+
+    private static Opening At(IEnumerable<string> parts)
+    {
         var reader = new ReasoningReader();
         var held = new List<string>();
-        foreach (var sentence in Sentence.Split(text))
+        foreach (var sentence in parts.SelectMany(Sentence.Split))
         {
             if (reader.Read(sentence) is { Held: true } read)
             {

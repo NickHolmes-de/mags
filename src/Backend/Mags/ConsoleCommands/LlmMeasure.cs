@@ -168,7 +168,12 @@ internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> E
 /// </param>
 /// <param name="AfterQuerySentence">The sentence that holds <paramref name="AfterQuery"/>, printed to the console only (DATA-19).</param>
 /// <param name="Noted">Each note <c>keep_note</c> kept in the exchange, printed to the console only: the notes are made up (DATA-19).</param>
-internal sealed record MeasuredResult(MeasuredUtterance Utterance, bool Right, bool Checked, IReadOnlyList<string> Got, double? Milliseconds, string? Ending = null, int Rounds = 0, IReadOnlyList<CheckCut>? Failures = null, string? OutOfWorld = null, string? OutOfWorldSentence = null, string? StateNamed = null, string? StateSentence = null, int Sentences = 0, string? Lists = null, string? ListSentence = null, string? Recalls = null, string? RecallSentence = null, IReadOnlyList<string>? Misses = null, IReadOnlyList<StoreQueryRun>? Queries = null, int FirstInputTokens = 0, IReadOnlyList<int>? ToolCallOutputTokens = null, string? Answer = null, string? Label = null, IReadOnlyList<string>? Reasoned = null, IReadOnlyList<string>? Earlier = null, string? AnswerBefore = null, string? AfterQuery = null, string? AfterQuerySentence = null, IReadOnlyList<string>? Noted = null)
+/// <param name="Marked">
+/// Whether the answering response held a marker of what Mags says (<see cref="SayMarks"/>); null when the last response
+/// called a tool, so that no answer was read.
+/// </param>
+/// <param name="Outside">The text the answer held outside its markers, which the app held back, printed to the console only (DATA-19); null when none.</param>
+internal sealed record MeasuredResult(MeasuredUtterance Utterance, bool Right, bool Checked, IReadOnlyList<string> Got, double? Milliseconds, string? Ending = null, int Rounds = 0, IReadOnlyList<CheckCut>? Failures = null, string? OutOfWorld = null, string? OutOfWorldSentence = null, string? StateNamed = null, string? StateSentence = null, int Sentences = 0, string? Lists = null, string? ListSentence = null, string? Recalls = null, string? RecallSentence = null, IReadOnlyList<string>? Misses = null, IReadOnlyList<StoreQueryRun>? Queries = null, int FirstInputTokens = 0, IReadOnlyList<int>? ToolCallOutputTokens = null, string? Answer = null, string? Label = null, IReadOnlyList<string>? Reasoned = null, IReadOnlyList<string>? Earlier = null, string? AnswerBefore = null, string? AfterQuery = null, string? AfterQuerySentence = null, IReadOnlyList<string>? Noted = null, bool? Marked = null, string? Outside = null)
 {
     /// <summary>The notes kept in the exchange, empty for none.</summary>
     public IReadOnlyList<string> NotesKept => Noted ?? [];
@@ -489,6 +494,11 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             output.WriteLine($"  held back: \"{held.ReplaceLineEndings(" ")}\"");
         }
 
+        if (result.Outside is { } outside)
+        {
+            output.WriteLine($"  outside the marker: \"{outside.ReplaceLineEndings(" ")}\"");
+        }
+
         if (printAnswers && result.Answer is { Length: > 0 } answer)
         {
             output.WriteLine($"  said: \"{answer.ReplaceLineEndings(" ")}\"");
@@ -531,7 +541,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var thought = thinking == LlmThinking.AdaptiveLow ? "adaptive thinking at low effort" : "thinking off";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers holding no reasoning the model wrote {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}, lines keeping a note only where they ask for one {Share([.. results], r => r.NotesKept.Count > 0 == r.Utterance.Expected.Contains(LlmTools.KeepNote, StringComparer.Ordinal))}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
+            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers with a marker {Share(questions.Where(r => r.Marked is not null).ToList(), r => r.Marked is true)}, answers holding no reasoning the model wrote inside the marker, or anywhere with none, {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}, lines keeping a note only where they ask for one {Share([.. results], r => r.NotesKept.Count > 0 == r.Utterance.Expected.Contains(LlmTools.KeepNote, StringComparer.Ordinal))}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
     }
 
     /// <summary>
@@ -669,14 +679,17 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         // The reasoning is read the same way, as the app reads the answer (Reasoning.At), with the label after it, but
         // from the last response whenever it called no tool, answered or not, since an answer that was all reasoning
         // speaks nothing and ends with the "no answer" clip.
-        var opening = responses.Count > 0 && responses[^1].StopReason != "tool_use" ? Reasoning.At(responses[^1].Text()) : null;
+        // Both are read in what the markers held, as the app speaks only that, or in the whole text with none (SayMarks), so
+        // that reasoning counted is reasoning inside a marker.
+        var marked = responses.Count > 0 && responses[^1].StopReason != "tool_use" ? SayMarks.Read(responses[^1].Text()) : null;
+        var opening = marked is null ? null : Reasoning.At(marked);
         var label = answered ? opening?.Label : null;
         var reasoned = opening?.Held ?? [];
         return new MeasuredResult(
             utterance, right, answered && !cut && failures.Count == 0, tools, first, ending, rounds, failures, outOfWorld.Word, outOfWorld.Word is null ? null : outOfWorld.Text,
             state.Word, state.Word is null ? null : state.Text, texts.Count,
             lists.Word, lists.Word is null ? null : lists.Text, recalls.Word, recalls.Word is null ? null : recalls.Text,
-            utterance.Expects is null ? null : Missing(utterance.ExpectedWords, texts.Select(t => t.Text)), queries, firstInput, callOutputs, string.Join(" ", texts.Select(t => t.Text)), label, reasoned, earlier, answerBefore, afterQuery.Word, afterQuery.Word is null ? null : afterQuery.Text, notes.Kept);
+            utterance.Expects is null ? null : Missing(utterance.ExpectedWords, texts.Select(t => t.Text)), queries, firstInput, callOutputs, string.Join(" ", texts.Select(t => t.Text)), label, reasoned, earlier, answerBefore, afterQuery.Word, afterQuery.Word is null ? null : afterQuery.Text, notes.Kept, marked?.Marked, marked is { HeldOutside: true } ? marked.Outside : null);
     }
 
     /// <summary>

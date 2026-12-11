@@ -166,6 +166,47 @@ public sealed class MomentsTests : IDisposable
     }
 
     [Fact]
+    public async Task Open_AMarkedRemark_SpeaksOnlyWhatTheMarkerHolds_AndLogsTheRestHeldBack_WithNoWordOfIt()
+    {
+        _llm.Answer("Just one sentence, the crew mate's line here. <say>Home again, la</say>");
+
+        Assert.Equal(MomentOutcome.Spoken, await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken));
+
+        Assert.Equal("Home again, la.", Assert.IsType<TextSaying>(Assert.Single(_said)).Text);
+        Assert.Contains(Answers.OutsideLine, Log(), StringComparison.Ordinal);
+        Assert.DoesNotContain("crew mate", Log(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("<say>[quiet]</say>")]
+    [InlineData("Nothing to say. [quiet] <say>Home again.</say>")]
+    public async Task Open_QuietInsideOrOutsideAMarker_IsSilence(string answer)
+    {
+        _llm.Answer(answer);
+
+        Assert.Equal(MomentOutcome.Quiet, await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken));
+        Assert.Empty(_said);
+    }
+
+    [Fact]
+    public async Task Open_AnUnmarkedRemark_IsSpokenAsWritten_AndLoggedAsHavingNoMarker()
+    {
+        _llm.Answer("Home again.");
+
+        Assert.Equal(MomentOutcome.Spoken, await _moments.OpenAsync(Moment.BackInPort, exchange: TestContext.Current.CancellationToken));
+        Assert.Contains(Answers.NoMarkerLine, Log(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Said_SeveralMarkers_EachCloseEndsASentence_AndTheLengthCountsThem()
+    {
+        var said = Moments.Said("<say>Home again</say> plan <say>Kettle's on</say><say>Bevvy after.", out var heldBack);
+
+        Assert.Equal(["Home again", "Kettle's on", "Bevvy after."], said);
+        Assert.Empty(heldBack);
+    }
+
+    [Fact]
     public void Said_ALaterSentenceOfReasoning_IsTakenOff_ButNotOneNamingThePlayer()
     {
         var said = Moments.Said("Home again. No query needed for that. The player's earned a bevvy.", out var heldBack);

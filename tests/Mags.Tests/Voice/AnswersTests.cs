@@ -150,6 +150,56 @@ public sealed class AnswersTests : IDisposable
     }
 
     [Fact]
+    public async Task Ask_AMarkedAnswer_SpeaksOnlyWhatTheMarkerHolds_AndLogsTheRestHeldBack_WithNoWordOfIt()
+    {
+        _llm.Call(Query());
+        _llm.AnswerInPieces(["Copy the figure as given. <s", "ay>Mining made 41,000 aUEC.</say> Done", " answering."]);
+
+        var ending = await _answers.AskAsync("what did mining make", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Mining made 41,000 aUEC."], Texts());
+        Assert.Equal(ExchangeOutcome.Answered, ending.Outcome);
+        var log = _logText.ToString();
+        Assert.Contains(Answers.OutsideLine, log, StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.NoMarkerLine, log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Copy the figure", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_AnUnmarkedAnswer_IsSpokenAsWritten_AndLoggedAsHavingNoMarker()
+    {
+        _llm.Answer("The Cutlass, every time.");
+
+        await _answers.AskAsync("what's your favourite ship to fly", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["The Cutlass, every time."], Texts());
+        Assert.Contains(Answers.NoMarkerLine, _logText.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.OutsideLine, _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_AMarkedAnswerBeforeAToolCall_IsNeverSpoken()
+    {
+        _llm.TextThenCall("<say>Let me check the books.</say>", Query());
+        _llm.Answer("<say>Mining made 41,000 aUEC.</say>");
+
+        await _answers.AskAsync("what did mining make", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Mining made 41,000 aUEC."], Texts());
+    }
+
+    [Fact]
+    public async Task Ask_AnAnswerOnlyOutsideItsMarker_SpeaksTheNoAnswerClip()
+    {
+        _llm.Answer("The player wants an opinion. <say></say>");
+
+        var ending = await _answers.AskAsync("what's your favourite ship to fly", TestContext.Current.CancellationToken);
+
+        Assert.Equal(ClipTable.NoAnswer, Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal(ExchangeOutcome.NoText, ending.Outcome);
+    }
+
+    [Fact]
     public async Task Ask_TheLastRoundOpeningWithReasoning_SpeaksItsSentencesWithout()
     {
         for (var i = 0; i < 3; i++)
@@ -405,7 +455,7 @@ public sealed class AnswersTests : IDisposable
             _llm.Call(Query());
         }
 
-        _llm.Answer("Mining made 41,000 aUEC. Say report to see them.", () => spokenMidway = _said.Count);
+        _llm.Answer("<say>Mining made 41,000 aUEC. Say report to see them.</say>", () => spokenMidway = _said.Count);
 
         await _answers.AskAsync("how is my ledger", TestContext.Current.CancellationToken);
 
@@ -468,7 +518,7 @@ public sealed class AnswersTests : IDisposable
         Assert.StartsWith(Answers.Persona, Answers.TypedSystemPrompt, StringComparison.Ordinal);
         Assert.StartsWith("You are Mags, the quartermaster aboard the player's ship.", Answers.Persona, StringComparison.Ordinal);
         Assert.Contains("hard as nails and dry", Answers.Persona, StringComparison.Ordinal);
-        Assert.Contains("You speak to the player, as \"I\" to \"you\": everything you write is what you say to them, so write no thought about the question or how you'll answer it, and never call them the player.", Answers.Persona, StringComparison.Ordinal);
+        Assert.Contains("You speak to the player, as \"I\" to \"you\", and never call them the player: write what you say to them inside <say> and </say>, which is all they hear, and put no thought about the question or how you'll answer it inside.", Answers.Persona, StringComparison.Ordinal);
 
         // The rating's name is the one place a digit may stand, since it is no figure the player could be told.
         Assert.DoesNotMatch("[0-9]", Answers.Persona.Replace("12A", "", StringComparison.Ordinal));

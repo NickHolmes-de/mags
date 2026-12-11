@@ -7,8 +7,10 @@ namespace Mags.Voice.Llm;
 /// <summary>
 /// An exchange's answer as it streams in, split into sentences, each queued to be spoken unchecked (docs/voice-llm-checking.md "Checking the Answer"). In a
 /// round that may yet call a tool, the sentences wait for the response's end, so that no preamble is spoken; in the
-/// last round, which can call none, each is spoken as it is complete. A speaker's label and the reasoning the answer
-/// holds are not spoken (<see cref="SpeakerLabel"/>, <see cref="Reasoning"/>).
+/// last round, which can call none, each is spoken as it is complete. Only what the markers hold is spoken
+/// (<see cref="SayMarks"/>): text outside them is held back, and each marker's close ends a sentence. An answer with no
+/// marker is spoken whole once the response ends, as it was written. Either way a speaker's label and the reasoning the
+/// answer holds are not spoken (<see cref="SpeakerLabel"/>, <see cref="Reasoning"/>, docs/voice-llm.md "The Crew Member").
 /// </summary>
 /// <param name="say">Queues what the player hears.</param>
 /// <param name="exchange">
@@ -17,6 +19,7 @@ namespace Mags.Voice.Llm;
 /// </param>
 internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, CancellationToken exchange)
 {
+    private readonly SayMarks _marks = new();
     private readonly StringBuilder _text = new();
     private readonly List<string> _held = [];
     private readonly ReasoningReader _reader = new();
@@ -31,34 +34,65 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
     /// <summary>The sentences of reasoning held back, at the answer's opening and later.</summary>
     public int HeldBack { get; private set; }
 
+    /// <summary>Whether a marker opened in the text.</summary>
+    public bool Marked => _marks.Opened;
+
+    /// <summary>Whether text was written outside the markers, which was held back.</summary>
+    public bool HeldOutside => _marks.Opened && _marks.Outside.Any(char.IsLetterOrDigit);
+
     /// <summary>Takes a piece of the text as it streams in.</summary>
     public void Take(string piece)
     {
-        _text.Append(piece);
-        while (NextSentence() is { } sentence)
+        foreach (var marked in _marks.Take(piece))
         {
-            if (speakAsItComes)
-            {
-                Speak(sentence);
-            }
-            else
-            {
-                _held.Add(sentence);
-            }
+            Pass(marked);
         }
     }
 
     /// <summary>The response's end: speaks the sentences held and the rest of the text.</summary>
     public void Finish()
     {
+        foreach (var marked in _marks.Finish())
+        {
+            Pass(marked);
+        }
+
         foreach (var sentence in _held)
         {
             Speak(sentence);
         }
 
+        if (!_marks.Opened)
+        {
+            // No marker: the answer is spoken as it was written, through the word rules alone, with any stray tag out.
+            _text.Clear().Append(_marks.Outside);
+            _scanned = 0;
+            Close(Speak);
+        }
+    }
+
+    /// <summary>Takes what a marker holds, queuing each sentence complete, and the rest at its close.</summary>
+    private void Pass(MarkedPiece marked)
+    {
+        Action<string> queue = speakAsItComes ? Speak : _held.Add;
+        _text.Append(marked.Text);
+        while (NextSentence() is { } sentence)
+        {
+            queue(sentence);
+        }
+
+        if (marked.Closes)
+        {
+            Close(queue);
+        }
+    }
+
+    /// <summary>Gives every sentence left in the text, and the rest as the last, and empties it.</summary>
+    private void Close(Action<string> queue)
+    {
         while (NextSentence(final: true) is { } sentence)
         {
-            Speak(sentence);
+            queue(sentence);
         }
 
         var rest = _text.ToString().Trim();
@@ -66,7 +100,7 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
         _scanned = 0;
         if (rest.Length > 0)
         {
-            Speak(rest);
+            queue(rest);
         }
     }
 

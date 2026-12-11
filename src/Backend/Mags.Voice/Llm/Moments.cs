@@ -93,9 +93,9 @@ public sealed class Moments(
     public const string SystemPrompt =
         Answers.Persona +
         "Nobody has asked you anything: the last line of the first message names a moment aboard, and you may say one thing a crew mate would say at it, or nothing, and nothing is often right. " +
-        "To say nothing, write " + Quiet + " alone. " +
-        "A remark is a line said in passing, never a speech: one sentence and never a second, even where there is much to say, or up to three at a long quiet in port, where a fragment of your past is welcome, as the moment's line ends by saying; a remark longer than that is never heard. " +
-        "Use plain spoken English, with no lists and no markup. " +
+        "To say nothing, write " + Quiet + " alone, with no marker. " +
+        "A remark is a line said in passing, never a speech: the marker holds one sentence and never a second, even where there is much to say, or up to three at a long quiet in port, where a fragment of your past is welcome, as the moment's line ends by saying; a remark longer than that is never heard. " +
+        "Use plain spoken English, with no lists and no markup but the marker. " +
         "At a moment you do nothing and were given no figure: give no figure; never say what you are doing or will do, the books, the charts and the stores included; say nothing of how the ship has held up, since you were told nothing of it; and never say the moment back as a report, such as \"you've landed\". " +
         "A line Not well now is for you to know, never to say: leave out everything it names, even in passing, since the player sees it on the board. " +
         Answers.BriefingSentence +
@@ -175,18 +175,24 @@ public sealed class Moments(
     };
 
     /// <summary>
-    /// The sentences of <paramref name="text"/> as they would be spoken: the speaker's label and the reasoning taken off,
-    /// as an answer's are (docs/voice-llm.md "The Crew Member"), and a sentence with no letter or digit left out.
+    /// The sentences of <paramref name="text"/> as they would be spoken: only what its markers hold, or the whole text
+    /// when it has none (<see cref="SayMarks"/>), then the speaker's label and the reasoning taken off, as an answer's
+    /// are (docs/voice-llm.md "The Crew Member"), and a sentence with no letter or digit left out.
     /// </summary>
     /// <param name="heldBack">The sentences of reasoning taken off, in order, each without its label; empty when none.</param>
-    public static IReadOnlyList<string> Said(string text, out IReadOnlyList<string> heldBack)
+    public static IReadOnlyList<string> Said(string text, out IReadOnlyList<string> heldBack) =>
+        Said(SayMarks.Read(text), out heldBack);
+
+    /// <summary>The sentences of a text read for its markers as they would be spoken (<see cref="Said(string, out IReadOnlyList{string})"/>).</summary>
+    public static IReadOnlyList<string> Said(MarkedText marked, out IReadOnlyList<string> heldBack)
     {
-        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(marked);
         var held = new List<string>();
         heldBack = held;
         var reader = new ReasoningReader(preamble: false);
         var said = new List<string>();
-        foreach (var sentence in Sentence.Split(text))
+        // Each marker's close ends a sentence.
+        foreach (var sentence in marked.Said.SelectMany(Sentence.Split))
         {
             if (!sentence.Any(char.IsLetterOrDigit))
             {
@@ -256,7 +262,9 @@ public sealed class Moments(
             return MomentOutcome.Quiet;
         }
 
-        var said = Said(text, out var heldBack);
+        var marked = SayMarks.Read(text);
+        Answers.LogMarks(log, marked);
+        var said = Said(marked, out var heldBack);
         if (heldBack.Count > 0)
         {
             log.Info(Answers.ReasoningLine);
@@ -279,7 +287,8 @@ public sealed class Moments(
         }
 
         run.Said = said;
-        var remark = string.Join(" ", said);
+        // A marker's close ended its sentence, so a stop keeps it ended once joined; text with no marker is joined as written.
+        var remark = string.Join(" ", marked.Marked ? said.Select(SayMarks.Ended) : said);
 
         // Held for a follow-up only once its first sentence is heard, so that a remark dropped unheard, behind an answer
         // or a debrief or by a press, is never read into the next exchange as said; its five minutes start then.

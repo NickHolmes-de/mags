@@ -356,7 +356,7 @@ public sealed class LlmMeasureTests : IDisposable
         Assert.StartsWith("  query, ", lines[4], StringComparison.Ordinal);
         Assert.Equal("  recalls: \"As we discussed, the one you fly.\"", lines[5]);
         var printed = _output.ToString();
-        Assert.Contains("answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) 2 of 3, answers recalling no earlier exchange, or after earlier words alone no earlier answer, 2 of 3, follow-ups sent with the words before them -, questions to ask back about asked back -, their follow-ups sent with the question back -, answers after a query asking and offering nothing 1 of 1, answers the model opened with no speaker's label 3 of 3, answers holding no reasoning the model wrote 3 of 3, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, 1 of 3", printed, StringComparison.Ordinal);
+        Assert.Contains("answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) 2 of 3, answers recalling no earlier exchange, or after earlier words alone no earlier answer, 2 of 3, follow-ups sent with the words before them -, questions to ask back about asked back -, their follow-ups sent with the question back -, answers after a query asking and offering nothing 1 of 1, answers the model opened with no speaker's label 3 of 3, answers with a marker 0 of 3, answers holding no reasoning the model wrote inside the marker, or anywhere with none, 3 of 3, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, 1 of 3", printed, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -406,7 +406,32 @@ public sealed class LlmMeasureTests : IDisposable
         Assert.Equal("  said: \"The Cutlass, every time.\"", lines[2]);
         Assert.Contains("\"testing, testing\" -> , held reasoning", lines[3], StringComparison.Ordinal);
         Assert.Contains("  said: \"The Cutlass, every time.\"", _output.ToString().Split("best ship")[1], StringComparison.Ordinal);
-        Assert.Contains("answers holding no reasoning the model wrote 1 of 4", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("answers holding no reasoning the model wrote inside the marker, or anywhere with none, 1 of 4", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_CountsTheAnswersWithNoMarker_PrintsTheTextOutside_AndReadsReasoningOnlyInsideIt()
+    {
+        var set = LlmMeasure.ReadSet(
+        [
+            "question | none | what's your favourite ship to fly",
+            "question | none | testing, testing",
+            "question | none | what can you do",
+        ]);
+        _llm.Answer("This is opinion, so no query is needed. <say>Mags: The Cutlass, every time.</say>");
+        _llm.Answer("<say>No query needed for that. Loud and clear.</say>");
+        _llm.Answer("I keep the books and the charts.");
+
+        var results = await new LlmMeasure(_llm, _keys, TimeProvider.System, _output, printAnswers: true).RunAsync(set, TestContext.Current.CancellationToken);
+
+        Assert.Equal([true, true, false], results.Select(r => r.Marked));
+        Assert.Equal(["This is opinion, so no query is needed.", null, null], results.Select(r => r.Outside));
+        Assert.Equal([0, 1, 0], results.Select(r => r.ReasonedFound.Count));
+        Assert.Equal("Mags:", results[0].Label);
+        var lines = _output.ToString().Split(Environment.NewLine);
+        Assert.Equal("  outside the marker: \"This is opinion, so no query is needed.\"", lines[1]);
+        Assert.Equal("  said: \"The Cutlass, every time.\"", lines[2]);
+        Assert.Contains("answers with a marker 2 of 3, answers holding no reasoning the model wrote inside the marker, or anywhere with none, 2 of 3", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
