@@ -12,7 +12,10 @@ namespace Mags.Voice.Llm;
 /// in a string, a quoted name or a blob's text (<c>X'3530303030'</c> is <c>'50000'</c>), since SQLite turns a text's
 /// leading number into a value (<c>CAST('50000' AS INTEGER)</c>). A date or month in the tools' form in a string counts
 /// as its year alone, the only part of it SQLite turns into a value, so that a count of 3 filtered on
-/// <c>'2026-12-03'</c> is still allowed. A literal straight after the outer select's <c>LIMIT</c> or <c>OFFSET</c>, or
+/// <c>'2026-12-03'</c> is still allowed. A lone 0 as the last argument of <c>COALESCE</c> or <c>IFNULL</c>, in any
+/// case and at any depth (<c>COALESCE(SUM(x), 0)</c>), is left out, since it picks no row and stands for "none",
+/// so that a total of 0 over no rows is still allowed (#707); any other fallback, and a 0 anywhere else, still
+/// counts. The argument before it is not read, so <c>COALESCE(NULL, 0)</c>'s 0 is left out too. A literal straight after the outer select's <c>LIMIT</c> or <c>OFFSET</c>, or
 /// after the comma of <c>LIMIT 10, 5</c>, is left out, since it bounds the rows sent and is never a value of the result,
 /// so that a computed count of 5 under <c>LIMIT 5</c> is still allowed. It is kept apart, in
 /// <see cref="WrittenNumbers.Bounds"/>, since it sets the result's row count when it cuts the result. One in brackets stays in, since a subquery's
@@ -119,6 +122,9 @@ internal static partial class QueryNumbers
         // How deep in brackets the reader is: 0 is the outer select, the only one whose LIMIT bounds the rows sent.
         var depth = 0;
 
+        // For each bracket open, whether it holds the arguments of COALESCE or IFNULL, whose lone last 0 is no number written.
+        var opens = new Stack<bool>();
+
         // Whether the reader is in the outer select's ORDER BY, from its BY to its LIMIT or the end: its numbers and joins
         // are kept apart, since they choose a value only where a bound picks the rows, and its dates are no input.
         var ordering = false;
@@ -152,10 +158,20 @@ internal static partial class QueryNumbers
                 var bound = depth == 0
                     && ((last == 'k' && BoundWords.Contains(lastWord)) || (last == ',' && beforeLast == 'b'));
                 var before = last is '+' or '*' or '/' or '%' || (last == '-' && beforeLast is 'v' or 'b');
-                // The outer ORDER BY ends at the LIMIT, so none of its literals is a bound.
-                var found = bound ? new HashSet<double>() : ordering ? ordered : numbers;
+                var found = new HashSet<double>();
                 i = Literal(sql, i, found);
                 var next = NextSignificant(sql, i);
+
+                // A lone 0 as COALESCE's or IFNULL's last argument picks no row and stands for "none", which is what
+                // the books hold, so a total of 0 over no rows stays allowed (#707).
+                var fallback = last == ',' && At(sql, next) == ')' && opens.Count > 0 && opens.Peek()
+                    && found.Count == 1 && found.Contains(0);
+                if (!bound && !fallback)
+                {
+                    // The outer ORDER BY ends at the LIMIT, so none of its literals is a bound.
+                    (ordering ? ordered : numbers).UnionWith(found);
+                }
+
                 var after = At(sql, next) is '+' or '*' or '%'
                     || (At(sql, next) == '-' && At(sql, next + 1) != '-')
                     || (At(sql, next) == '/' && At(sql, next + 1) != '*');
@@ -204,6 +220,14 @@ internal static partial class QueryNumbers
             var wordBefore = last is 'k' or 'v' ? lastWord : string.Empty;
             i = ordering ? Other(sql, i, ordered, orderingDates) : Other(sql, i, numbers, dates);
             lastWord = sql[start..i];
+            if (c == '(')
+            {
+                opens.Push(Fallbacks.Contains(wordBefore));
+            }
+            else if (c == ')' && opens.Count > 0)
+            {
+                opens.Pop();
+            }
 
             // The outer ORDER BY runs to its LIMIT or the end; a subquery's, or a window's, is in brackets and stays in.
             ordering = outer
@@ -240,6 +264,9 @@ internal static partial class QueryNumbers
 
     /// <summary>The words whose number bounds the rows and is never a value of the result.</summary>
     private static readonly HashSet<string> BoundWords = new(["limit", "offset"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The functions whose lone last 0 stands for "none" and is no number the query wrote.</summary>
+    private static readonly HashSet<string> Fallbacks = new(["coalesce", "ifnull"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Where the next thing after white space and comments starts.</summary>
     private static int NextSignificant(string sql, int i)

@@ -300,6 +300,30 @@ public sealed class StoreQueryToolTests : IDisposable
     }
 
     [Fact]
+    public void ATotalOverTwoViews_OfNoRows_IsZeroAndAllowed()
+    {
+        // The total as QuerySentence teaches it: COALESCE's 0 stands for "none", and no row matches either filter.
+        var run = Run("SELECT (SELECT COALESCE(SUM(amount_auec), 0) FROM running_costs WHERE stop LIKE '%Nowhere%')"
+            + " + (SELECT COALESCE(SUM(price_auec), 0) FROM purchases WHERE shop LIKE '%Nowhere%') AS spent_auec");
+
+        Assert.Equal("0", Cell(run));
+        Assert.True(CheckOf(run).Passes("You spent 0 there."));
+    }
+
+    [Theory]
+    [InlineData("SELECT COALESCE(NULL, 50000) AS profit_auec", "50,000")]
+    [InlineData("SELECT 0 AS profit_auec", "0")]
+    [InlineData("SELECT COALESCE(NULL, 0 + 5) AS profit_auec", "5")]
+    [InlineData("SELECT COALESCE(0, NULL) AS profit_auec", "0")]
+    public void AFallbackOrZero_TheQueryWrote_IsNotAllowed(string sql, string sent)
+    {
+        var run = Run(sql);
+
+        Assert.Equal(sent, Cell(run));
+        Assert.False(CheckOf(run).Passes($"You made {sent}."));
+    }
+
+    [Fact]
     public void AComputedValue_TheStoreWorkedOut_IsAllowed()
     {
         var run = Run("SELECT sum(profit_auec) AS profit_auec FROM runs WHERE activity = 'mining'");
@@ -464,6 +488,19 @@ public sealed class StoreQueryToolTests : IDisposable
     [InlineData("WITH c AS (SELECT x FROM t ORDER BY 7) SELECT x FROM c ORDER BY 8", new[] { 7d })]
     [InlineData("SELECT row_number() OVER (ORDER BY 9) AS n FROM t", new[] { 9d })]
     [InlineData("SELECT \"order\" FROM t WHERE y = 7", new[] { 7d })]
+    [InlineData("SELECT COALESCE(SUM(x), 0) FROM t", new double[0])]
+    [InlineData("SELECT ifnull(x, 0.0), Coalesce(x, /* c */ 0 -- d\n) FROM t", new double[0])]
+    [InlineData("SELECT (SELECT COALESCE(SUM(x), 0) FROM a WHERE y = 3) + (SELECT COALESCE(SUM(z), 0) FROM b)", new[] { 3d })]
+    [InlineData("SELECT x FROM t ORDER BY COALESCE(x, 0)", new double[0])]
+    [InlineData("SELECT COALESCE(x, 50000) FROM t", new[] { 50000d })]
+    [InlineData("SELECT COALESCE(x, 0 + 5) FROM t", new[] { 0d, 5d })]
+    [InlineData("SELECT COALESCE(0, x) FROM t", new[] { 0d })]
+    [InlineData("SELECT COALESCE(x, (0)) FROM t", new[] { 0d })]
+    [InlineData("SELECT COALESCE(x, -0) FROM t", new[] { 0d })]
+    [InlineData("SELECT max(x, 0) FROM t", new[] { 0d })]
+    [InlineData("SELECT COALESCE(max(x, 0), 0) FROM t", new[] { 0d })]
+    [InlineData("SELECT COALESCE(NULL, 0)", new double[0])]
+    [InlineData("SELECT 0 AS profit_auec", new[] { 0d })]
     public void QueryNumbers_ReadsTheNumbersTheSqlWrites(string sql, double[] expected)
     {
         var written = QueryNumbers.Of(sql);
