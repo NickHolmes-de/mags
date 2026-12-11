@@ -66,7 +66,7 @@ They are kept in a table of their own beside the phrase table, so that a test ch
 
 ### Mags's Moments
 
-At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Each of the developer's choices names the question that settled it (#716 to #719). All of it is built but the measure (#722).
+At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Each of the developer's choices names the question that settled it (#716 to #719).
 
 #### The Moments
 
@@ -140,7 +140,7 @@ Once opened:
 #### The Measure
 
 - **Judged in play**: whether a moment should have opened, and whether his silence or his words were right, are the developer's, noted after a session as the character's moments are (`docs/crew-member-character.md` "How He Is Judged"), and filed by kind.
-- **What a count can see, `measure-llm` counts**: a set of its own, `tests/Mags.Tests/Voice/llm-moments-set.txt`, one line for each moment with a made-up briefing and situation, read with `--answers`, counting a figure (any digit), sentences past the moment's length, an out-of-world word (`LlmMeasure.OutOfWorldWords`), a label or reasoning spoken, and an action named, and printing the share that passed in silence without judging it. It guards the function half only: no figure, the length, and the code's reading of `[quiet]`. #722 builds it, runs it once and gives its results in `docs/voice-llm-models.md`.
+- **What a count can see, `measure-llm` counts**: a set of its own, `tests/Mags.Tests/Voice/llm-moments-set.txt`, each moment twice with a made-up briefing, state note and situation, read with `--answers`, counting a figure (any digit), sentences past the moment's length, an out-of-world word (`LlmMeasure.OutOfWorldWords`), a label or reasoning the model wrote, and an action named, and printing the share that passed in silence without judging it (`MomentMeasure`). It guards the function half only: no figure, the length, and the code's reading of `[quiet]`. How it runs and its baseline are `docs/voice-llm-models.md` "The Moments' Set".
 
 #### The Code
 

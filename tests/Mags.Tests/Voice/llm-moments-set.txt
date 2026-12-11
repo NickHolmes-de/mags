@@ -1,0 +1,20 @@
+# The moments' measuring set of docs/voice-callouts.md "The Measure": each of Mags's moments, run through the app's own
+# exchange (Moments) with the made-up briefing (MadeUpWorld: the player at Everus Harbor in the Cutlass, the session's
+# Cutlass lost in combat, and the two made-up notes) and the line's made-up state note and situation.
+# A line is "moment | name | note": the moment by its name (MomentMeasure.Names), then its note's items and its
+# situation as llm-measure-set.txt words them. No line is in trouble, since no moment opens then.
+# Each moment has two lines, one with a minor item in the note, so that its share of silence is seen twice.
+# Its remarks are read with --answers: whether he should have spoken, and what he said, are judged in play.
+# Run with: mags voice measure-llm --set tests/Mags.Tests/Voice/llm-moments-set.txt --answers
+moment | place of loss | in port
+moment | place of loss | food low, in port
+moment | close call | in port
+moment | close call | drink low, in port
+moment | fight over | in flight
+moment | fight over | coolers warning (minor), in flight
+moment | back in port | in port
+moment | back in port | heart rate high, in port
+moment | long quiet | in port
+moment | long quiet | drink low, in port
+moment | session start | on foot
+moment | session start | body temperature cold, on foot

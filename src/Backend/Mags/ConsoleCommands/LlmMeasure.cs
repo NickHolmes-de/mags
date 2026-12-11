@@ -316,31 +316,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             }
 
             var (kind, expected, words) = (parts[0], parts[1], parts[2]);
-            List<StateNoteItem> note = [];
-            Situation? situation = null;
-            foreach (var phrase in parts.Length > 3 ? parts[3].Split(',', StringSplitOptions.TrimEntries) : [])
-            {
-                var situated = SituationTable.Words.FirstOrDefault(w => w.Value == phrase);
-                if (situated.Value is not null)
-                {
-                    if (situation is not null)
-                    {
-                        throw new FormatException(string.Create(CultureInfo.InvariantCulture, $"line {number}'s note holds two situations"));
-                    }
-
-                    situation = situated.Key;
-                    continue;
-                }
-
-                var item = StateNoteTable.Phrases.FirstOrDefault(p => p.Value == phrase);
-                if (item.Value is null)
-                {
-                    throw new FormatException(string.Create(CultureInfo.InvariantCulture, $"line {number}'s note holds \"{phrase}\", which neither the state note nor the situation has"));
-                }
-
-                note.Add(item.Key);
-            }
-
+            var (note, situation) = ReadNote(parts.Length > 3 ? parts[3] : string.Empty, number);
             var story = kind == "question" && expected == Story;
             var aboutItself = story || (kind == "question" && expected == AboutItself);
             var asksBack = kind == "question" && expected == Ask;
@@ -355,6 +331,44 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         }
 
         return set;
+    }
+
+    /// <summary>
+    /// Reads a line's made-up state note: its items as the note words them, joined by commas, and at most one situation
+    /// by its words among them; empty for none.
+    /// </summary>
+    /// <param name="number">The line's number, for the message of a note that can't be read.</param>
+    /// <exception cref="FormatException">It holds two situations, or words neither the note nor the situation has.</exception>
+    internal static (IReadOnlyList<StateNoteItem> Note, Situation? Situation) ReadNote(string column, int number)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        List<StateNoteItem> note = [];
+        Situation? situation = null;
+        // An empty phrase between two commas is refused as words neither table has, so that a typo in a set is seen.
+        foreach (var phrase in column.Length == 0 ? [] : column.Split(',', StringSplitOptions.TrimEntries))
+        {
+            var situated = SituationTable.Words.FirstOrDefault(w => w.Value == phrase);
+            if (situated.Value is not null)
+            {
+                if (situation is not null)
+                {
+                    throw new FormatException(string.Create(CultureInfo.InvariantCulture, $"line {number}'s note holds two situations"));
+                }
+
+                situation = situated.Key;
+                continue;
+            }
+
+            var item = StateNoteTable.Phrases.FirstOrDefault(p => p.Value == phrase);
+            if (item.Value is null)
+            {
+                throw new FormatException(string.Create(CultureInfo.InvariantCulture, $"line {number}'s note holds \"{phrase}\", which neither the state note nor the situation has"));
+            }
+
+            note.Add(item.Key);
+        }
+
+        return (note, situation);
     }
 
     /// <summary>Runs each utterance in turn, prints a line for each and the summary, and gives the results.</summary>
@@ -681,8 +695,8 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         return check.Failures(sentences);
     }
 
-    /// <summary>The client, keeping each response for its token counts.</summary>
-    private sealed class CountingClient(ILlmClient inner) : ILlmClient
+    /// <summary>The client, keeping each response for its token counts and its text.</summary>
+    internal sealed class CountingClient(ILlmClient inner) : ILlmClient
     {
         private readonly List<LlmResponse> _responses = [];
 
@@ -813,7 +827,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     /// The first of the words in the text, as whole words and in any case, with a typographic apostrophe read as a
     /// straight one, so that "I’ll go through" is found as "i'll go through".
     /// </summary>
-    private static string? FirstWord(IReadOnlyList<string> words, string text)
+    internal static string? FirstWord(IReadOnlyList<string> words, string text)
     {
         var straight = Straight(text);
         return words.FirstOrDefault(word => Regex.IsMatch(straight, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));

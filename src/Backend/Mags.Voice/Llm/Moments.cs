@@ -167,11 +167,12 @@ public sealed class Moments(
     /// The sentences of <paramref name="text"/> as they would be spoken: the speaker's label and the reasoning taken off,
     /// as an answer's are (docs/voice-llm.md "The Crew Member"), and a sentence with no letter or digit left out.
     /// </summary>
-    /// <param name="heldBack">Whether reasoning was taken off.</param>
-    public static IReadOnlyList<string> Said(string text, out bool heldBack)
+    /// <param name="heldBack">The sentences of reasoning taken off, in order, each without its label; empty when none.</param>
+    public static IReadOnlyList<string> Said(string text, out IReadOnlyList<string> heldBack)
     {
         ArgumentNullException.ThrowIfNull(text);
-        heldBack = false;
+        var held = new List<string>();
+        heldBack = held;
         var reader = new ReasoningReader(preamble: false);
         var said = new List<string>();
         foreach (var sentence in Sentence.Split(text))
@@ -182,7 +183,11 @@ public sealed class Moments(
             }
 
             var read = reader.Read(sentence);
-            heldBack |= read.Held;
+            if (read.Held)
+            {
+                held.Add(read.Text);
+            }
+
             if (read.Spoken)
             {
                 said.Add(read.Text);
@@ -241,7 +246,7 @@ public sealed class Moments(
         }
 
         var said = Said(text, out var heldBack);
-        if (heldBack)
+        if (heldBack.Count > 0)
         {
             log.Info(Answers.ReasoningLine);
         }

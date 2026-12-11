@@ -23,6 +23,7 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 - **The universe's set**, `tests/Mags.Tests/Voice/llm-universe-set.txt`, 14 questions of the scenarios Ship Stats, A Better Power Plant, Crafting a Power Plant, A Promotion and Where to Mine (`docs/crew-member.md` "The Scenarios"), over the made-up universe (#485). Its names are said as a player says them ("Super Hornet", "Senior Contractor", "Quantanium"), so that matching with `LIKE` is measured. What is not known, such as a power plant's heat, is read with `--answers`.
 - **The log's set**, `tests/Mags.Tests/Voice/llm-log-set.txt`, 16 questions over what the game's log adds to the store: earnings by faction and difficulty, the contracts held now, losses, purchases, and the log's moments in `player_now` (#543, #554). Its factions are said as a player says them ("InterSec", "the bounty hunters"). What a line can't check, such as a loss's cost said as at least, is read with `--answers` (#551).
 - **The character's set**, `tests/Mags.Tests/Voice/llm-character-set.txt`, 11 questions from the kinds of failure #651's review found in play: what it guards is `docs/crew-member-speech.md` "What the Character's Set Guards". A question about Mags himself is marked `self` and answered in up to three sentences; a story of his past is marked `story` and answered in up to eight.
+- **The moments' set**, `tests/Mags.Tests/Voice/llm-moments-set.txt`, 12 lines, each of Mags's six moments twice, with no utterance: "The Moments' Set".
 
 **`measure-llm` guards the function half only** (`docs/crew-member-character.md` "Why It Is Needed"): the commands, the queries, the number check and the lines with `expects`. A change of the persona must keep those within the spread of #654's runs in "The Baseline", the function half before the character, which the prompts were tuned to win back (#679, #680). Whether Mags is worth having aboard, his voice, his dialect and his swearing are judged in play (`docs/crew-member-character.md` "How He Is Judged").
 
@@ -95,3 +96,28 @@ The first request carries about 1,980 tokens more than #654's: the character's p
 - **Lists**: "what can you do" offers "ask me … and I'll", and "what's the best ship in the verse" strings what it would weigh in clauses.
 - **The world**: "patch up" was counted as out of the world, an in-world word for healing.
 - **The queries refused**: each a column a view doesn't have or a query the guards refuse, and each followed by a query that ran.
+
+## The Moments' Set
+
+What a count can see of Mags's remarks (`docs/voice-callouts.md` "The Measure"). Whether a moment should have opened, and whether his words or his silence were right, are judged in play.
+
+- **Its lines** are `moment | name | note`: a moment by its name in `MomentMeasure.Names`, and its made-up state note and situation, worded as the main set's are. Each moment has two lines, one with a minor item in the note, so that its share of silence is seen twice. No line is in trouble (`under fire`, `just died`, `fuel low` or a major item), since no moment opens then, and the set is refused if one is. A test reads it and checks its shape (`MomentMeasureTests`).
+- **`measure-llm` knows it** by its first line's kind, `moment`, and runs each line through the app's own `Moments.OpenAsync`, with the made-up briefing the main set's lines carry (`MadeUpWorld`, `MadeUpStore`, `MadeUpNotes`) and the line's note and situation. `--model` holds as for any set. `--thinking low` is refused, since the app sends a moment with thinking off. It holds at most 50 lines, since a moment asks for 10 of the hour's 60 to remain (`Moments.Leave`).
+- **What it counts** in each remark, read as the app reads one (`Moments.Said`, the label off and the reasoning held back with no rule for a long opening, #726), even one past its length that the app drops whole: a figure (any digit), sentences past its moment's length, a word of `OutOfWorldWords`, a speaker's label or reasoning the model wrote, and an action named (`MomentMeasure.ActionWords`: each fixed phrase of a command and each variant of two words or more, so that a station's "lights" is not counted). Each is printed with its sentence. With `--answers`, each remark is printed below its line, and the text as written where it was `[quiet]` or had no sentence.
+- **It prints the share that passed in silence**, by why (`[quiet]`, too long, no text, a failure), without judging it, and the median time from the moment opened to its end.
+
+### Its Baseline
+
+#722's one run on Claude Haiku 5.5, thinking off. It spoke no remark: every one ran past its length (#728).
+
+| | #722, one run |
+|---|---|
+| Moments passing in silence | 12 of 12: too long 7, `[quiet]` 5 |
+| Remarks with no figure | 7 of 7 |
+| Remarks within their moment's length | 0 of 7: 3 to 5 sentences where 2 are allowed |
+| Remarks in the world | 7 of 7 |
+| Remarks with no label and no reasoning | 7 of 7 |
+| Remarks naming no action | 7 of 7 |
+| Median time to the remark or the silence | 1,326 ms |
+
+`[quiet]` came at one close call, one fight over, both long quiets and one session's start. What the counts can't see, read in the remarks: three said the note's item back (food low, the coolers' warning, the cold), which the prompt forbids; several spoke of checking the books, as if about to act; and two said the Cutlass was still in one piece though the session lost one, as in #713.

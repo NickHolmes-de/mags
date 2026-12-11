@@ -169,7 +169,7 @@ public sealed class MomentsTests : IDisposable
         var said = Moments.Said("Home again. No query needed for that. The player's earned a bevvy.", out var heldBack);
 
         Assert.Equal(["Home again.", "The player's earned a bevvy."], said);
-        Assert.True(heldBack);
+        Assert.Equal(["No query needed for that."], heldBack);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class MomentsTests : IDisposable
         var said = Moments.Said("The player is back. No query needed. I'll keep it in character. Home again. Kettle's on.", out var heldBack);
 
         Assert.Equal(["Home again.", "Kettle's on."], said);
-        Assert.True(heldBack);
+        Assert.Equal(["The player is back.", "No query needed.", "I'll keep it in character."], heldBack);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class MomentsTests : IDisposable
         var said = Moments.Said("Mags: ... No query needed for this. Home again.", out var heldBack);
 
         Assert.Equal(["Home again."], said);
-        Assert.True(heldBack);
+        Assert.Equal(["No query needed for this."], heldBack);
     }
 
     [Fact]

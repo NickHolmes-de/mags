@@ -168,7 +168,7 @@ internal static class VoiceCommand
                 stop.Token);
         }));
 
-        var setOption = new Option<string>("--set") { HelpName = "file", Description = "A measuring set: tests/Mags.Tests/Voice/llm-measure-set.txt, or llm-universe-set.txt or llm-log-set.txt beside it.", Required = true };
+        var setOption = new Option<string>("--set") { HelpName = "file", Description = "A measuring set: tests/Mags.Tests/Voice/llm-measure-set.txt, or llm-universe-set.txt, llm-log-set.txt, llm-character-set.txt or llm-moments-set.txt beside it.", Required = true };
         var thinkingOption = new Option<string>("--thinking") { HelpName = "off|low", Description = "off, as the app sends its requests, or low for adaptive thinking at low effort, to compare the two. The app's own setting doesn't change.", DefaultValueFactory = _ => "off" };
         thinkingOption.AcceptOnlyFromAmong("off", "low");
         var llmModelOption = new Option<string>("--model") { HelpName = "haiku|sonnet", Description = "haiku, the model the app sends an exchange to, or sonnet, the larger, to compare the two: a set costs a few cents on haiku and a dollar or two on sonnet. The app's own model doesn't change.", DefaultValueFactory = _ => "haiku" };
@@ -290,14 +290,29 @@ internal static class VoiceCommand
     private static async Task<int> MeasureLlmAsync(string setFile, LlmThinking thinking, bool printAnswers, string model, CancellationToken cancellation)
     {
         IReadOnlyList<MeasuredUtterance> set;
+        IReadOnlyList<MeasuredMoment>? moments = null;
         try
         {
-            set = LlmMeasure.ReadSet(File.ReadAllLines(Path.GetFullPath(setFile)));
+            var lines = File.ReadAllLines(Path.GetFullPath(setFile));
+            if (MomentMeasure.IsMomentSet(lines))
+            {
+                moments = MomentMeasure.ReadSet(lines);
+                set = [];
+            }
+            else
+            {
+                set = LlmMeasure.ReadSet(lines);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
         {
             Console.Out.WriteLine($"The set can't be read: {(e is FormatException ? e.Message : e.GetType().Name)}.");
             return 1;
+        }
+
+        if (moments is not null)
+        {
+            return await MeasureMomentsAsync(moments, thinking, printAnswers, model, cancellation);
         }
 
         // An answer through query is checked only against what its line expects: with nothing, any figure would pass.
@@ -322,6 +337,37 @@ internal static class VoiceCommand
 
         using var client = new MessagesClient();
         await new LlmMeasure(client, keys, TimeProvider.System, Console.Out, thinking, printAnswers, model).RunAsync(set, cancellation);
+        return 0;
+    }
+
+    /// <summary>
+    /// Runs <see cref="MomentMeasure"/> on a moments' set, with thinking off, as the app sends a moment
+    /// (docs/voice-callouts.md "The Measure"). Exits 0, or 1 for thinking asked for, a set past the hour's moments or no key.
+    /// </summary>
+    private static async Task<int> MeasureMomentsAsync(IReadOnlyList<MeasuredMoment> set, LlmThinking thinking, bool printAnswers, string model, CancellationToken cancellation)
+    {
+        if (thinking != LlmThinking.Off)
+        {
+            Console.Out.WriteLine("A moments' set runs with thinking off, as the app sends a moment.");
+            return 1;
+        }
+
+        // A moment makes its request only while Moments.Leave of the hour's exchanges remain.
+        if (set.Count > ExchangeBudget.Most - Moments.Leave)
+        {
+            Console.Out.WriteLine($"The set holds {set.Count} moments, more than the {ExchangeBudget.Most - Moments.Leave} an hour allows.");
+            return 1;
+        }
+
+        var keys = new CredentialKeyStore();
+        if (!keys.Has(ApiKeys.Anthropic))
+        {
+            Console.Out.WriteLine("No Anthropic key is set: set one with \"mags key set anthropic\".");
+            return 1;
+        }
+
+        using var client = new MessagesClient();
+        await new MomentMeasure(client, keys, TimeProvider.System, Console.Out, printAnswers, model).RunAsync(set, cancellation);
         return 0;
     }
 
