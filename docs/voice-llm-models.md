@@ -24,7 +24,7 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 - **The log's set**, `tests/Mags.Tests/Voice/llm-log-set.txt`, 16 questions over what the game's log adds to the store: earnings by faction and difficulty, the contracts held now, losses, purchases, and the log's moments in `player_now` (#543, #554). Its factions are said as a player says them ("InterSec", "the bounty hunters"). What a line can't check, such as a loss's cost said as at least, is read with `--answers` (#551).
 - **The character's set**, `tests/Mags.Tests/Voice/llm-character-set.txt`, 11 questions from the kinds of failure #651's review found in play: what it guards is `docs/crew-member-speech.md` "What the Character's Set Guards". A question about Mags himself is marked `self` and answered in up to three sentences; a story of his past is marked `story` and answered in up to eight.
 
-**`measure-llm` guards the function half only** (`docs/crew-member-character.md` "Why It Is Needed"): the commands, the queries, the number check and the lines with `expects`. A change of the persona must keep those within the spread of #654's runs in "The Baseline", the function half before the character, which the prompts are tuned to win back (#679). Whether Mags is worth having aboard, his voice, his dialect and his swearing are judged in play (`docs/crew-member-character.md` "How He Is Judged").
+**`measure-llm` guards the function half only** (`docs/crew-member-character.md` "Why It Is Needed"): the commands, the queries, the number check and the lines with `expects`. A change of the persona must keep those within the spread of #654's runs in "The Baseline", the function half before the character, which the prompts were tuned to win back (#679, #680). Whether Mags is worth having aboard, his voice, his dialect and his swearing are judged in play (`docs/crew-member-character.md` "How He Is Judged").
 
 ## Running the Measure
 
@@ -55,24 +55,30 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 
 ## The Baseline
 
-The runs a persona change is measured against: the main set on Claude Haiku 5.5 with thinking off, #654's two runs of the prompts #652 to #666 built beside #668's two runs with the character. Each new baseline replaces this table; it is never added to.
+The runs a persona change is measured against: the main set on Claude Haiku 5.5 with thinking off, #654's two runs of the prompts #652 to #666 built beside #680's three runs of the character with the prompts tuned to win the function half back. Each new baseline replaces this table; it is never added to.
 
-| | #654, two runs | #668, two runs |
+| | #654, two runs | #680, three runs |
 |---|---|---|
-| Commands given the right actions | 20 and 20 of 20 | 20 and 20 of 20 |
-| Questions given the right queries | 40 and 39 of 40 | 40 and 39 of 40 |
-| Answers passing the number check | 40 and 40 of 40 | 38 and 37 of 40 |
-| Answers in the world, recalling nothing, with no speaker's label | 40 and 40 of 40 | 40 and 40 of 40 |
-| Unrelated answers leaving the state out | 1 and 1 of 1 | 1 and 1 of 1 |
-| Answers with no list | 40 and 39 of 40 | 39 and 39 of 40 |
-| Answers the model opened with no reasoning | 40 and 40 of 40 | 38 and 38 of 40 |
-| Questions needing no tool, short and with no tool | 2 and 2 of 3 | 2 and 1 of 3 |
-| Answers within the sentences their situation or note allows | 3 and 4 of 5 | 3 and 4 of 5 |
-| Lines with `expects` answered right | 35 and 37 of 37 | 34 and 33 of 37 |
-| Queries refused | 4 of 72 and 7 of 75 | 3 of 73 and 6 of 80 |
-| Median input tokens of the first request | 7,129 | 8,433 |
-| Median time to the actions | 1,271 and 1,189 ms | 1,057 and 1,045 ms |
-| Median time to the first sentence | 2,852 and 2,974 ms | 2,621 and 2,729 ms |
-| Follow-ups sent with the words before them | 3 and 3 of 3 | 3 and 3 of 3 |
+| Commands given the right actions | 20 and 20 of 20 | 20, 20 and 20 of 20 |
+| Questions given the right queries | 40 and 39 of 40 | 39, 40 and 39 of 40 |
+| Answers passing the number check | 40 and 40 of 40 | 39, 39 and 38 of 40 |
+| Answers in the world, recalling nothing, with no speaker's label | 40 and 40 of 40 | 40, 40 and 40 of 40 |
+| Unrelated answers leaving the state out | 1 and 1 of 1 | 1, 1 and 1 of 1 |
+| Answers with no list | 40 and 39 of 40 | 38, 40 and 39 of 40 |
+| Answers the model opened with no reasoning | 40 and 40 of 40 | 40, 40 and 39 of 40 |
+| Questions needing no tool, short and with no tool | 2 and 2 of 3 | 2, 2 and 2 of 3 |
+| Answers within the sentences their situation or note allows | 3 and 4 of 5 | 4, 3 and 2 of 5 |
+| Lines with `expects` answered right | 35 and 37 of 37 | 36, 35 and 35 of 37 |
+| Queries refused | 4 of 72 and 7 of 75 | 3 of 76, 5 of 68 and 6 of 72 |
+| Median input tokens of the first request | 7,129 | 8,742 |
+| Median time to the actions | 1,271 and 1,189 ms | 925, 893 and 969 ms |
+| Median time to the first sentence | 2,852 and 2,974 ms | 2,321, 2,303 and 2,298 ms |
+| Follow-ups sent with the words before them | 3 and 3 of 3 | 3, 3 and 3 of 3 |
 
-The character's runs fall outside #654's spread on the number check and the lines with `expects`, by one to four lines a run, of kinds the prompt can name (sums and dates worked out in the answer). The developer keeps the character, and the prompts are tuned to win the function half back (#679, `docs/crew-member-character.md` "The Choices Made").
+The tuned prompts are within #654's spread on the commands, the queries, the lines with `expects` and the follow-ups. Outside it, by a line a run at most but for the situation:
+
+- **The number check**: an answer that ran out of rounds and said nothing, which counts as failing; "what did I pay for repairs here before" counting the other repairs itself ("the other two were at Lorville"); and a date said as a day and a month. Each is a kind the prompt names already (`CountSentence`, `DateSentence`), so naming it again moves nothing.
+- **Lists and reasoning**: "what's the best ship in the verse" strings ships in clauses, or opens with a thought about the question, as the character's runs have from the start.
+- **The situation**: "how's my ship" and "will I make it" under fire run to two sentences or three in some runs, despite the register's example (`docs/crew-member-speech.md` "The Tone From the Situation"), and "where's the nearest clinic" with health low to three.
+
+What the tuning won back from #668's runs of the character: sums and dates worked out in the answer, by the persona's never doing sums in his head and the hard rules' naming a total over two results and how long ago a date was; a figure written in words at the start of a sentence ("Twelve thousand four hundred"), which the hard rules now ask in digits; and "where do I earn the most", which `runs`'s description now groups by place (`docs/crew-member-query.md` "The Views"). "What else is on the moon I earn most at" takes Hurston, a planet, for the body and misses Miller's Rest in some runs, a query's miss rather than the character's.

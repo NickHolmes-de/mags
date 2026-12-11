@@ -252,6 +252,10 @@ public sealed class LlmToolsTests
         Assert.Contains("When charts_dated is yes and the answer is about a place, add, in the world, that your charts may be out of date, never naming a patch or a build.", LlmTools.QueryTool.Description, StringComparison.Ordinal);
 
     [Fact]
+    public void TheQuerysDescription_GroupsWhereThePlayerEarns_ByStopOrBody() =>
+        Assert.Contains("stop and body are where its work ended, so a question of where the player earns is grouped by stop, or by body for a planet or moon, never by activity alone;", LlmTools.QueryTool.Description, StringComparison.Ordinal);
+
+    [Fact]
     public void TheQuerysDescription_NeverSaysTheGame()
     {
         Assert.DoesNotContain("game", LlmTools.QueryTool.Description, StringComparison.OrdinalIgnoreCase);
