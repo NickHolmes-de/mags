@@ -97,7 +97,7 @@ Each principle names its tension with a ground rule, and how it is resolved.
 - **A point of view.** He disagrees, warns and grumbles. He carries out the command anyway, since the player is the captain.
 - **Asking back.** A crew mate asks "which ship?" and uses the answer.
   - *Tension*: DATA-31 carries only the player's words to the next exchange.
-  - *Resolution*: his last answer is carried too, in memory, for the same five minutes, and is never kept.
+  - *Resolution*: his last answer is carried too, in memory, for the same five minutes, and is never kept. It is carried only from an exchange that called no query, since an answer after one may hold text from the game, which would stop a command after it (GAME-16); so he asks back before he queries. Whether an answer after a query is carried too is #714.
 - **Timing and restraint.** He reads the moment: terse under fire, longer in port, silent when silence is better. Restraint is part of the character, not a cap.
 - **The world around him.** He lives in the verse, so he knows where he is without looking it up.
   - *Resolution*: each exchange carries a short briefing in place of the state note. It says where the player is and what the place is like, the ship, the contract they are on, what has happened this session, and what is wrong now. The place's, ship's and faction's own text from `Data.p4k` gives the verse in its own words, right for the build.
@@ -118,7 +118,7 @@ Each rule that shapes his speech now, and what becomes of it.
 | No offers, and ask the player nothing | `ListsRule`, `LlmMeasure.ListWords` | Drop | Offering and asking are what a crew mate does, once his last answer is carried |
 | Recalling an earlier exchange is a failure | `LlmMeasure.RecallWords` | Drop, but keep counting a recall of something that never happened | Shared history is the point; invented history is the fault |
 | Nothing of an exchange is kept | DATA-19, `docs/security/player-data.md` | Change: the words stay unkept; his notebook of what he learnt is kept on the PC, readable and erasable | Memory without keeping what the player said |
-| Only the player's words are carried | DATA-31 | Change: his last answer is carried too, for the same five minutes | So that asking back works |
+| Only the player's words are carried | DATA-31 | Change: his last answer is carried too, for the same five minutes, from an exchange that called no query | So that asking back works |
 | The state note holds only what is wrong | `docs/voice-llm-briefing.md` | Change: a briefing of the moment, what is wrong among it | He knows where he is without asking |
 | Lore only as hearsay, with no figure | `docs/brief.md` "The LLM's Place" | Change in part: still no figure, and the verse's facts still from the game's text or said as rumour; his own past is his to tell, within this document | His stories are the character |
 | Unasked speech is the code's alone | `docs/voice-callouts.md` "When the App Speaks Unasked" | Change: the code picks the moment, and the LLM picks the words or silence | Initiative without chatter |

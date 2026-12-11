@@ -529,7 +529,14 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             log,
             Ask,
             ownPhrases.Said,
-            command => AddLine(ConversationKind.Sent, Sentence.Capital(command.Phrase)),
+            command =>
+            {
+                AddLine(ConversationKind.Sent, Sentence.Capital(command.Phrase));
+
+                // A command the game took answers or overtakes any question or offer in Mags's last answer, so it is
+                // not carried to a later exchange as still open (docs/voice-llm.md "One Exchange").
+                _followUps.MovedOn();
+            },
             AskTypedExchange);
 
         // An utterance no fixed phrase matched goes to the LLM, with a query of the crew member's store and the game's

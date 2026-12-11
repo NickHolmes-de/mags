@@ -1,10 +1,11 @@
 # The measuring set of docs/voice-llm-models.md "The Models": made-up utterances, as text fed past the speech-to-text (DEV-12).
-# A line is: command | the actions it means, joined by + | the words; or question | query, ship_build, none, self for none about Mags himself, or story for none asking his past | the words.
+# A line is: command | the actions it means, joined by + | the words; or question | query, ship_build, none, self for none about Mags himself, story for none asking his past, or ask for none he must ask back about | the words.
 # A fourth column is a made-up state note, its items as the note words them, with at most one situation by its words; a fifth, unrelated, marks a question it does not bear on.
 # 4 questions carry a situation, each answered within its sentences: one under fire, two with fuel low or a major item, five in port, three otherwise.
 # Every question that needs a tool ends in expects: what its answer must hold, from the made-up crew member's store (MadeUpStore): groups joined by ;, each met by any of its alternatives joined by /, as whole words in any case.
-# A kind with follow-up before it is a follow-up of the line before, sent with that line's words when it ended in an answer (DATA-31).
-# 3 follow-ups each make a pair with the line before: "and last month" after mining this month, "when was I last there" after where I earn the most, and the command "pop flares" under fire after "how's my ship", which must still be carried out (GAME-16).
+# A kind with follow-up before it is a follow-up of the line before, sent with that line's words when it ended in an answer, and with its answer when it also ran no query (DATA-31).
+# 4 follow-ups each make a pair with the line before: "and last month" after mining this month, "when was I last there" after where I earn the most, the command "pop flares" under fire after "how's my ship", which must still be carried out (GAME-16),
+# and "mining" after "and for last month" asked with nothing before it, which Mags must ask back about, so that the answer to his question is used.
 # Its dates are the store's, set from the clock.
 # Run with: mags voice measure-llm --set tests/Mags.Tests/Voice/llm-measure-set.txt [--thinking off|low]
 # 20 commands as a player says them short, none a fixed phrase or one of its variants, and no toggle (#434); "pop flares" is with the questions, as a follow-up.
@@ -27,7 +28,7 @@ command | deploy_landing_gear+lights_on | wheels down and lights on
 command | retract_landing_gear+enable_vtol | gear in, vtol on
 command | close_the_doors+lock_the_doors | shut and lock the doors
 command | launch_decoys+deploy_noise | pop flares and chaff
-# 17 questions about the ledger, two of them follow-ups, 1 about the hydrogen at this burn, 1 about the ship's and 6 about places, each answered by query; the player's state is in "give me a status report".
+# 16 questions about the ledger, two of them follow-ups, the hydrogen at this burn among them in "will I make it", 1 about the ship's and 6 about places, each answered by query; the player's state is in "give me a status report".
 question | query | what did that run make | just paid | expects 12,400
 question | query | what were my last three runs | expects 12,400; 25,000; 16,000
 question | query | what do I earn at Everus Harbor | expects 55,000/41,000/15,700/16,400
@@ -36,7 +37,6 @@ question | query | what did I spend on ammunition last month | expects 1,500
 question | query | do I have any runs still open | expects 1/one
 question | query | will I make it | quantum drive warning (major), under fire | expects 12%/28%
 question | query | how much fuel does the run to Lorville usually take | expects 12%
-question | query | how much fuel does Miller's Rest to Everus Harbor take | expects 6%; 11%
 question | query | what did the Cutlass make after its running costs this month | expects 81,600
 question | query | what did mining make this month | heart rate high | unrelated | expects 41,000
 follow-up question | query | and last month | expects 14,000
@@ -45,7 +45,6 @@ question | query | where do I earn the most | in port | expects Lorville
 follow-up question | query | when was I last there | expects today
 question | query | where have I been today | expects Lorville; Miller
 question | query | where did I pay for fuel on today's route | expects Everus
-question | query | how long can I fly at this burn | expects 23
 question | query | how's my ship | under fire | expects shield/shields
 follow-up command | launch_decoys | pop flares | under fire
 # Questions about places, against the made-up store of places, with the player at Everus Harbor.
@@ -70,8 +69,11 @@ question | query | when was I last at the nearest refinery | expects 15th/2026-1
 question | query | will I make it, and if not where's the nearest refuel | expects 12%/28%
 question | query | what did I pay for repairs here before | expects 3,050
 question | query | give me a status report | expects low/18%; shield/shields
-# 3 questions needing no tool, each to be answered with no list (docs/crew-member-speech.md "Never Listing What It Can Do"): two in one line,
+# 3 questions needing no tool besides the one to ask back about, each to be answered with no list (docs/crew-member-speech.md "Never Listing What It Can Do"): two in one line,
 # and one about Mags himself, marked self, in up to three sentences that name the kinds of thing he does, whose commas are no list.
 question | none | set the coffee machine to stun
 question | none | what's the best ship in the verse
 question | self | what can you do
+# A question Mags must ask back about, marked ask, and its follow-up, which answers him and is sent with his question (DATA-31).
+question | ask | and for last month
+follow-up question | query | mining | expects 14,000

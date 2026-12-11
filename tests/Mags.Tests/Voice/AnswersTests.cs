@@ -574,8 +574,7 @@ public sealed class AnswersTests : IDisposable
     public void SystemPrompt_SaysNeverToList_WithItsExamplesAsTheShape_AndAsksForNoList()
     {
         Assert.Contains(Answers.ListsRule, Answers.SystemPrompt, StringComparison.Ordinal);
-        Assert.Contains("never list what you can do", Answers.ListsRule, StringComparison.Ordinal);
-        Assert.Contains("never say what would let you help or who else could", Answers.ListsRule, StringComparison.Ordinal);
+        Assert.Contains("say so in one short line, in character, and never list what you can do.", Answers.ListsRule, StringComparison.Ordinal);
         Assert.Contains("show the shape and length only, never words to repeat", Answers.ListsRule, StringComparison.Ordinal);
         Assert.Contains("coffee machine to stun", Answers.ListsRule, StringComparison.Ordinal);
         Assert.Contains("Nothing on my charts about that.", Answers.ListsRule, StringComparison.Ordinal);
@@ -583,11 +582,13 @@ public sealed class AnswersTests : IDisposable
     }
 
     [Fact]
-    public void SystemPrompt_AsksNoQuestion_AndSaysWhatMagsDoes_InUpToThreeSentences()
+    public void SystemPrompt_AsksBackAndOffersOnlyWhereTheAnswerIsCarried_AndSaysWhatMagsDoes_InUpToThreeSentences()
     {
-        Assert.Contains("End no answer with an offer, and ask the player nothing but the one line below for a question you can't place, since nothing you say reaches the next exchange.", Answers.ListsRule, StringComparison.Ordinal);
+        Assert.DoesNotContain("End no answer with an offer", Answers.SystemPrompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("never offer something else", Answers.SystemPrompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("ask the player nothing", Answers.SystemPrompt, StringComparison.Ordinal);
+        Assert.Contains("Only an answer in which you called no query reaches the next exchange, so ask the player back, where you must know what they mean to answer, or offer what a crew mate would, only in such an answer.", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("Asked what you do or who you are, answer as yourself in up to three sentences that name the kinds of thing you do aboard", Answers.ListsRule, StringComparison.Ordinal);
-        Assert.DoesNotContain("ask a question only when", Answers.SystemPrompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -598,13 +599,15 @@ public sealed class AnswersTests : IDisposable
     }
 
     [Fact]
-    public void SystemPrompt_AllowsReferringBackOnlyToWhatThePlayerAskedInTheLineAskedBefore()
+    public void SystemPrompt_AllowsReferringBackOnlyToWhatTheLinesAskedBeforeAndYouAnsweredLastHold()
     {
         Assert.EndsWith(Answers.MemorySentence, Answers.SystemPrompt, StringComparison.Ordinal);
         Assert.EndsWith(Answers.MemorySentence, Answers.TypedSystemPrompt, StringComparison.Ordinal);
         Assert.Contains("A line Asked before in the first message", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.StartsWith("Asked before", Answers.EarlierLine, StringComparison.Ordinal);
-        Assert.Contains("You may refer back to what the player asked in them, and to nothing else", Answers.MemorySentence, StringComparison.Ordinal);
+        Assert.Contains("a line You answered last what you said in the last of them, when you called no query there", Answers.MemorySentence, StringComparison.Ordinal);
+        Assert.StartsWith("You answered last", Answers.LastAnswerLine, StringComparison.Ordinal);
+        Assert.Contains("You may refer back to what those lines hold, and to nothing else", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("query again for its figures", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("What your books hold of the player's past, such as the last run or a ship lost, is no earlier exchange: bring it up where it bears on the answer, querying for it.", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("\"Last month of what?\"", Answers.MemorySentence, StringComparison.Ordinal);
@@ -1410,6 +1413,7 @@ public sealed class AnswersTests : IDisposable
         string[] asked = ["what did mining make this month", "and salvage", "and last month"];
         foreach (var words in asked)
         {
+            _llm.Call(Query());
             _llm.Answer("Done.");
             await answers.AskAsync(words, TestContext.Current.CancellationToken);
         }
@@ -1418,10 +1422,92 @@ public sealed class AnswersTests : IDisposable
         await answers.AskTypedAsync("and the month before", TestContext.Current.CancellationToken);
 
         Assert.Matches(@"^Today is \d{4}-\d{2}-\d{2}, in the month \d{4}-\d{2}\. The player said: what did mining make this month$", Opening(0));
-        Assert.EndsWith("Asked before: \"what did mining make this month\". The player said: and salvage", Opening(1), StringComparison.Ordinal);
-        Assert.EndsWith("Asked before: \"what did mining make this month\"; then \"and salvage\". The player said: and last month", Opening(2), StringComparison.Ordinal);
-        Assert.EndsWith("Asked before: \"and salvage\"; then \"and last month\". The player typed: and the month before", Opening(3), StringComparison.Ordinal);
+        Assert.EndsWith("Asked before: \"what did mining make this month\". The player said: and salvage", Opening(2), StringComparison.Ordinal);
+        Assert.EndsWith("Asked before: \"what did mining make this month\"; then \"and salvage\". The player said: and last month", Opening(4), StringComparison.Ordinal);
+        Assert.EndsWith("Asked before: \"and salvage\"; then \"and last month\". The player typed: and the month before", Opening(6), StringComparison.Ordinal);
         Assert.Equal(3, Regex.Count(_logText.ToString(), Answers.FollowUpLine));
+        Assert.DoesNotContain(Answers.AnsweredLine, _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_AfterAnAnswerThatRanNoQuery_SendsItAfterTheWordsBefore_AndLogsOnlyThatItDid()
+    {
+        using var followUps = new FollowUps(_time);
+        var answers = Following(followUps);
+        _llm.Answer("Which ship, MARKERASKED?");
+        await answers.AskAsync("how much fuel did she burn", TestContext.Current.CancellationToken);
+        _llm.Call(Query());
+        _llm.Answer("The Cutlass burnt 12% to Lorville.");
+        await answers.AskAsync("the Cutlass", TestContext.Current.CancellationToken);
+        _llm.Answer("Done.");
+        await answers.AskTypedAsync("and the Prospector", TestContext.Current.CancellationToken);
+
+        Assert.EndsWith("Asked before: \"how much fuel did she burn\". You answered last: \"Which ship, MARKERASKED?\". The player said: the Cutlass", Opening(1), StringComparison.Ordinal);
+        Assert.Contains("MARKERASKED", Opening(2), StringComparison.Ordinal);
+        Assert.EndsWith("Asked before: \"how much fuel did she burn\"; then \"the Cutlass\". The player typed: and the Prospector", Opening(3), StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(_logText.ToString(), Answers.AnsweredLine));
+        Assert.DoesNotContain("MARKER", _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_ACommandAfterAnAnswerThatRanNoQuery_IsStillCarriedOut()
+    {
+        using var followUps = new FollowUps(_time);
+        var answers = Following(followUps);
+        _llm.Answer("Want the gear down?");
+        await answers.AskAsync("we're nearly there", TestContext.Current.CancellationToken);
+        _llm.Call(("game_action", """{"action": "deploy_landing_gear"}"""));
+
+        var ending = await answers.AskAsync("yes", TestContext.Current.CancellationToken);
+
+        Assert.Equal(ExchangeOutcome.ActionsHandedOn, ending.Outcome);
+        Assert.Equal("deploy_landing_gear", Assert.Single(Assert.Single(_carried)).Name);
+        Assert.Contains("You answered last: \"Want the gear down?\".", Opening(1), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_TheLastAnswer_IsDroppedFiveMinutesAfterTheLastExchange_AndAtTheShutdown()
+    {
+        using var followUps = new FollowUps(_time);
+        var answers = Following(followUps);
+        _llm.Answer("Which ship?");
+        await answers.AskAsync("how much fuel did she burn", TestContext.Current.CancellationToken);
+        _time.Advance(FollowUps.Quiet);
+        _llm.Answer("Which ship?");
+        await answers.AskAsync("the Cutlass", TestContext.Current.CancellationToken);
+        followUps.Forget();
+        _llm.Answer("Done.");
+        await answers.AskAsync("and the Prospector", TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(Answers.LastAnswerLine, Opening(1), StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.LastAnswerLine, Opening(2), StringComparison.Ordinal);
+        Assert.Null(followUps.LastAnswer());
+    }
+
+    [Fact]
+    public async Task Ask_AnAnswerAfterARefusedQueryOrAnUnknownTool_IsNotCarried_ButOneAfterShipBuildIs()
+    {
+        using var followUps = new FollowUps(_time);
+        var answers = Following(followUps);
+        _llm.Call(("query", """{"sql": "DELETE FROM runs"}"""));
+        _llm.Answer("MARKERREFUSED.");
+        await answers.AskAsync("clear my runs", TestContext.Current.CancellationToken);
+        _llm.Answer("Next.");
+        await answers.AskAsync("and then", TestContext.Current.CancellationToken);
+        _llm.Call(("no_such_tool", "{}"));
+        _llm.Answer("MARKERUNKNOWN.");
+        await answers.AskAsync("do the thing", TestContext.Current.CancellationToken);
+        _llm.Answer("Next.");
+        await answers.AskAsync("and then", TestContext.Current.CancellationToken);
+        _llm.Call(("ship_build", "{}"));
+        _llm.Answer("Can't weigh a build yet.");
+        await answers.AskAsync("is my build any good", TestContext.Current.CancellationToken);
+        _llm.Answer("Next.");
+        await answers.AskAsync("and then", TestContext.Current.CancellationToken);
+
+        var sent = string.Join("\n", _llm.Requests.Select(r => System.Text.Encoding.UTF8.GetString(MessagesClient.Write(r).Span)));
+        Assert.DoesNotContain("You answered last: \"MARKER", sent, StringComparison.Ordinal);
+        Assert.Contains("You answered last: \"Can't weigh a build yet.\".", Opening(_llm.Requests.Count - 1), StringComparison.Ordinal);
     }
 
     [Fact]

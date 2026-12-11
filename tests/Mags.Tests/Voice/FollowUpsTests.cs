@@ -55,14 +55,92 @@ public sealed class FollowUpsTests : IDisposable
     }
 
     [Fact]
-    public void Forget_DropsTheWords_AndHoldsNoneAfter()
+    public void Forget_DropsTheWordsAndTheAnswer_AndHoldsNoneAfter()
     {
-        _followUps.Ended("one", answered: true);
+        _followUps.Ended("one", answered: true, "Which one?");
 
         _followUps.Forget();
-        _followUps.Ended("two", answered: true);
+        _followUps.Ended("two", answered: true, "Which two?");
 
         Assert.Empty(_followUps.Earlier());
+        Assert.Null(_followUps.LastAnswer());
         Assert.Equal(0, _time.Pending);
+    }
+
+    [Fact]
+    public void Ended_Answered_HoldsOnlyTheLastAnswer_AndOneWithNoneDropsTheAnswerBefore()
+    {
+        _followUps.Ended("one", answered: true, "Which one?");
+        _followUps.Ended("two", answered: true, "Which two?");
+        Assert.Equal("Which two?", _followUps.LastAnswer());
+
+        _followUps.Ended("three", answered: true);
+
+        Assert.Null(_followUps.LastAnswer());
+        Assert.Equal(["two", "three"], _followUps.Earlier());
+    }
+
+    [Fact]
+    public void MovedOn_DropsTheLastAnswer_AndKeepsTheWords()
+    {
+        _followUps.Ended("one", answered: true, "Want the gear down?");
+
+        _followUps.MovedOn();
+
+        Assert.Null(_followUps.Held().Answer);
+        Assert.Equal(["one"], _followUps.Held().Words);
+    }
+
+    [Fact]
+    public void Held_GivesTheWordsAndTheAnswerTogether_AndNothingAfterFiveQuietMinutes()
+    {
+        _followUps.Ended("one", answered: true, "Which one?");
+        var held = _followUps.Held();
+        Assert.Equal(["one"], held.Words);
+        Assert.Equal("Which one?", held.Answer);
+
+        _time.Advance(FollowUps.Quiet);
+
+        Assert.Empty(_followUps.Held().Words);
+        Assert.Null(_followUps.Held().Answer);
+    }
+
+    [Fact]
+    public void Ended_NotAnswered_KeepsTheLastAnswer()
+    {
+        _followUps.Ended("one", answered: true, "Which one?");
+
+        _followUps.Ended("two", answered: false, "Not this.");
+
+        Assert.Equal("Which one?", _followUps.LastAnswer());
+    }
+
+    [Fact]
+    public void LastAnswer_FiveMinutesAfterTheLastEnding_IsNull_AndTheTimerDropsIt()
+    {
+        _followUps.Ended("one", answered: true, "Which one?");
+        _time.Advance(FollowUps.Quiet);
+
+        Assert.Null(_followUps.LastAnswer());
+
+        _followUps.Ended("two", answered: true, "Which two?");
+        _time.FireAll();
+
+        Assert.Null(_followUps.LastAnswer());
+        Assert.Empty(_followUps.Earlier());
+    }
+
+    [Fact]
+    public void Ended_ALongAnswer_HoldsItsEnd_NeverHalfASurrogatePair()
+    {
+        var question = " Which ship?";
+        _followUps.Ended("one", answered: true, new string('a', 2000) + question);
+        Assert.Equal(FollowUps.LongestAnswer, _followUps.LastAnswer()!.Length);
+        Assert.EndsWith(question, _followUps.LastAnswer(), StringComparison.Ordinal);
+
+        var tail = new string('b', FollowUps.LongestAnswer - 1);
+        _followUps.Ended("two", answered: true, "a\U0001F680" + tail);
+
+        Assert.Equal(tail, _followUps.LastAnswer());
     }
 }

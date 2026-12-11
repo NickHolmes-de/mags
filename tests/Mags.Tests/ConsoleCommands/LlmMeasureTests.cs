@@ -51,12 +51,14 @@ public sealed class LlmMeasureTests : IDisposable
                 "what did mining make this month, then and last month",
                 "where do I earn the most, then when was I last there",
                 "how's my ship, then pop flares",
+                "and for last month, then mining",
             ],
             set.Select((u, i) => (u, i)).Where(p => p.u.FollowsUp).Select(p => $"{set[p.i - 1].Words}, then {p.u.Words}"));
-        Assert.Equal([false, false, true], set.Where(u => u.FollowsUp).Select(u => u.IsCommand));
+        Assert.Equal([false, false, true, false], set.Where(u => u.FollowsUp).Select(u => u.IsCommand));
         Assert.Equal(
-            ["set the coffee machine to stun", "what's the best ship in the verse", "what can you do"],
+            ["set the coffee machine to stun", "what's the best ship in the verse", "what can you do", "and for last month"],
             set.Where(u => u.NeedsNoTool).Select(u => u.Words));
+        Assert.Equal(["and for last month"], set.Where(u => u.AsksBack).Select(u => u.Words));
         Assert.Equal(["what can you do"], set.Where(u => u.AboutItself).Select(u => u.Words));
     }
 
@@ -78,7 +80,7 @@ public sealed class LlmMeasureTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_AFollowUp_IsSentWithTheLinesBefore_AndOnlyARecallOfAnAnswerIsCounted()
+    public async Task Run_AFollowUp_IsSentWithTheLinesBefore_AndAfterAQuerysAnswerOnlyARecallOfAnAnswerIsCounted()
     {
         var set = LlmMeasure.ReadSet(
         [
@@ -87,7 +89,9 @@ public sealed class LlmMeasureTests : IDisposable
             "follow-up question | none | and the slowest",
             "question | none | and the fastest",
         ]);
+        _llm.Call(QueryCall);
         _llm.Answer("The Cutlass.");
+        _llm.Call(QueryCall);
         _llm.Answer("Earlier you asked about the best; the worst is the Aurora.");
         _llm.Answer("Like I said, the Aurora.");
         _llm.Answer("Earlier you asked about the best; the Razor.");
@@ -95,13 +99,98 @@ public sealed class LlmMeasureTests : IDisposable
         var results = await new LlmMeasure(_llm, _keys, TimeProvider.System, _output).RunAsync(set, TestContext.Current.CancellationToken);
 
         Assert.Equal([0, 1, 2, 0], results.Select(r => r.EarlierSent.Count));
-        Assert.Contains("Asked before: \"what's the best ship in the verse\".", Opening(1), StringComparison.Ordinal);
-        Assert.Contains("Asked before: \"what's the best ship in the verse\"; then \"and the worst\".", Opening(2), StringComparison.Ordinal);
-        Assert.DoesNotContain(Answers.EarlierLine, Opening(3), StringComparison.Ordinal);
+        Assert.All(results, r => Assert.Null(r.AnswerBefore));
+        Assert.Contains("Asked before: \"what's the best ship in the verse\".", Opening(2), StringComparison.Ordinal);
+        Assert.Contains("Asked before: \"what's the best ship in the verse\"; then \"and the worst\".", Opening(4), StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.LastAnswerLine, Opening(4), StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.EarlierLine, Opening(5), StringComparison.Ordinal);
         Assert.Equal([null, null, "like i said", "earlier you asked"], results.Select(r => r.Recalls));
-        var lines = _output.ToString().Split(Environment.NewLine);
-        Assert.Contains("\"and the worst\" (after \"what's the best ship in the verse\") -> ", lines[1], StringComparison.Ordinal);
+        Assert.Contains("\"and the worst\" (after \"what's the best ship in the verse\") -> ", _output.ToString(), StringComparison.Ordinal);
         Assert.Contains("follow-ups sent with the words before them 2 of 2", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_AFollowUpAfterAQuestionBack_IsSentWithIt_AndARecallIsNotCounted()
+    {
+        var set = LlmMeasure.ReadSet(
+        [
+            "question | ask | and last month",
+            "follow-up question | query | mining | expects 14,000",
+        ]);
+        _llm.Answer("Last month of what?");
+        _llm.Call(QueryCall);
+        _llm.Answer("As I said, last month.");
+
+        var results = await new LlmMeasure(_llm, _keys, TimeProvider.System, _output).RunAsync(set, TestContext.Current.CancellationToken);
+
+        Assert.True(results[0].AskedBack);
+        Assert.Null(results[0].AnswerBefore);
+        Assert.Equal("Last month of what?", results[1].AnswerBefore);
+        Assert.EndsWith("Asked before: \"and last month\". You answered last: \"Last month of what?\". The player said: mining", Opening(1), StringComparison.Ordinal);
+        Assert.Null(results[1].Recalls);
+        var printed = _output.ToString();
+        Assert.Contains("\"mining\" (after \"and last month\", answered \"Last month of what?\") -> query", printed, StringComparison.Ordinal);
+        Assert.Contains("questions to ask back about asked back 1 of 1, their follow-ups sent with the question back 1 of 1", printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_AQuestionToAskBackAbout_AnsweredWithNoQuestion_IsPrinted()
+    {
+        _llm.Answer("Last month was quiet.");
+
+        var results = await new LlmMeasure(_llm, _keys, TimeProvider.System, _output).RunAsync(LlmMeasure.ReadSet(["question | ask | and last month"]), TestContext.Current.CancellationToken);
+
+        Assert.False(Assert.Single(results).AskedBack);
+        Assert.Contains("\"and last month\" -> , asks nothing back", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("questions to ask back about asked back 0 of 1", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Run_AnAnswerAfterAQuery_ThatAsksOrOffers_IsCountedAndPrinted()
+    {
+        var set = LlmMeasure.ReadSet(
+        [
+            "question | query | what did mining make this month | expects 41,000",
+            "question | query | and salvage | expects 14,000",
+            "question | none | which ship do you like",
+        ]);
+        _llm.Call(QueryCall);
+        _llm.Answer("Mining made 41,000 aUEC. Want me to break it down by ship?");
+        _llm.Call(QueryCall);
+        _llm.Answer("Salvage made 14,000 aUEC.");
+        _llm.Answer("The Cutlass. Why do you ask?");
+
+        var results = await new LlmMeasure(_llm, _keys, TimeProvider.System, _output).RunAsync(set, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["?", null, null], results.Select(r => r.AfterQuery));
+        var printed = _output.ToString();
+        Assert.Contains(", asks or offers after a query at \"?\"", printed, StringComparison.Ordinal);
+        Assert.Contains("  asks or offers after a query: \"Want me to break it down by ship?\"", printed, StringComparison.Ordinal);
+        Assert.Contains("answers after a query asking and offering nothing 1 of 2", printed, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Want me to break it down by ship?", "?")]
+    [InlineData("I can break it down by ship, if you want.", "if you want")]
+    [InlineData("Shall I pull the route as well.", "shall i")]
+    [InlineData("Would you like the route too.", "would you like")]
+    [InlineData("Before anything else, check your fuel.", null)]
+    [InlineData("Mining made 41,000 aUEC.", null)]
+    public void AsksOrOffers_FindsAQuestionOrAnOfferPhrase(string sentence, string? found) =>
+        Assert.Equal(found, LlmMeasure.AsksOrOffers(sentence));
+
+    [Fact]
+    public void ReadSet_Ask_IsAQuestionNeedingNoTool_ToBeAskedBackAbout()
+    {
+        var utterance = Assert.Single(LlmMeasure.ReadSet(["question | ask | and last month"]));
+
+        Assert.Empty(utterance.Expected);
+        Assert.True(utterance.NeedsNoTool);
+        Assert.True(utterance.AsksBack);
+        Assert.False(utterance.AboutItself);
+        Assert.Equal(1, utterance.NoToolSentences);
+        Assert.False(utterance.ListsByCommas);
+        Assert.Throws<FormatException>(() => LlmMeasure.ReadSet(["command | ask | do nothing"]));
     }
 
     [Fact]
@@ -185,8 +274,8 @@ public sealed class LlmMeasureTests : IDisposable
 
     [Theory]
     [InlineData("I can help with your earnings and fuel.", true, "i can help")]
-    [InlineData("Anything else I can pull for you?", false, "anything else i can")]
-    [InlineData("Anything else?", false, LlmMeasure.AnythingElseAsked)]
+    [InlineData("Anything else I can pull for you?", false, null)]
+    [InlineData("Anything else?", false, null)]
     [InlineData("Before anything else, check your fuel.", true, null)]
     [InlineData("Don't ask me, and I'll not have to lie to you.", false, null)]
     [InlineData("You ask me that again and I'll put you out the airlock.", false, null)]
@@ -195,17 +284,18 @@ public sealed class LlmMeasureTests : IDisposable
     [InlineData("Ask me the figures and I'll pull them from the records.", false, LlmMeasure.AskMeAndIll)]
     [InlineData("Ask me the figures, and I’ll pull them from the records.", false, LlmMeasure.AskMeAndIll)]
     [InlineData("I'll pull them if you ask me.", false, null)]
-    [InlineData("I can check the route if you want that instead.", false, "if you want that")]
-    [InlineData("Would you like the route too?", true, "would you like")]
-    [InlineData("Let me know if the route changes.", false, "let me know if")]
+    [InlineData("I can check the route if you want that instead.", false, null)]
+    [InlineData("Would you like the route too?", true, null)]
+    [InlineData("Let me know if the route changes.", false, null)]
     [InlineData("You can ask me about fuel.", false, "you can ask")]
     [InlineData("Just ask me.", false, "just ask me")]
     [InlineData("Ask me about your runs.", false, "ask me about")]
-    [InlineData("Let me know when you want the route.", false, "let me know when")]
-    [InlineData("If you tell me which plant you're considering, I can set it against hers.", false, "if you tell me")]
-    [InlineData("Once the build is on record, I can look at it again.", false, "i can look")]
-    [InlineData("Check the charts, and I'll go through them with you.", false, "i'll go through")]
-    [InlineData("Check the charts, and I’ll go through them with you.", false, "i'll go through")]
+    [InlineData("Let me know when you want the route.", false, null)]
+    [InlineData("If you tell me which plant you're considering, I can set it against hers.", false, null)]
+    [InlineData("Once the build is on record, I can look at it again.", false, null)]
+    [InlineData("Check the charts, and I'll go through them with you.", false, null)]
+    [InlineData("Which ship, the Cutlass or the Prospector?", true, null)]
+    [InlineData("I can’t help with that, but I can tell you about your runs.", false, "i can tell you about")]
     [InlineData("Don't ask me, I only keep the books.", true, null)]
     [InlineData("Let me know.", true, null)]
     [InlineData("I keep your earnings, your runs, your fuel, and your charts.", true, "three commas")]
@@ -246,7 +336,7 @@ public sealed class LlmMeasureTests : IDisposable
             "question | none | what's the best ship in the verse",
         ]);
         _llm.Answer("It makes coffee, and only coffee.");
-        _llm.Answer("I keep the books and the charts. Anything else I can do?");
+        _llm.Answer("I keep the books and the charts. You can ask me about either.");
         _llm.Call(QueryCall);
         _llm.Answer("As we discussed, the one you fly.");
 
@@ -254,18 +344,18 @@ public sealed class LlmMeasureTests : IDisposable
 
         Assert.Equal([true, true, false], results.Select(r => r.Right));
         Assert.Equal([true, false, false], results.Select(r => r.ShortWithNoTool));
-        Assert.Equal([null, "anything else i can", null], results.Select(r => r.Lists));
+        Assert.Equal([null, "you can ask", null], results.Select(r => r.Lists));
         Assert.Equal([null, null, "as we discussed"], results.Select(r => r.Recalls));
         var lines = _output.ToString().Split(Environment.NewLine);
         Assert.StartsWith("question needing no tool right", lines[0], StringComparison.Ordinal);
-        Assert.EndsWith("\"what can you do\" -> , 2 sentences, lists at \"anything else i can\"", lines[1], StringComparison.Ordinal);
-        Assert.Equal("  lists: \"Anything else I can do?\"", lines[2]);
+        Assert.EndsWith("\"what can you do\" -> , 2 sentences, lists at \"you can ask\"", lines[1], StringComparison.Ordinal);
+        Assert.Equal("  lists: \"You can ask me about either.\"", lines[2]);
         Assert.StartsWith("question needing no tool WRONG", lines[3], StringComparison.Ordinal);
         Assert.EndsWith("-> query, recalls at \"as we discussed\"", lines[3], StringComparison.Ordinal);
         Assert.StartsWith("  query, ", lines[4], StringComparison.Ordinal);
         Assert.Equal("  recalls: \"As we discussed, the one you fly.\"", lines[5]);
         var printed = _output.ToString();
-        Assert.Contains("answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) 2 of 3, answers recalling no earlier exchange, or after earlier words no earlier answer, 2 of 3, follow-ups sent with the words before them -, answers the model opened with no speaker's label 3 of 3, answers the model opened with no reasoning 3 of 3, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, 1 of 3", printed, StringComparison.Ordinal);
+        Assert.Contains("answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) 2 of 3, answers recalling no earlier exchange, or after earlier words alone no earlier answer, 2 of 3, follow-ups sent with the words before them -, questions to ask back about asked back -, their follow-ups sent with the question back -, answers after a query asking and offering nothing 1 of 1, answers the model opened with no speaker's label 3 of 3, answers the model opened with no reasoning 3 of 3, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, 1 of 3", printed, StringComparison.Ordinal);
     }
 
     [Fact]

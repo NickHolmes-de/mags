@@ -18,8 +18,9 @@ namespace Mags.Voice.Llm;
 /// (docs/voice-llm-checking.md "Checking the Answer"): <c>measure-llm</c> checks it afterwards (<see cref="AnswerCheck"/>). Nothing of the exchange is kept beyond
 /// it (DATA-19): the log names the requests' times and token counts and the tools called, never the words, a
 /// parameter, a result or the answer. Only a build published with the transcript hands each exchange's line to
-/// <c>transcribe</c> (DATA-30). The player's words of the last two exchanges that ended in an answer are the one
-/// exception, held by <c>followUps</c> and sent before the next question's words (DATA-31).
+/// <c>transcribe</c> (DATA-30). The player's words of the last two exchanges that ended in an answer, and the last
+/// answer when its exchange ran no query, are the one exception, held by <c>followUps</c> and sent before the next
+/// question's words (DATA-31).
 /// </summary>
 /// <param name="say">Queues what the player hears: an answer's sentences and the clips.</param>
 /// <param name="carryOut">
@@ -41,8 +42,8 @@ namespace Mags.Voice.Llm;
 /// a build published with the transcript, so that in any other nothing of an exchange is kept beyond it.
 /// </param>
 /// <param name="followUps">
-/// Holds the player's words of the last two exchanges that ended in an answer, sent before the next question's words
-/// (DATA-31): the app's one for the whole run, <c>measure-llm</c>'s one for a pair of its lines. Null carries nothing
+/// Holds the player's words of the last two exchanges that ended in an answer, and the last answer when its exchange ran
+/// no query, sent before the next question's words (DATA-31): the app's one for the whole run, <c>measure-llm</c>'s one for a pair of its lines. Null carries nothing
 /// from one exchange to the next.
 /// </param>
 public sealed class Answers(
@@ -173,26 +174,26 @@ public sealed class Answers(
     /// <summary>
     /// The system prompt's rule on lists and its two examples (docs/crew-member-speech.md "Never Listing What It Can
     /// Do"): what to do when Mags can't help, said as what to do rather than only what not to, and examples marked as
-    /// the shape; asked who he is or what he does, the kinds of thing he does, since one line told the player nothing
-    /// they could use; and no question asked, since no answer reaches the next exchange, so that the player's reply
-    /// would come without it (DATA-31).
+    /// the shape; and asked who he is or what he does, the kinds of thing he does, since one line told the player
+    /// nothing they could use. An offer or a question back is no list: <see cref="MemorySentence"/> says when he may make one.
     /// </summary>
     public const string ListsRule =
-        "When you can't help, say so in one short line, in character, and stop: never list what you can do, never offer something else, never say what would let you help or who else could, and never ask what else you could do. " +
-        "End no answer with an offer, and ask the player nothing but the one line below for a question you can't place, since nothing you say reaches the next exchange. " +
+        "When you can't help, say so in one short line, in character, and never list what you can do. " +
         "Asked what you do or who you are, answer as yourself in up to three sentences that name the kinds of thing you do aboard: the books and the fuel, where places are, how the ship and the player are doing, ships and their parts, and working the ship's systems. " +
         "Two examples show the shape and length only, never words to repeat: asked to set the coffee machine to stun, one dry line that declines, such as \"It makes coffee, and only coffee.\"; asked about something nothing aboard records, \"Nothing on my charts about that.\" ";
 
     /// <summary>
-    /// The system prompt's sentences on memory (docs/crew-member-speech.md "Memory"): the line of what the player asked
-    /// before (<see cref="EarlierLine"/>) is all that is kept of an earlier exchange (DATA-31), so Mags may refer back to
-    /// what the player asked in it and to nothing else, which could only be made up; what the books hold of the player's
-    /// past is no exchange, and he may bring it up, queried; a follow-up with no such line gets one line asking for the
-    /// whole question.
+    /// The system prompt's sentences on memory (docs/crew-member-speech.md "Memory"): the lines of what the player asked
+    /// before (<see cref="EarlierLine"/>) and of what Mags answered last (<see cref="LastAnswerLine"/>) are all that is
+    /// kept of an earlier exchange (DATA-31), so Mags may refer back to them and to nothing else, which could only be
+    /// made up; only an answer of an exchange that called no query is carried (GAME-16), so he asks back or offers only
+    /// in one; what the books hold of the player's past is no exchange, and he may bring it up, queried; a follow-up
+    /// with no such line gets one line asking for the whole question.
     /// </summary>
     public const string MemorySentence =
-        "A line Asked before in the first message gives the player's words of up to two exchanges before this one, oldest first, and is all that is kept of them: read the question in their light where it follows on from them, such as \"and last month?\", and query again for its figures. " +
-        "You may refer back to what the player asked in them, and to nothing else: never to what you answered, and with no such line never to an earlier exchange at all, so never say \"you said earlier\", \"as we discussed\" or \"last time you asked\" of anything that line doesn't hold. " +
+        "A line Asked before in the first message gives the player's words of up to two exchanges before this one, oldest first, and a line You answered last what you said in the last of them, when you called no query there; they are all that is kept of them: read the question in their light where it follows on from them, such as \"and last month?\" or the player's answer to what you asked them, and query again for its figures. " +
+        "You may refer back to what those lines hold, and to nothing else: with no such line never to an earlier exchange at all, so never say \"you said earlier\", \"as we discussed\" or \"last time you asked\" of anything those lines don't hold. " +
+        "Only an answer in which you called no query reaches the next exchange, so ask the player back, where you must know what they mean to answer, or offer what a crew mate would, only in such an answer. " +
         "What your books hold of the player's past, such as the last run or a ship lost, is no earlier exchange: bring it up where it bears on the answer, querying for it. " +
         "A question that follows on from nothing you were given gets one short line asking for the whole question, such as \"Last month of what?\".";
 
@@ -212,6 +213,18 @@ public sealed class Answers(
     internal static string? Earlier(IReadOnlyList<string> earlier) =>
         earlier.Count == 0 ? null : $"{EarlierLine} {string.Join("; then ", earlier.Select(w => $"\"{w}\""))}.";
 
+    /// <summary>
+    /// The start of the first message's line of what Mags answered in the last exchange (DATA-31), which
+    /// <see cref="MemorySentence"/> names.
+    /// </summary>
+    public const string LastAnswerLine = "You answered last:";
+
+    /// <summary>The line of the app's log that says the first request carries Mags's last answer, never what it was (DATA-19).</summary>
+    public const string AnsweredLine = "The first request carries the last answer";
+
+    /// <summary>The first message's line of what Mags answered in the last exchange, in quotes; null with none.</summary>
+    internal static string? Answered(string? answer) =>
+        answer is null ? null : $"{LastAnswerLine} \"{answer}\".";
     /// <summary>
     /// The system prompt's sentence on the briefing's lines from the store (docs/voice-llm-briefing.md "What Is Answered
     /// From It"): what each holds, and the place's and the ship's entries as data. It says nothing of when to query, since
@@ -308,12 +321,14 @@ public sealed class Answers(
         ArgumentNullException.ThrowIfNull(words);
         var started = time.GetUtcNow();
         var sent = new Sent(say, transcribing: transcribe is not null);
-        var earlier = followUps?.Earlier() ?? [];
+        var earlier = followUps?.Held() ?? FollowUpsHeld.None;
         var ending = await ExchangeAsync(words, releasedAt, typed, earlier, sent, cancellation).ConfigureAwait(false);
 
-        // Only the words are held, and only of an exchange that ended in an answer (DATA-31); the five minutes start
-        // again at every ending.
-        followUps?.Ended(words, ending.Outcome == ExchangeOutcome.Answered);
+        // Only the words and the answer are held, and only of an exchange that ended in an answer; the answer only when
+        // the exchange ran no query, since then no text from the game has entered it (DATA-31, GAME-16). The five
+        // minutes start again at every ending.
+        var answered = ending.Outcome == ExchangeOutcome.Answered;
+        followUps?.Ended(words, answered, answered && !sent.Queried ? sent.Spoken : null);
         if (transcribe is not null)
         {
             // A line that can't be built or written is dropped, logged by its type alone (DATA-6), so that the
@@ -331,9 +346,11 @@ public sealed class Answers(
         return ending;
     }
 
-    /// <param name="earlier">The player's words of the exchanges before, oldest first, sent before these (DATA-31).</param>
+    /// <param name="earlier">
+    /// The player's words of the exchanges before, oldest first, and Mags's last answer, sent before these (DATA-31).
+    /// </param>
     /// <param name="sent">The exchange's requests so far, and what it said, through <see cref="Sent.Say"/>.</param>
-    private async Task<ExchangeEnding> ExchangeAsync(string words, long releasedAt, bool typed, IReadOnlyList<string> earlier, Sent sent, CancellationToken cancellation)
+    private async Task<ExchangeEnding> ExchangeAsync(string words, long releasedAt, bool typed, FollowUpsHeld earlier, Sent sent, CancellationToken cancellation)
     {
         var speak = sent.Say;
         if (cancellation.IsCancellationRequested)
@@ -402,27 +419,35 @@ public sealed class Answers(
 
     /// <param name="typed">Whether the question was typed: offered no <c>game_action</c>, and carrying out none.</param>
     /// <param name="earlier">
-    /// The player's words of the exchanges before, sent in the opening before these (DATA-31). They are the player's own,
-    /// with no text from the game, so they stop no action (GAME-16).
+    /// The player's words of the exchanges before and Mags's last answer, sent in the opening before these (DATA-31).
+    /// The words are the player's own, and the answer is one written in an exchange that ran no query, from the player's
+    /// words and the app's reference data, so neither is text from the game, and neither stops an action (GAME-16).
     /// </param>
     /// <param name="sent">Counts the requests sent, so that an exchange that throws still says how many.</param>
     /// <param name="cancellation">Ends the exchange: the player's token linked with the 30 seconds.</param>
     /// <param name="exchange">The player's token alone, handed on with the actions chosen.</param>
-    private async Task<ExchangeEnding> RunAsync(string words, bool typed, IReadOnlyList<string> earlier, Sent sent, CancellationToken cancellation, CancellationToken exchange)
+    private async Task<ExchangeEnding> RunAsync(string words, bool typed, FollowUpsHeld earlier, Sent sent, CancellationToken cancellation, CancellationToken exchange)
     {
         var speak = sent.Say;
         var today = LocalCalendar.LocalDate(time.GetUtcNow(), time.LocalTimeZone);
         var briefing = await BriefingAsync(cancellation).ConfigureAwait(false);
-        var asked = Earlier(earlier);
+        var asked = Earlier(earlier.Words);
         if (asked is not null)
         {
             log.Info(FollowUpLine);
         }
 
-        var opening = $"Today is {LocalCalendar.DayOf(today)}, in the month {LocalCalendar.MonthOf(today)}. {(briefing is null ? string.Empty : briefing + " ")}{(asked is null ? string.Empty : asked + " ")}The player {(typed ? "typed" : "said")}: {words}";
-        // The names' line reads the earlier words too, so that a follow-up of a question that named a ship or a part
-        // ("and its shields?") gets the names that question named.
-        var names = await NamesAsync(earlier.Count == 0 ? words : string.Join(" ", [.. earlier, words]), cancellation).ConfigureAwait(false);
+        var answeredLast = Answered(earlier.Answer);
+        if (answeredLast is not null)
+        {
+            log.Info(AnsweredLine);
+        }
+
+        var before = string.Concat(new[] { asked, answeredLast }.OfType<string>().Select(l => l + " "));
+        var opening = $"Today is {LocalCalendar.DayOf(today)}, in the month {LocalCalendar.MonthOf(today)}. {(briefing is null ? string.Empty : briefing + " ")}{before}The player {(typed ? "typed" : "said")}: {words}";
+        // The names' line reads the earlier words and the last answer too, so that a follow-up of a question that named a
+        // ship or a part ("and its shields?"), or an answer to Mags's question back that named one, gets those names.
+        var names = await NamesAsync(string.Join(" ", [.. earlier.Words, .. earlier.Answer is null ? Array.Empty<string>() : [earlier.Answer], words]), cancellation).ConfigureAwait(false);
         LlmBlock[] first = names is null ? [new TextBlock(opening)] : [new TextBlock(opening), new TextBlock(names)];
         var messages = new List<LlmMessage> { new("user", first) };
         var onItsOwn = false;
@@ -466,6 +491,13 @@ public sealed class Answers(
             var calls = uses.Select(u => LlmTools.Parse(u.Id, u.Name, u.Input)).ToList();
             var actions = calls.Where(c => c.IsAction).ToList();
             var queries = calls.Where(c => !c.IsAction).ToList();
+
+            // A query, refused or not, or a tool of no known name, keeps the answer from the next exchange, as it keeps
+            // an action from being carried out (GAME-16); ship_build's note and an action's refusal are the code's own.
+            if (calls.Any(c => c.Value is not (GameActionCall or ShipBuildCall or RefusedCall { Name: LlmTools.GameAction or LlmTools.ShipBuild })))
+            {
+                sent.Queried = true;
+            }
 
             // GAME-11 and GAME-16: actions are carried out only from the answer to the first request, and only when that
             // answer calls no query; the exchange then ends. The names' line is the app's reference data, not text from
@@ -741,14 +773,15 @@ public sealed class Answers(
         LlmTools.All.Any(t => t.Name == name) ? name : "an unknown tool";
 
     /// <summary>
-    /// The requests an exchange has sent so far, and, while the transcript is written, what its line holds: the last
-    /// request and its response, each request's counts and time, and what was said. Without the transcript it keeps
-    /// nothing but the count, so that nothing of the exchange outlives it (DATA-19).
+    /// The requests an exchange has sent so far, what it said and whether it ran a query, and, while the transcript is
+    /// written, what its line holds: the last request and its response, each request's counts and time, and the clips.
+    /// What it said is handed to the follow-ups alone, and only from an exchange that ran no query, so that nothing else of
+    /// the exchange outlives it (DATA-19, DATA-31).
     /// </summary>
     private sealed class Sent
     {
         private readonly List<TranscriptRequest>? _requests;
-        private readonly List<string>? _answer;
+        private readonly List<string> _answer = [];
         private readonly List<string>? _clips;
         private LlmRequest? _lastRequest;
         private LlmResponse? _lastResponse;
@@ -757,22 +790,26 @@ public sealed class Answers(
         /// <param name="transcribing">Whether the exchange's line of the transcript is to be written.</param>
         public Sent(Action<Saying> say, bool transcribing)
         {
-            if (!transcribing)
+            if (transcribing)
             {
-                Say = say;
-                return;
+                (_requests, _clips) = ([], []);
             }
 
-            (_requests, _answer, _clips) = ([], [], []);
+            // The answer's sentences may be queued from the stream's thread as each is complete, so they are noted under
+            // a lock.
             Say = saying =>
             {
                 switch (saying.Value)
                 {
                     case TextSaying text:
-                        _answer.Add(text.Text);
+                        lock (_answer)
+                        {
+                            _answer.Add(text.Text);
+                        }
+
                         break;
                     case ClipSaying clip:
-                        _clips.Add(clip.Clip);
+                        _clips?.Add(clip.Clip);
                         break;
                 }
 
@@ -781,6 +818,20 @@ public sealed class Answers(
         }
 
         public int Requests { get; private set; }
+
+        /// <summary>Whether the exchange called a query, or a tool of no known name, so that its answer is not carried (GAME-16).</summary>
+        public bool Queried { get; set; }
+
+        /// <summary>The answer's sentences as spoken, joined by a space.</summary>
+        public string Spoken => string.Join(" ", Sentences());
+
+        private List<string> Sentences()
+        {
+            lock (_answer)
+            {
+                return [.. _answer];
+            }
+        }
 
         /// <summary>Queues what the player hears, and notes it for the transcript while it is written.</summary>
         public Action<Saying> Say { get; }
@@ -840,7 +891,7 @@ public sealed class Answers(
                 _lastRequest?.Model,
                 messages,
                 _requests ?? [],
-                _answer ?? [],
+                Sentences(),
                 _clips ?? [],
                 ending.Text);
         }

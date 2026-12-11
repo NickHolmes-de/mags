@@ -227,7 +227,9 @@ public sealed class TranscriptTests : IDisposable
         await answers.AskAsync("what did MARKERQUESTION make", TestContext.Current.CancellationToken);
         await answers.AskAsync("and MARKERFOLLOWUP", TestContext.Current.CancellationToken);
 
-        Assert.Contains("MARKERQUESTION", System.Text.Encoding.UTF8.GetString(MessagesClient.Write(_llm.Requests[1]).Span), StringComparison.Ordinal);
+        var followUp = System.Text.Encoding.UTF8.GetString(MessagesClient.Write(_llm.Requests[1]).Span);
+        Assert.Contains("MARKERQUESTION", followUp, StringComparison.Ordinal);
+        Assert.Contains("MARKERANSWER", followUp, StringComparison.Ordinal);
         Assert.DoesNotContain("MARKER", _logText.ToString(), StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_folder));
     }

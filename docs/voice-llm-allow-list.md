@@ -16,7 +16,8 @@ For `query`, the place in the code is the views it reads, as SQL text in `QueryV
 | Field | Where it is sent | What it is |
 |---|---|---|
 | The player's words | the first request | The recognised text of the utterance, as spoken |
-| The player's words before | the first request, when there are any | The player's words of the last two exchanges that ended in an answer, within five minutes, oldest first, in the line `Asked before:` before the words (DATA-31, `docs/voice-llm.md` "One Exchange"). Never a result, a tool's input or an answer |
+| The player's words before | the first request, when there are any | The player's words of the last two exchanges that ended in an answer, within five minutes, oldest first, in the line `Asked before:` before the words (DATA-31, `docs/voice-llm.md` "One Exchange"). Never a result or a tool's input |
+| The last answer | the first request, when there is one | Mags's answer as spoken in the last of those exchanges, when it called no query, its last 1,000 characters, in the line `You answered last:` after `Asked before:` (DATA-31). Never an answer of an exchange that called a query (GAME-16) |
 | Today's date | the first request | The PC's local date and its month, so that "this month" has a meaning |
 | The activity | the queries | `contract`, `trade`, `mining` or `salvage` |
 | The ship | the queries | The ship's class, as the ledger keeps it (`docs/ledger-legs.md` "The Ship's Fuel"), sent as a name (`SpokenText.ShipName`): `Cutlass Black` |

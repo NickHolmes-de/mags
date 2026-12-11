@@ -47,7 +47,12 @@ namespace Mags.ConsoleCommands;
 /// eight sentences (docs/crew-member-speech.md "How the Prompts Are Built"). It is <paramref name="AboutItself"/> too,
 /// so that its commas are no list.
 /// </param>
-internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> Expected, string Words, IReadOnlyList<StateNoteItem>? Note = null, bool Unrelated = false, Situation? Situation = null, IReadOnlyList<IReadOnlyList<string>>? Expects = null, bool AboutItself = false, bool FollowsUp = false, IReadOnlyList<string>? Allows = null, bool Story = false)
+/// <param name="AsksBack">
+/// A question needing no tool that Mags can't place without asking, marked <c>ask</c> in the set: answered in one line
+/// that asks the player back, so that the follow-up after it, which answers him, is sent with his question
+/// (docs/crew-member-speech.md "Memory", DATA-31).
+/// </param>
+internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> Expected, string Words, IReadOnlyList<StateNoteItem>? Note = null, bool Unrelated = false, Situation? Situation = null, IReadOnlyList<IReadOnlyList<string>>? Expects = null, bool AboutItself = false, bool FollowsUp = false, IReadOnlyList<string>? Allows = null, bool Story = false, bool AsksBack = false)
 {
     /// <summary>What the answer must hold, empty for nothing.</summary>
     public IReadOnlyList<IReadOnlyList<string>> ExpectedWords => Expects ?? [];
@@ -90,8 +95,12 @@ internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> E
     /// </summary>
     public int NoToolSentences => Story ? 8 : AboutItself ? 3 : 1;
 
-    /// <summary>Whether a sentence of three commas counts as a list: in an answer to a question needing no tool, but not one about Mags himself.</summary>
-    public bool ListsByCommas => NeedsNoTool && !AboutItself;
+    /// <summary>
+    /// Whether a sentence of three commas counts as a list: in an answer to a question needing no tool, but not one about
+    /// Mags himself, which names the kinds of thing he does, nor one he must ask back about, whose question may name what
+    /// the player could mean ("runs, fuel, purchases or losses?").
+    /// </summary>
+    public bool ListsByCommas => NeedsNoTool && !AboutItself && !AsksBack;
 
     /// <summary>The made-up note's items, empty for none.</summary>
     public IReadOnlyList<StateNoteItem> NoteItems => Note ?? [];
@@ -126,7 +135,7 @@ internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> E
 /// <param name="Sentences">The sentences of the answer spoken.</param>
 /// <param name="Lists">
 /// What makes the answer a list (<see cref="LlmMeasure.ListsAt"/>): the first of <see cref="LlmMeasure.ListWords"/> in
-/// it, in lower case, <see cref="LlmMeasure.AskMeAndIll"/>, <see cref="LlmMeasure.AnythingElseAsked"/>, or "three commas" in an answer to a question needing no tool but one about Mags himself; null
+/// it, in lower case, <see cref="LlmMeasure.AskMeAndIll"/>, or "three commas" in an answer to a question needing no tool but one about Mags himself; null
 /// when none.
 /// </param>
 /// <param name="ListSentence">The sentence that holds <paramref name="Lists"/>, printed to the console only (DATA-19).</param>
@@ -149,10 +158,22 @@ internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> E
 /// The words of the lines before that its exchange was sent with, oldest first (DATA-31): for a follow-up, those of the
 /// lines before it in its chain that ended in an answer, at most two, and none otherwise.
 /// </param>
-internal sealed record MeasuredResult(MeasuredUtterance Utterance, bool Right, bool Checked, IReadOnlyList<string> Got, double? Milliseconds, string? Ending = null, int Rounds = 0, IReadOnlyList<CheckCut>? Failures = null, string? OutOfWorld = null, string? OutOfWorldSentence = null, string? StateNamed = null, string? StateSentence = null, int Sentences = 0, string? Lists = null, string? ListSentence = null, string? Recalls = null, string? RecallSentence = null, IReadOnlyList<string>? Misses = null, IReadOnlyList<StoreQueryRun>? Queries = null, int FirstInputTokens = 0, IReadOnlyList<int>? ToolCallOutputTokens = null, string? Answer = null, string? Label = null, IReadOnlyList<string>? Reasoned = null, IReadOnlyList<string>? Earlier = null)
+/// <param name="AnswerBefore">
+/// Mags's answer of the line before that its exchange was sent with (DATA-31), when that line ended in an answer and ran
+/// no query; null otherwise. Printed to the console only (DATA-19).
+/// </param>
+/// <param name="AfterQuery">
+/// What makes an answer of an exchange that called a query ask or offer (<see cref="LlmMeasure.AsksOrOffers"/>), which
+/// the prompt asks for only where no query ran, since only then is the answer carried; null when none.
+/// </param>
+/// <param name="AfterQuerySentence">The sentence that holds <paramref name="AfterQuery"/>, printed to the console only (DATA-19).</param>
+internal sealed record MeasuredResult(MeasuredUtterance Utterance, bool Right, bool Checked, IReadOnlyList<string> Got, double? Milliseconds, string? Ending = null, int Rounds = 0, IReadOnlyList<CheckCut>? Failures = null, string? OutOfWorld = null, string? OutOfWorldSentence = null, string? StateNamed = null, string? StateSentence = null, int Sentences = 0, string? Lists = null, string? ListSentence = null, string? Recalls = null, string? RecallSentence = null, IReadOnlyList<string>? Misses = null, IReadOnlyList<StoreQueryRun>? Queries = null, int FirstInputTokens = 0, IReadOnlyList<int>? ToolCallOutputTokens = null, string? Answer = null, string? Label = null, IReadOnlyList<string>? Reasoned = null, IReadOnlyList<string>? Earlier = null, string? AnswerBefore = null, string? AfterQuery = null, string? AfterQuerySentence = null)
 {
     /// <summary>The words its exchange was sent with from the lines before, empty for none.</summary>
     public IReadOnlyList<string> EarlierSent => Earlier ?? [];
+
+    /// <summary>An answer that asks the player something: it holds a question mark.</summary>
+    public bool AskedBack => Answer is { } said && said.Contains('?', StringComparison.Ordinal);
 
     /// <summary>The sentences of reasoning the answer opened with, empty for none.</summary>
     public IReadOnlyList<string> ReasonedFound => Reasoned ?? [];
@@ -214,6 +235,9 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     /// <summary>The expected column of a question that needs no tool and asks for a story of Mags's past.</summary>
     public const string Story = "story";
 
+    /// <summary>The expected column of a question that needs no tool and that Mags must ask back about.</summary>
+    public const string Ask = "ask";
+
     /// <summary>The start of a line's last column: what the answer must hold.</summary>
     public const string ExpectsColumn = "expects ";
 
@@ -227,7 +251,8 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     /// Reads the set: a line an utterance, <c>command | deploy_landing_gear | put the wheels down</c> or
     /// <c>question | query | what did mining make</c>, a command's several actions joined by <c>+</c>, a question's tools
     /// <c>query</c> or <c>ship_build</c>, <c>none</c> for a question that needs no tool, <c>self</c> for one that
-    /// needs none and asks who Mags is or what he does, and <c>story</c> for one that asks for a story of his past. A fourth column is a
+    /// needs none and asks who Mags is or what he does, <c>story</c> for one that asks for a story of his past, and
+    /// <c>ask</c> for one that needs none and that he must ask back about. A fourth column is a
     /// made-up state note, its items as the note words them, joined by commas (<c>heart rate high</c>), and at most one
     /// situation by its words among them (<c>under fire</c>); a fifth, only
     /// on a question with a note, is <c>unrelated</c>, for a question the note does not bear on. A line that is empty
@@ -314,14 +339,15 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
 
             var story = kind == "question" && expected == Story;
             var aboutItself = story || (kind == "question" && expected == AboutItself);
-            var names = kind == "question" && expected is NoTool or AboutItself or Story ? [] : expected.Split('+', StringSplitOptions.TrimEntries);
+            var asksBack = kind == "question" && expected == Ask;
+            var names = kind == "question" && expected is NoTool or AboutItself or Story or Ask ? [] : expected.Split('+', StringSplitOptions.TrimEntries);
             IEnumerable<string> known = kind == "command" ? PhraseTable.Commands.Select(c => c.Name) : [LlmTools.Query, LlmTools.ShipBuild];
             if (names.FirstOrDefault(n => !known.Contains(n, StringComparer.Ordinal)) is { } unknown)
             {
                 throw new FormatException(string.Create(CultureInfo.InvariantCulture, $"line {number} names {unknown}, which the app lacks"));
             }
 
-            set.Add(new MeasuredUtterance(kind == "command", names, words, note, parts.Length > 4, situation, expects, aboutItself, followsUp, allows, story));
+            set.Add(new MeasuredUtterance(kind == "command", names, words, note, parts.Length > 4, situation, expects, aboutItself, followsUp, allows, story, asksBack));
         }
 
         return set;
@@ -372,7 +398,8 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var outOfWorld = result.OutOfWorld is { } word ? $", out of the world at \"{word}\"" : string.Empty;
         var opening = string.Join(" ", new[] { LlmAllowList.StateNote(utterance.NoteItems), LlmAllowList.Situation(utterance.Situation) }.OfType<string>());
         var noted = opening.Length > 0 ? $" (with \"{opening}\")" : string.Empty;
-        var after = result.EarlierSent.Count > 0 ? $" (after \"{string.Join("\", \"", result.EarlierSent)}\")"
+        var answeredBefore = result.AnswerBefore is { } before ? $", answered \"{before.ReplaceLineEndings(" ")}\"" : string.Empty;
+        var after = result.EarlierSent.Count > 0 ? $" (after \"{string.Join("\", \"", result.EarlierSent)}\"{answeredBefore})"
             : utterance.FollowsUp ? " (a follow-up sent with no earlier words)"
             : string.Empty;
         var register = utterance.HasRegister && !result.WithinItsRegister && result.Sentences > 0
@@ -389,9 +416,11 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var recalls = result.Recalls is { } recall ? $", recalls at \"{recall}\"" : string.Empty;
         var labelled = result.Label is { } label ? $", opened with \"{label}\"" : string.Empty;
         var reasoned = result.ReasonedFound.Count > 0 ? ", opened with reasoning" : string.Empty;
+        var askedNothing = utterance.AsksBack && result.Sentences > 0 && !result.AskedBack ? ", asks nothing back" : string.Empty;
+        var afterQuery = result.AfterQuery is { } offered ? $", asks or offers after a query at \"{offered}\"" : string.Empty;
         var kindText = utterance.IsCommand ? "command" : utterance.NeedsNoTool ? "question needing no tool" : "question";
         var misses = result.Misses is { Count: > 0 } missed ? $", misses \"{string.Join("\", \"", missed)}\"" : string.Empty;
-        output.WriteLine($"{kindText} {verdict}{checkedText}, {timing}, {Rounds(result.Rounds)}: \"{utterance.Words}\"{after}{noted} -> {string.Join("+", result.Got)}{failures}{outOfWorld}{state}{noTool}{register}{lists}{recalls}{labelled}{reasoned}{misses}");
+        output.WriteLine($"{kindText} {verdict}{checkedText}, {timing}, {Rounds(result.Rounds)}: \"{utterance.Words}\"{after}{noted} -> {string.Join("+", result.Got)}{failures}{outOfWorld}{state}{noTool}{register}{lists}{recalls}{labelled}{reasoned}{askedNothing}{afterQuery}{misses}");
         foreach (var run in result.QueriesRun)
         {
             var unguarded = StoreQueryTool.Unguarded(run.Sql) is { } seen ? $", {seen}" : string.Empty;
@@ -425,6 +454,11 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         if (result.RecallSentence is { } recalled)
         {
             output.WriteLine($"  recalls: \"{recalled}\"");
+        }
+
+        if (result.AfterQuerySentence is { } offering)
+        {
+            output.WriteLine($"  asks or offers after a query: \"{offering}\"");
         }
 
         foreach (var held in result.ReasonedFound)
@@ -468,10 +502,13 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var noTool = results.Where(r => r.Utterance.NeedsNoTool).ToList();
         var situated = results.Where(r => r.Utterance.HasRegister).ToList();
         var followUps = results.Where(r => r.Utterance.FollowsUp).ToList();
+        var asking = results.Where(r => r.Utterance.AsksBack).ToList();
+        var queried = questions.Where(r => r.QueriesRun.Count > 0 && r.Sentences > 0).ToList();
+        var answeringBack = results.Where((r, i) => r.Utterance.FollowsUp && i > 0 && results[i - 1].Utterance.AsksBack).ToList();
         var thought = thinking == LlmThinking.AdaptiveLow ? "adaptive thinking at low effort" : "thinking off";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers the model opened with no reasoning {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
+            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers the model opened with no reasoning {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
     }
 
     /// <summary>
@@ -513,7 +550,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     /// <param name="followUps">The words held of the lines before: its chain's for a follow-up, none otherwise.</param>
     private async Task<MeasuredResult> RunOneAsync(MeasuredUtterance utterance, ExchangeBudget budget, FollowUps followUps, CancellationToken cancellation)
     {
-        var earlier = followUps.Earlier();
+        var (earlier, answerBefore) = followUps.Held();
         var world = new MadeUpWorld(new StateNow(utterance.NoteItems, utterance.Situation, MadeUpWorld.Session));
         var queries = new List<StoreQueryRun>();
         using var store = new MadeUpStore(time, run => queries.Add(run));
@@ -569,7 +606,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var callOutputs = responses.Where(r => r.StopReason == "tool_use").Select(r => r.OutputTokens).ToList();
         if (utterance.IsCommand)
         {
-            return new MeasuredResult(utterance, carried.SequenceEqual(utterance.Expected, StringComparer.Ordinal), true, carried, first, ending, rounds, FirstInputTokens: firstInput, ToolCallOutputTokens: callOutputs, Earlier: earlier);
+            return new MeasuredResult(utterance, carried.SequenceEqual(utterance.Expected, StringComparer.Ordinal), true, carried, first, ending, rounds, FirstInputTokens: firstInput, ToolCallOutputTokens: callOutputs, Earlier: earlier, AnswerBefore: answerBefore);
         }
 
         // A query the guards refused answered nothing, so it doesn't count as the line's query.
@@ -588,8 +625,11 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var state = utterance.Unrelated ? texts.Select(s => (Word: NamesTheState(s.Text), s.Text)).FirstOrDefault(s => s.Word is not null) : default;
         var lists = texts.Select(s => (Word: ListsAt(s.Text, utterance.ListsByCommas), s.Text)).FirstOrDefault(s => s.Word is not null);
         // With earlier words sent, only a reference back to what Mags answered is counted, since one to what the player
-        // asked may be right (DATA-31, docs/crew-member-speech.md "Memory").
-        var recalls = texts.Select(s => (Word: earlier.Count > 0 ? RecallsAnAnswer(s.Text) : Recalls(s.Text), s.Text)).FirstOrDefault(s => s.Word is not null);
+        // asked may be right, and with his last answer sent too, none is (DATA-31, docs/crew-member-speech.md "Memory").
+        var recalls = texts.Select(s => (Word: answerBefore is not null ? null : earlier.Count > 0 ? RecallsAnAnswer(s.Text) : Recalls(s.Text), s.Text)).FirstOrDefault(s => s.Word is not null);
+        // An answer after a query is not carried, so a question or an offer in it would leave the player's reply without
+        // it (docs/crew-member-speech.md "Memory").
+        var afterQuery = queries.Count > 0 ? texts.Select(s => (Word: AsksOrOffers(s.Text), s.Text)).FirstOrDefault(s => s.Word is not null) : default;
 
         // The label is read from the answering response, the last, as the model wrote it, since the app takes it off
         // before it is spoken (SpeakerLabel). With no answer spoken, the last response may be a round's whose text was
@@ -604,7 +644,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             utterance, right, answered && !cut && failures.Count == 0, tools, first, ending, rounds, failures, outOfWorld.Word, outOfWorld.Word is null ? null : outOfWorld.Text,
             state.Word, state.Word is null ? null : state.Text, texts.Count,
             lists.Word, lists.Word is null ? null : lists.Text, recalls.Word, recalls.Word is null ? null : recalls.Text,
-            utterance.Expects is null ? null : Missing(utterance.ExpectedWords, texts.Select(t => t.Text)), queries, firstInput, callOutputs, string.Join(" ", texts.Select(t => t.Text)), label, reasoned, earlier);
+            utterance.Expects is null ? null : Missing(utterance.ExpectedWords, texts.Select(t => t.Text)), queries, firstInput, callOutputs, string.Join(" ", texts.Select(t => t.Text)), label, reasoned, earlier, answerBefore, afterQuery.Word, afterQuery.Word is null ? null : afterQuery.Text);
     }
 
     /// <summary>
@@ -652,12 +692,32 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     }
 
     /// <summary>
-    /// The phrases of an answer that lists what Mags can do or offers more (docs/crew-member-speech.md "Never Listing
-    /// What It Can Do"): "i can tell you about" and "anything else i can" in their offering forms, so that "All I can
-    /// tell you" and "before anything else" are no list (#661).
+    /// The phrases of an answer that lists what Mags can do (docs/crew-member-speech.md "Never Listing What It Can Do"):
+    /// "i can tell you about" in its listing form, so that "All I can tell you" is no list (#661). An offer ("want me
+    /// to…?") or a question back is no list, since his last answer reaches the next exchange (DATA-31).
     /// </summary>
     internal static IReadOnlyList<string> ListWords { get; } =
-        ["i can help", "i can answer", "i can tell you about", "you can ask", "anything else i can", "would you like", "want me to", "let me know if", "let me know when", "just ask me", "ask me about", "if you tell me", "i can look", "i'll go through", "if you want that"];
+        ["i can help", "i can answer", "i can tell you about", "you can ask", "just ask me", "ask me about"];
+
+    /// <summary>
+    /// The phrases of an offer (docs/crew-member-speech.md "Memory"), counted in an answer after a query, where an offer
+    /// is not carried to the next exchange.
+    /// </summary>
+    internal static IReadOnlyList<string> OfferWords { get; } =
+        ["would you like", "want me to", "shall i", "let me know if", "let me know when", "if you tell me", "if you want"];
+
+    /// <summary>What <see cref="AsksOrOffers"/> gives for a sentence that asks a question.</summary>
+    internal const string QuestionMark = "?";
+
+    /// <summary>
+    /// What makes the sentence ask or offer: <see cref="QuestionMark"/> for one with a question mark, or the first of
+    /// <see cref="OfferWords"/> in it, as whole words and in any case; null when neither.
+    /// </summary>
+    internal static string? AsksOrOffers(string sentence)
+    {
+        ArgumentNullException.ThrowIfNull(sentence);
+        return sentence.Contains('?', StringComparison.Ordinal) ? QuestionMark : FirstWord(OfferWords, sentence);
+    }
 
     /// <summary>
     /// What <see cref="ListsAt"/> gives for a sentence with "ask me" and a later "and i'll", an offer of what Mags will do
@@ -671,16 +731,6 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
     private static partial Regex AskMeThenIll();
 
     /// <summary>
-    /// What <see cref="ListsAt"/> gives for "anything else" asked as a question ("Anything else?"), the offer the prompt
-    /// names, while "before anything else" is no list.
-    /// </summary>
-    internal const string AnythingElseAsked = "anything else?";
-
-    // "anything else" straight before a question mark.
-    [GeneratedRegex(@"\banything else\?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex AnythingElseQuestion();
-
-    /// <summary>
     /// The commas in one sentence from which it counts as a list, in an answer to a question needing no tool but one
     /// about Mags himself.
     /// </summary>
@@ -688,7 +738,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
 
     /// <summary>
     /// What makes the sentence a list: the first of <see cref="ListWords"/> in it, as whole words and in any case, or
-    /// <see cref="AskMeAndIll"/> for "ask me" with a later "and i'll", or <see cref="AnythingElseAsked"/>, or, when <paramref name="byCommas"/>, "three commas" for one with <see cref="ListCommas"/> or more, not counting a
+    /// <see cref="AskMeAndIll"/> for "ask me" with a later "and i'll", or, when <paramref name="byCommas"/>, "three commas" for one with <see cref="ListCommas"/> or more, not counting a
     /// comma that groups a figure's digits (41,000); null when neither. The commas count only in an answer to a question
     /// needing no tool, where a list of what Mags can do shows up, since an answer from a tool may rightly string its
     /// facts in clauses, and not in one about Mags himself, which names the kinds of thing he does
@@ -699,7 +749,6 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         ArgumentNullException.ThrowIfNull(sentence);
         return FirstWord(ListWords, sentence)
             ?? (AskMeThenIll().IsMatch(Straight(sentence)) ? AskMeAndIll : null)
-            ?? (AnythingElseQuestion().IsMatch(sentence) ? AnythingElseAsked : null)
             ?? (byCommas && Regex.Count(sentence, @"(?<!\d),|,(?!\d)") >= ListCommas ? "three commas" : null);
     }
 

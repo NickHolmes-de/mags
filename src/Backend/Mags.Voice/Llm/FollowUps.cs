@@ -1,22 +1,38 @@
 namespace Mags.Voice.Llm;
 
+/// <summary>What <see cref="FollowUps"/> holds: the player's words, oldest first, and Mags's last answer, or null.</summary>
+public sealed record FollowUpsHeld(IReadOnlyList<string> Words, string? Answer)
+{
+    /// <summary>Nothing held.</summary>
+    public static FollowUpsHeld None { get; } = new([], null);
+}
+
 /// <summary>
-/// The player's words of the last two exchanges that ended in an answer, held in memory alone and sent before the next
-/// question's words, so that a follow-up ("and last month?") is understood (docs/voice-llm.md "One Exchange", DATA-31).
-/// It holds the words alone, never a query's result, a tool's input or an answer, since either may hold text from the
-/// game and would stop a command under GAME-16. It drops them five minutes after the last exchange ended, on a timer so
-/// that they are not held past it, and at <see cref="Forget"/>, which the shutdown calls.
+/// The player's words of the last two exchanges that ended in an answer, and Mags's answer in the last of them when its
+/// exchange ran no query, held in memory alone and sent before the next question's words, so that a follow-up ("and
+/// last month?") is understood and an answer to his question back ("which ship?") is used (docs/voice-llm.md "One
+/// Exchange", DATA-31). It never holds a query's result or a tool's input, nor an answer of an exchange that ran a
+/// query, since either may hold text from the game and would stop a command under GAME-16. It drops them five minutes
+/// after the last exchange ended, on a timer so that they are not held past it, and at <see cref="Forget"/>, which the
+/// shutdown calls.
 /// </summary>
 public sealed class FollowUps(TimeProvider time) : IDisposable
 {
     /// <summary>The most exchanges whose words are held.</summary>
     public const int Most = 2;
 
+    /// <summary>
+    /// The most characters of an answer held: its end is kept, where a question back or an offer comes, so that a long
+    /// story can't swell every request for five minutes.
+    /// </summary>
+    public const int LongestAnswer = 1000;
+
     /// <summary>How long after the last exchange ended the words are dropped.</summary>
     public static readonly TimeSpan Quiet = TimeSpan.FromMinutes(5);
 
     private readonly Lock _gate = new();
     private readonly List<string> _words = [];
+    private string? _answer;
     private ITimer? _timer;
     private long _endedAt;
     private long _endings;
@@ -27,21 +43,59 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
     {
         lock (_gate)
         {
-            // The timer drops them; this holds the bound should it fire late.
-            if (_words.Count > 0 && time.GetElapsedTime(_endedAt) >= Quiet)
-            {
-                DropLocked();
-            }
-
+            DropIfQuietLocked();
             return [.. _words];
         }
     }
 
     /// <summary>
-    /// An exchange ended: its words are held when it ended in an answer, as the newest of at most two, and the five
-    /// minutes start again from now, whatever its ending.
+    /// Mags's answer in the last exchange that ended in one, when that exchange ran no query; null otherwise, or once
+    /// five quiet minutes have passed.
     /// </summary>
-    public void Ended(string words, bool answered)
+    public string? LastAnswer()
+    {
+        lock (_gate)
+        {
+            DropIfQuietLocked();
+            return _answer;
+        }
+    }
+
+    /// <summary>
+    /// The words held, oldest first, and the last answer, read together, so that the timer can't drop one between the
+    /// two reads.
+    /// </summary>
+    public FollowUpsHeld Held()
+    {
+        lock (_gate)
+        {
+            DropIfQuietLocked();
+            return new([.. _words], _answer);
+        }
+    }
+
+    /// <summary>
+    /// The player moved on without the LLM, by a command a fixed phrase matched: the last answer is dropped, so that a
+    /// question or an offer in it is not read into a later exchange as still open. The words stay.
+    /// </summary>
+    public void MovedOn()
+    {
+        lock (_gate)
+        {
+            _answer = null;
+        }
+    }
+
+    /// <summary>
+    /// An exchange ended: its words are held when it ended in an answer, as the newest of at most two, with
+    /// <paramref name="answer"/> in place of the answer before, and the five minutes start again from now, whatever its
+    /// ending.
+    /// </summary>
+    /// <param name="answer">
+    /// What Mags said, given only for an exchange that ended in an answer and ran no query; null drops the answer
+    /// before, so that an older one is never taken for the last.
+    /// </param>
+    public void Ended(string words, bool answered, string? answer = null)
     {
         ArgumentNullException.ThrowIfNull(words);
         lock (_gate)
@@ -58,6 +112,8 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
                 {
                     _words.RemoveAt(0);
                 }
+
+                _answer = answer is { Length: > LongestAnswer } ? EndOf(answer) : answer;
             }
 
             if (_words.Count == 0)
@@ -72,7 +128,7 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
         }
     }
 
-    /// <summary>Drops the words for good, at the shutdown: none is held after it.</summary>
+    /// <summary>Drops the words and the answer for good, at the shutdown: none is held after it.</summary>
     public void Forget()
     {
         lock (_gate)
@@ -99,9 +155,26 @@ public sealed class FollowUps(TimeProvider time) : IDisposable
         }
     }
 
+    /// <summary>The last <see cref="LongestAnswer"/> characters of the answer, never starting inside a surrogate pair.</summary>
+    private static string EndOf(string answer)
+    {
+        var start = answer.Length - LongestAnswer;
+        return answer[(char.IsLowSurrogate(answer[start]) ? start + 1 : start)..];
+    }
+
+    // The timer drops them; this holds the bound should it fire late.
+    private void DropIfQuietLocked()
+    {
+        if (_words.Count > 0 && time.GetElapsedTime(_endedAt) >= Quiet)
+        {
+            DropLocked();
+        }
+    }
+
     private void DropLocked()
     {
         _words.Clear();
+        _answer = null;
         _timer?.Dispose();
         _timer = null;
     }
