@@ -10,12 +10,70 @@ public sealed class LlmToolsTests
     internal static object Parse(string id, string name, JsonElement input) => LlmTools.Parse(id, name, input).Value!;
 
     [Fact]
-    public void All_IsQueryShipBuildAndGameActionAlone()
+    public void All_IsQueryShipBuildKeepNoteAndGameActionAlone()
     {
-        Assert.Equal([LlmTools.Query, LlmTools.ShipBuild, LlmTools.GameAction], LlmTools.All.Select(t => t.Name));
+        Assert.Equal([LlmTools.Query, LlmTools.ShipBuild, LlmTools.KeepNote, LlmTools.GameAction], LlmTools.All.Select(t => t.Name));
         Assert.Same(LlmTools.QueryTool, LlmTools.All[0]);
         Assert.Same(LlmTools.ShipBuildTool, LlmTools.All[1]);
-        Assert.Same(LlmTools.GameActionTool, LlmTools.All[2]);
+        Assert.Same(LlmTools.KeepNoteTool, LlmTools.All[2]);
+        Assert.Same(LlmTools.GameActionTool, LlmTools.All[3]);
+    }
+
+    [Fact]
+    public void KeepNote_TakesANoteAndALetter_AndIsNeverCalledWithAQueryOrAnAction()
+    {
+        var schema = Json(LlmTools.KeepNoteTool.InputSchema);
+        var description = LlmTools.KeepNoteTool.Description;
+
+        Assert.Equal(["note", "replaces"], schema.GetProperty("properties").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(NoteRules.Longest, schema.GetProperty("properties").GetProperty("note").GetProperty("maxLength").GetInt32());
+        Assert.Equal(NoteRules.Letters, schema.GetProperty("properties").GetProperty("replaces").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+        Assert.Contains("never their words, with no number, never another player's name and never the player's own handle", description, StringComparison.Ordinal);
+        Assert.Contains("never in one where you have queried, and never with game_action", description, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"note": "Hates hauling."}""", "Hates hauling.", null)]
+    [InlineData("""{"note": "  Hates hauling.\u0007 ", "replaces": "c"}""", "Hates hauling.", 2)]
+    [InlineData("""{"note": "Swears \"never again\" at Yela.", "replaces": "j"}""", "Swears \"never again\" at Yela.", 9)]
+    public void Parse_AKeptNote_IsCleaned_AndItsLetterCountedFromNought(string input, string note, int? replaces)
+    {
+        var call = Assert.IsType<KeepNoteCall>(Parse("toolu_1", LlmTools.KeepNote, Json(input)));
+
+        Assert.Equal((note, replaces), (call.Note, call.Replaces));
+    }
+
+    [Theory]
+    [InlineData("""{"note": "Lost 3 ships at Yela."}""", "a note holds no number")]
+    [InlineData("""{"note": "Lost ٣ ships."}""", "a note holds no number")]
+    [InlineData("""{"note": "Lost ½ a hull."}""", "a note holds no number")]
+    [InlineData("""{"note": "  "}""", "the note is empty")]
+    [InlineData("""{"note": 4}""", "the note is empty")]
+    [InlineData("""{}""", "the note is empty")]
+    [InlineData("""{"note": "Hates hauling.", "replaces": "k"}""", "replaces is not a note's letter")]
+    [InlineData("""{"note": "Hates hauling.", "replaces": 1}""", "replaces is not a note's letter")]
+    [InlineData("""{"note": "Hates hauling.", "why": "said so"}""", "a parameter is not the tool's")]
+    public void Parse_ANoteTheRulesRefuse_IsRefusedWithItsReason(string input, string reason) =>
+        Assert.StartsWith(reason, Assert.IsType<RefusedCall>(Parse("toolu_1", LlmTools.KeepNote, Json(input))).Reason, StringComparison.Ordinal);
+
+    [Fact]
+    public void Parse_ANoteUpToItsBound_IsTaken_AndOneLongerRefused()
+    {
+        var longest = new string('x', NoteRules.Longest);
+
+        Assert.Equal(longest, Assert.IsType<KeepNoteCall>(Parse("toolu_1", LlmTools.KeepNote, Json(JsonSerializer.Serialize(new Dictionary<string, string> { ["note"] = longest })))).Note);
+        Assert.Equal(
+            "the note is longer than 200 characters",
+            Assert.IsType<RefusedCall>(Parse("toolu_1", LlmTools.KeepNote, Json(JsonSerializer.Serialize(new Dictionary<string, string> { ["note"] = longest + "y" })))).Reason);
+    }
+
+    [Fact]
+    public void NoteResult_HoldsNoDigit()
+    {
+        foreach (var outcome in Enum.GetValues<NoteOutcome>())
+        {
+            Assert.DoesNotMatch("[0-9]", LlmTools.NoteResult(outcome));
+        }
     }
 
     [Fact]
@@ -94,6 +152,7 @@ public sealed class LlmToolsTests
             [LlmTools.GameAction] = ($$"""{"action": "{{Mags.Voice.Phrases.PhraseTable.Commands[0].Name}}"}""", typeof(GameActionCall)),
             [LlmTools.Query] = ("""{"sql": "SELECT ship FROM runs"}""", typeof(SqlQueryCall)),
             [LlmTools.ShipBuild] = ("{}", typeof(ShipBuildCall)),
+            [LlmTools.KeepNote] = ("""{"note": "Hates hauling."}""", typeof(KeepNoteCall)),
         };
 
         Assert.Equal(LlmTools.All.Select(t => t.Name).Order(StringComparer.Ordinal), inputs.Keys.Order(StringComparer.Ordinal));

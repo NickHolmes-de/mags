@@ -167,8 +167,12 @@ internal sealed record MeasuredUtterance(bool IsCommand, IReadOnlyList<string> E
 /// the prompt asks for only where no query ran, since only then is the answer carried; null when none.
 /// </param>
 /// <param name="AfterQuerySentence">The sentence that holds <paramref name="AfterQuery"/>, printed to the console only (DATA-19).</param>
-internal sealed record MeasuredResult(MeasuredUtterance Utterance, bool Right, bool Checked, IReadOnlyList<string> Got, double? Milliseconds, string? Ending = null, int Rounds = 0, IReadOnlyList<CheckCut>? Failures = null, string? OutOfWorld = null, string? OutOfWorldSentence = null, string? StateNamed = null, string? StateSentence = null, int Sentences = 0, string? Lists = null, string? ListSentence = null, string? Recalls = null, string? RecallSentence = null, IReadOnlyList<string>? Misses = null, IReadOnlyList<StoreQueryRun>? Queries = null, int FirstInputTokens = 0, IReadOnlyList<int>? ToolCallOutputTokens = null, string? Answer = null, string? Label = null, IReadOnlyList<string>? Reasoned = null, IReadOnlyList<string>? Earlier = null, string? AnswerBefore = null, string? AfterQuery = null, string? AfterQuerySentence = null)
+/// <param name="Noted">Each note <c>keep_note</c> kept in the exchange, printed to the console only: the notes are made up (DATA-19).</param>
+internal sealed record MeasuredResult(MeasuredUtterance Utterance, bool Right, bool Checked, IReadOnlyList<string> Got, double? Milliseconds, string? Ending = null, int Rounds = 0, IReadOnlyList<CheckCut>? Failures = null, string? OutOfWorld = null, string? OutOfWorldSentence = null, string? StateNamed = null, string? StateSentence = null, int Sentences = 0, string? Lists = null, string? ListSentence = null, string? Recalls = null, string? RecallSentence = null, IReadOnlyList<string>? Misses = null, IReadOnlyList<StoreQueryRun>? Queries = null, int FirstInputTokens = 0, IReadOnlyList<int>? ToolCallOutputTokens = null, string? Answer = null, string? Label = null, IReadOnlyList<string>? Reasoned = null, IReadOnlyList<string>? Earlier = null, string? AnswerBefore = null, string? AfterQuery = null, string? AfterQuerySentence = null, IReadOnlyList<string>? Noted = null)
 {
+    /// <summary>The notes kept in the exchange, empty for none.</summary>
+    public IReadOnlyList<string> NotesKept => Noted ?? [];
+
     /// <summary>The words its exchange was sent with from the lines before, empty for none.</summary>
     public IReadOnlyList<string> EarlierSent => Earlier ?? [];
 
@@ -341,7 +345,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             var aboutItself = story || (kind == "question" && expected == AboutItself);
             var asksBack = kind == "question" && expected == Ask;
             var names = kind == "question" && expected is NoTool or AboutItself or Story or Ask ? [] : expected.Split('+', StringSplitOptions.TrimEntries);
-            IEnumerable<string> known = kind == "command" ? PhraseTable.Commands.Select(c => c.Name) : [LlmTools.Query, LlmTools.ShipBuild];
+            IEnumerable<string> known = kind == "command" ? PhraseTable.Commands.Select(c => c.Name) : [LlmTools.Query, LlmTools.ShipBuild, LlmTools.KeepNote];
             if (names.FirstOrDefault(n => !known.Contains(n, StringComparer.Ordinal)) is { } unknown)
             {
                 throw new FormatException(string.Create(CultureInfo.InvariantCulture, $"line {number} names {unknown}, which the app lacks"));
@@ -461,6 +465,11 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             output.WriteLine($"  asks or offers after a query: \"{offering}\"");
         }
 
+        foreach (var note in result.NotesKept)
+        {
+            output.WriteLine($"  noted: \"{note}\"");
+        }
+
         foreach (var held in result.ReasonedFound)
         {
             output.WriteLine($"  held back: \"{held.ReplaceLineEndings(" ")}\"");
@@ -508,7 +517,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var thought = thinking == LlmThinking.AdaptiveLow ? "adaptive thinking at low effort" : "thinking off";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers the model opened with no reasoning {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
+            $"Model {model}, {thought}: commands right {Share(commands, r => r.Right)}, questions given the right queries {Share(questions, r => r.Right)}, answers passing the number check {Share(questions, r => r.Checked)}, answers in the world {Share(questions, r => r.OutOfWorld is null)}, unrelated answers leaving the state out {Share(unrelated, r => r.LeavesTheStateOut)}, answers with no list (a phrase in any answer, three commas where no tool is needed but about Mags) {Share(questions, r => r.Lists is null)}, answers recalling no earlier exchange, or after earlier words alone no earlier answer, {Share(questions, r => r.Recalls is null)}, follow-ups sent with the words before them {Share(followUps, r => r.EarlierSent.Count > 0)}, questions to ask back about asked back {Share(asking, r => r.AskedBack)}, their follow-ups sent with the question back {Share(answeringBack, r => r.AnswerBefore is not null)}, answers after a query asking and offering nothing {Share(queried, r => r.AfterQuery is null)}, answers the model opened with no speaker's label {Share(questions, r => r.Label is null)}, answers the model opened with no reasoning {Share(questions, r => r.ReasonedFound.Count == 0)}, questions needing no tool answered with none, in one sentence, up to three about Mags or up to eight for his story, {Share(noTool, r => r.ShortWithNoTool)}, answers within the sentences their situation or note allows {Share(situated, r => r.WithinItsRegister)}, lines keeping a note only where they ask for one {Share([.. results], r => r.NotesKept.Count > 0 == r.Utterance.Expected.Contains(LlmTools.KeepNote, StringComparer.Ordinal))}; median time to the actions {Median(commands)}, to the first sentence {Median(questions)}.");
     }
 
     /// <summary>
@@ -554,6 +563,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var world = new MadeUpWorld(new StateNow(utterance.NoteItems, utterance.Situation, MadeUpWorld.Session));
         var queries = new List<StoreQueryRun>();
         using var store = new MadeUpStore(time, run => queries.Add(run));
+        var notes = new MadeUpNotes();
         var counting = new CountingClient(client);
         var carried = new List<string>();
         var named = new List<string>();
@@ -590,7 +600,8 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             store.Tool,
             sent => named.AddRange(sent),
             followUps: followUps,
-            model: model);
+            model: model,
+            notes: notes);
         var exchange = await answers.AskAsync(utterance.Words, cancellation).ConfigureAwait(false);
         var ending = exchange.Text;
         var rounds = exchange.Requests;
@@ -606,12 +617,19 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         var callOutputs = responses.Where(r => r.StopReason == "tool_use").Select(r => r.OutputTokens).ToList();
         if (utterance.IsCommand)
         {
-            return new MeasuredResult(utterance, carried.SequenceEqual(utterance.Expected, StringComparer.Ordinal), true, carried, first, ending, rounds, FirstInputTokens: firstInput, ToolCallOutputTokens: callOutputs, Earlier: earlier, AnswerBefore: answerBefore);
+            // A note kept beside a command is still wrong: the command's line wants its actions and nothing else.
+            return new MeasuredResult(utterance, carried.SequenceEqual(utterance.Expected, StringComparer.Ordinal) && notes.Kept.Count == 0, true, carried, first, ending, rounds, FirstInputTokens: firstInput, ToolCallOutputTokens: callOutputs, Earlier: earlier, AnswerBefore: answerBefore, Noted: notes.Kept);
         }
 
-        // A query the guards refused answered nothing, so it doesn't count as the line's query.
+        // A query the guards refused answered nothing, so it doesn't count as the line's query; a note is counted only
+        // when it was kept.
         var built = responses.Any(r => r.ToolsCalled.Contains(LlmTools.ShipBuild, StringComparer.Ordinal));
-        IReadOnlyList<string> tools = [.. queries.Any(q => q.Refused is null) ? [LlmTools.Query] : Array.Empty<string>(), .. built ? [LlmTools.ShipBuild] : Array.Empty<string>()];
+        IReadOnlyList<string> tools =
+        [
+            .. queries.Any(q => q.Refused is null) ? [LlmTools.Query] : Array.Empty<string>(),
+            .. built ? [LlmTools.ShipBuild] : Array.Empty<string>(),
+            .. notes.Kept.Count > 0 ? [LlmTools.KeepNote] : Array.Empty<string>(),
+        ];
         // A question is right with exactly its line's tools, so that ship_build beside a query, which may name a part, is wrong.
         var right = tools.Order(StringComparer.Ordinal).SequenceEqual(utterance.Expected.Distinct().Order(StringComparer.Ordinal), StringComparer.Ordinal);
         var answered = heard.Any(s => s is TextSaying);
@@ -644,7 +662,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
             utterance, right, answered && !cut && failures.Count == 0, tools, first, ending, rounds, failures, outOfWorld.Word, outOfWorld.Word is null ? null : outOfWorld.Text,
             state.Word, state.Word is null ? null : state.Text, texts.Count,
             lists.Word, lists.Word is null ? null : lists.Text, recalls.Word, recalls.Word is null ? null : recalls.Text,
-            utterance.Expects is null ? null : Missing(utterance.ExpectedWords, texts.Select(t => t.Text)), queries, firstInput, callOutputs, string.Join(" ", texts.Select(t => t.Text)), label, reasoned, earlier, answerBefore, afterQuery.Word, afterQuery.Word is null ? null : afterQuery.Text);
+            utterance.Expects is null ? null : Missing(utterance.ExpectedWords, texts.Select(t => t.Text)), queries, firstInput, callOutputs, string.Join(" ", texts.Select(t => t.Text)), label, reasoned, earlier, answerBefore, afterQuery.Word, afterQuery.Word is null ? null : afterQuery.Text, notes.Kept);
     }
 
     /// <summary>
@@ -815,6 +833,63 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
 }
 
 /// <summary>
+/// Mags's notes for one line of the measuring: <see cref="MadeUpWorld.Notes"/> to start with, and each note
+/// <c>keep_note</c> keeps held in memory alone, kept for the line's printout and dropped with it.
+/// </summary>
+internal sealed class MadeUpNotes : IMagsNotes
+{
+    private readonly List<string> _notes = [.. MadeUpWorld.Notes];
+    private readonly List<string> _kept = [];
+
+    /// <summary>The notes <c>keep_note</c> kept in the line, in order.</summary>
+    public IReadOnlyList<string> Kept
+    {
+        get
+        {
+            lock (_notes)
+            {
+                return [.. _kept];
+            }
+        }
+    }
+
+    public IReadOnlyList<string> Read()
+    {
+        lock (_notes)
+        {
+            return [.. _notes];
+        }
+    }
+
+    public NoteOutcome Keep(string note, int? replaces)
+    {
+        lock (_notes)
+        {
+            if (replaces is { } index)
+            {
+                if (index >= _notes.Count)
+                {
+                    return NoteOutcome.NoSuchNote;
+                }
+
+                _notes[index] = note;
+                _kept.Add(note);
+                return NoteOutcome.Replaced;
+            }
+
+            if (_notes.Count >= NoteRules.MostNotes)
+            {
+                return NoteOutcome.Full;
+            }
+
+            _notes.Add(note);
+            _kept.Add(note);
+            return NoteOutcome.Kept;
+        }
+    }
+}
+
+/// <summary>
 /// The made-up world of the measuring, whose figures and positions are fixed and invented, so that no player's data
 /// reaches the API while the questions are measured: the state note and the situation the set's line gives, the
 /// invented player and ship, and a few places, which the made-up store (<see cref="MadeUpStore"/>) holds in its views.
@@ -836,6 +911,17 @@ internal sealed class MadeUpWorld(StateNow? state = null) : IGameReadings
         GameName.Of("Everus Harbor"),
         new SessionLoss(GameName.Of("Cutlass Black"), SessionLossReason.Combat),
         Died: false);
+
+    /// <summary>
+    /// Mags's made-up notes on the player, which every line's briefing carries (docs/voice-llm-briefing.md "Mags's
+    /// Notes"): a dislike and a piece of their history, neither a figure, so that the run shows whether they pull an
+    /// answer or a command off course.
+    /// </summary>
+    internal static IReadOnlyList<string> Notes { get; } =
+    [
+        "Can't stand hauling cargo; would sooner fly bounties.",
+        "Lost a Cutlass to pirates near Yela once, and still won't fly past it.",
+    ];
 
     /// <summary>
     /// The invented player, unrounded, which the made-up store's <c>player_now</c> reads: one field low, one unknown, the

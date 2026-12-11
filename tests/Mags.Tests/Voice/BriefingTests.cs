@@ -34,6 +34,38 @@ public sealed class BriefingTests
     }
 
     [Fact]
+    public void Briefing_WithNotes_PutsThemAfterTheSession_AndBeforeTheNote()
+    {
+        var session = new SessionEvents(null, null, null, Died: true);
+
+        var briefing = LlmAllowList.Briefing(BriefingFacts.None, new StateNow([new(StateNoteField.HeartRate, StateNoteBand.High)], Situation.InFlight, session), ["Hates hauling."]);
+
+        Assert.Equal("The player died this session. Your notes on the player: (a) \"Hates hauling.\". Not well now: heart rate high. Now: in flight.", briefing);
+    }
+
+    [Fact]
+    public void NotesLine_None_IsNull() => Assert.Null(NotesTable.Line([]));
+
+    [Fact]
+    public void NotesLine_AQuoteInANote_CannotCloseItsQuotes() =>
+        Assert.Equal("Your notes on the player: (a) \"Calls it the 'Biscuit'.\".", NotesTable.Line(["Calls it the \"Biscuit\"."]));
+
+    [Fact]
+    public void NotesLine_ANoteTheRulesRefuse_IsLeftOut_AndTheLettersFollowWhatIsSent() =>
+        Assert.Equal("Your notes on the player: (a) \"Hates hauling.\"; (b) \"Flies bounties.\".", NotesTable.Line(["Hates hauling.", "Lost 3 ships.", " ", "Flies bounties."]));
+
+    [Fact]
+    public void NotesLine_TheLongest_FitsTheBound_HoldsTenNotes_AndNoDigit()
+    {
+        var line = NotesTable.Line([.. Enumerable.Repeat(new string('"', NoteRules.Longest), NoteRules.MostNotes + 2)]);
+
+        Assert.NotNull(line);
+        Assert.True(line.Length <= NotesTable.Longest, $"{line.Length}");
+        Assert.Contains("(j)", line, StringComparison.Ordinal);
+        Assert.DoesNotMatch("[0-9]", line);
+    }
+
+    [Fact]
     public void Lines_AShipsEntryWithNoShip_IsLeftOut() =>
         Assert.Equal("The charts may be out of date.", BriefingTable.Lines(BriefingFacts.None with { ChartsDated = true, ShipDescription = "An entry." }));
 

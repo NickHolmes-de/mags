@@ -4,7 +4,7 @@ namespace Mags.Voice.Llm;
 
 /// <summary>
 /// The allow-list's records written in code (DATA-13, docs/voice-llm-allow-list.md "The Allow-List"): a debrief's
-/// figures, a refused call's reason, and the briefing of the first message. <see cref="LlmJson"/>,
+/// figures, a refused call's reason, a fixed note of the code's, and the briefing of the first message. <see cref="LlmJson"/>,
 /// the source-generated context that writes them, knows only these records, so that a field not in them has no way into
 /// a request. A <c>query</c>'s result is the views' columns, written by <see cref="StoreQueryTool"/>. Every figure is a
 /// string, rounded as it is to be spoken (<see cref="Figures"/>), and every name from the game is a <see
@@ -15,14 +15,15 @@ public static class LlmAllowList
 {
     /// <summary>
     /// The briefing of the moment for the first message (docs/voice-llm-briefing.md "The Briefing"): the store's lines
-    /// (<see cref="BriefingTable.Lines"/>), what has happened this session (<see cref="SessionTable.Lines"/>), then the
-    /// state note and the situation, each only when known, holding no number; null with none of them.
+    /// (<see cref="BriefingTable.Lines"/>), what has happened this session (<see cref="SessionTable.Lines"/>), Mags's
+    /// notes on the player (<see cref="NotesTable.Line"/>), then the state note and the situation, each only when known,
+    /// holding no number; null with none of them.
     /// </summary>
-    public static string? Briefing(BriefingFacts facts, StateNow state)
+    public static string? Briefing(BriefingFacts facts, StateNow state, IReadOnlyList<string>? notes = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(state);
-        var parts = new[] { BriefingTable.Lines(facts), SessionTable.Lines(state.Session, facts.Place), StateNote(state.Items), Situation(state.Situation) }.OfType<string>().ToList();
+        var parts = new[] { BriefingTable.Lines(facts), SessionTable.Lines(state.Session, facts.Place), NotesTable.Line(notes ?? []), StateNote(state.Items), Situation(state.Situation) }.OfType<string>().ToList();
         return parts.Count == 0 ? null : string.Join(" ", parts);
     }
 

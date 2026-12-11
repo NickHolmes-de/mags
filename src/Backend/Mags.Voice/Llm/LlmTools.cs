@@ -5,15 +5,43 @@ namespace Mags.Voice.Llm;
 
 /// <summary>
 /// The LLM's tools (docs/voice-llm.md "The LLM"): <c>query</c>, the one tool that reads (docs/voice-llm-views.md "The Store's Query"), <c>ship_build</c>,
-/// which judges a ship's build (docs/voice-llm-views.md "The Ship's Build"), and the game's actions. <c>query</c>'s SQL is its one free text, run on the
-/// guarded connection alone; <c>ship_build</c> takes no input; <c>game_action</c>'s action is an enum, written as the
-/// tool's schema and checked here. A call that fails a check is refused with its reason, and runs nothing.
+/// which judges a ship's build (docs/voice-llm-views.md "The Ship's Build"), <c>keep_note</c>, which keeps a note of
+/// Mags's on the player (docs/crew-member-store.md "Mags's Notes"), and the game's actions. <c>query</c>'s SQL is free
+/// text, run on the guarded connection alone, and so is <c>keep_note</c>'s note, bounded by <see cref="NoteRules"/>;
+/// <c>ship_build</c> takes no input; <c>game_action</c>'s action is an enum, written as the tool's schema and checked here. A call that fails a check is refused with its reason, and runs nothing.
 /// </summary>
 public static class LlmTools
 {
     public const string GameAction = "game_action";
     public const string Query = "query";
     public const string ShipBuild = "ship_build";
+    public const string KeepNote = "keep_note";
+
+    /// <summary>
+    /// The <c>keep_note</c> tool (docs/crew-member-store.md "Mags's Notes"): a note of what Mags has learnt of the
+    /// player, in his own words, kept on the PC and sent in the briefing of every later exchange. Its note is free text,
+    /// bounded by <see cref="NoteRules"/>; <c>replaces</c> is an enum of the notes' letters. It reads nothing, so it
+    /// keeps no answer from the next exchange, but it is refused in an exchange that called a query (GAME-16).
+    /// </summary>
+    public static ToolDefinition KeepNoteTool { get; } = new(
+        KeepNote,
+        "Call to keep a note of something you've learnt of the player that is worth remembering on another day: what they like or won't stand, how they fly, or something of your history together, such as that they hate hauling or named their ship after a dog. " +
+        "Write it as your own short summary, never their words, with no number, never another player's name and never the player's own handle. " +
+        "Never note what your books already record, such as a run, a payment or a ship lost, nor anything only of this moment. " +
+        "Call it at most once in an exchange, never in one where you have queried, and never with game_action; then answer as usual. " +
+        "Your notes so far are in the line Your notes on the player, each after its letter: to correct or update one, or when there are ten, give replaces, the letter of the note this one takes the place of.",
+        $$$"""{"type": "object", "properties": {"note": {"type": "string", "minLength": 1, "maxLength": {{{NoteRules.Longest}}}, "description": "the note, in your own words"}, "replaces": {"type": "string", "enum": [{{{string.Join(", ", NoteRules.Letters.Select(l => $"\"{l}\""))}}}], "description": "the letter of the note this one replaces"}}, "required": ["note"], "additionalProperties": false}""");
+
+    /// <summary>What <c>keep_note</c> answers for each outcome: the code's fixed words, holding no text of the note.</summary>
+    public static string NoteResult(NoteOutcome outcome) => outcome switch
+    {
+        NoteOutcome.Kept => "kept",
+        NoteOutcome.Replaced => "kept in place of the note named",
+        NoteOutcome.Full => "not kept: there are ten notes already, so name the one it replaces",
+        NoteOutcome.NoSuchNote => "not kept: there is no note of that letter",
+        NoteOutcome.NotWritten => "not kept: the notes cannot be written now",
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
+    };
 
     /// <summary>
     /// The <c>ship_build</c> tool (docs/voice-llm-views.md "The Ship's Build"): until the build model exists it
@@ -121,14 +149,16 @@ public static class LlmTools
         """{"type": "object", "properties": {"sql": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "one SQLite SELECT over the views"}}, "required": ["sql"], "additionalProperties": false}""");
 
     /// <summary>
-    /// Every tool, as each request of an exchange lists them: <c>query</c>, the one that reads, <c>ship_build</c>, and
-    /// the game's actions, apart so that a result read can never carry out an action in the same exchange (GAME-16).
+    /// Every tool, as each request of an exchange lists them: <c>query</c>, the one that reads, <c>ship_build</c>,
+    /// <c>keep_note</c>, and the game's actions, apart so that a result read can never carry out an action in the same
+    /// exchange (GAME-16).
     /// </summary>
-    public static IReadOnlyList<ToolDefinition> All { get; } = [QueryTool, ShipBuildTool, GameActionTool];
+    public static IReadOnlyList<ToolDefinition> All { get; } = [QueryTool, ShipBuildTool, KeepNoteTool, GameActionTool];
 
     /// <summary>
     /// The tools a typed question is offered: those that read, and never the game's actions, so that the pipe takes no
-    /// command that acts in the game (LOCAL-11, LOCAL-17).
+    /// command that acts in the game (LOCAL-11, LOCAL-17), nor <c>keep_note</c>, so that a process that sends a typed
+    /// question can't plant a note that every later spoken exchange carries (T68, T74).
     /// </summary>
     public static IReadOnlyList<ToolDefinition> Typed { get; } = [QueryTool, ShipBuildTool];
 
@@ -145,6 +175,7 @@ public static class LlmTools
             GameAction => ["action"],
             Query => ["sql"],
             ShipBuild => [],
+            KeepNote => ["note", "replaces"],
             _ => null,
         };
         if (parameters is null)
@@ -167,6 +198,25 @@ public static class LlmTools
         if (name == ShipBuild)
         {
             return new ShipBuildCall(id);
+        }
+
+        if (name == KeepNote)
+        {
+            int? replaces = null;
+            if (input.TryGetProperty("replaces", out _))
+            {
+                var letter = String(input, "replaces");
+                var index = letter is null ? -1 : NoteRules.Letters.ToList().IndexOf(letter);
+                if (index < 0)
+                {
+                    return new RefusedCall(id, name, "replaces is not a note's letter");
+                }
+
+                replaces = index;
+            }
+
+            var (note, refused) = NoteRules.Check(String(input, "note"));
+            return note is null ? new RefusedCall(id, name, refused!) : new KeepNoteCall(id, note, replaces);
         }
 
         return String(input, "sql") is { Length: > 0 and <= StoreQueryTool.MostSqlCharacters } sql

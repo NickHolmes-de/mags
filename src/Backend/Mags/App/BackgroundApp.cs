@@ -572,7 +572,8 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             log,
             store: _storeQueries,
             transcribe: Transcript.For(log),
-            followUps: _followUps);
+            followUps: _followUps,
+            notes: new NotesFile(Path.Combine(folder, NotesFile.FileName), log));
 
         // Fuel for the trip: a quantum target set at a named stop, seated as the pilot, is checked against the fuel its
         // route usually takes in this ship (docs/voice-callouts.md "Fuel for the Trip").

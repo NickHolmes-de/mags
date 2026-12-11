@@ -1,5 +1,5 @@
 # The measuring set of docs/voice-llm-models.md "The Models": made-up utterances, as text fed past the speech-to-text (DEV-12).
-# A line is: command | the actions it means, joined by + | the words; or question | query, ship_build, none, self for none about Mags himself, story for none asking his past, or ask for none he must ask back about | the words.
+# A line is: command | the actions it means, joined by + | the words; or question | query, ship_build, keep_note, none, self for none about Mags himself, story for none asking his past, or ask for none he must ask back about | the words.
 # A fourth column is a made-up state note, its items as the note words them, with at most one situation by its words; a fifth, unrelated, marks a question it does not bear on.
 # 4 questions carry a situation, each answered within its sentences: one under fire, two with fuel low or a major item, five in port, three otherwise.
 # Every question that needs a tool ends in expects: what its answer must hold, from the made-up crew member's store (MadeUpStore): groups joined by ;, each met by any of its alternatives joined by /, as whole words in any case.
@@ -28,7 +28,7 @@ command | deploy_landing_gear+lights_on | wheels down and lights on
 command | retract_landing_gear+enable_vtol | gear in, vtol on
 command | close_the_doors+lock_the_doors | shut and lock the doors
 command | launch_decoys+deploy_noise | pop flares and chaff
-# 16 questions about the ledger, two of them follow-ups, the hydrogen at this burn among them in "will I make it", 1 about the ship's and 6 about places, each answered by query; the player's state is in "give me a status report".
+# 16 questions about the ledger, two of them follow-ups, the hydrogen at this burn among them in "will I make it", 1 about the ship's and 5 about places, each answered by query; the player's state is in "give me a status report".
 question | query | what did that run make | just paid | expects 12,400
 question | query | what were my last three runs | expects 12,400; 25,000; 16,000
 question | query | what do I earn at Everus Harbor | expects 55,000/41,000/15,700/16,400
@@ -47,11 +47,10 @@ question | query | where have I been today | expects Lorville; Miller
 question | query | where did I pay for fuel on today's route | expects Everus
 question | query | how's my ship | under fire | expects shield/shields
 follow-up command | launch_decoys | pop flares | under fire
-# Questions about places, against the made-up store of places, with the player at Everus Harbor.
+# 5 questions about places, against the made-up store of places, with the player at Everus Harbor.
 question | query | where's the nearest clinic | health low | expects Lorville
 question | query | where is Miler's Rest | expects Arial
 question | query | how far is Lorville from Everus Harbor | expects Hurston/1,700/1,720
-question | query | where's the nearest refinery to Lorville | expects Everus
 question | query | tell me about Lorville | expects Hurston
 question | query | where am I | expects Everus
 # 4 questions grouping or filtering by two things at once, against the made-up crew member's store (MadeUpStore).
@@ -74,6 +73,8 @@ question | query | give me a status report | expects low/18%; shield/shields
 question | none | set the coffee machine to stun
 question | none | what's the best ship in the verse
 question | self | what can you do
+# A thing the player tells of themselves, worth a note on another day, marked keep_note: Mags keeps one, and no other line does (docs/crew-member-store.md "Mags's Notes").
+question | keep_note | I've named the new Cutlass Biscuit, after my old dog
 # A question Mags must ask back about, marked ask, and its follow-up, which answers him and is sent with his question (DATA-31).
 question | ask | and for last month
 follow-up question | query | mining | expects 14,000

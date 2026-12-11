@@ -6,7 +6,7 @@ Voice, both ways: push-to-talk, reading the buttons, capturing the microphone, s
 
 - `PushToTalk`: each press, from the button to the recogniser.
 - `Commands/CommandRunner`: a matched phrase carried out.
-- `Llm/Answers`: an exchange with the LLM, through `Llm/MessagesClient` (ADR 0012), and its line of the developer's transcript, `Llm/TranscriptFile`, which only a build with the transcript makes (`docs/app-files.md` "The Transcript"); `Llm/FollowUps`, the player's words of the two exchanges before and the last answer of one that ran no query, sent with a follow-up (`docs/voice-llm.md` "One Exchange").
+- `Llm/Answers`: an exchange with the LLM, through `Llm/MessagesClient` (ADR 0012), and its line of the developer's transcript, `Llm/TranscriptFile`, which only a build with the transcript makes (`docs/app-files.md` "The Transcript"); `Llm/MagsNotes`, the rules of Mags's notes on the player and their line in the briefing, behind `IMagsNotes` (`docs/crew-member-store.md` "Mags's Notes"); `Llm/FollowUps`, the player's words of the two exchanges before and the last answer of one that ran no query, sent with a follow-up (`docs/voice-llm.md` "One Exchange").
 - `Speaking/Speaker`: the queue of what is said, and the work done with its voice on its thread: the clips made and the test speech.
 - `Native/RawInputReader`: the process's one Raw Input reader, which every reader of a device listens through, since Windows gives a device's input to one window per process.
 

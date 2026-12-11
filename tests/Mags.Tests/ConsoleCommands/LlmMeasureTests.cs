@@ -23,7 +23,8 @@ public sealed class LlmMeasureTests : IDisposable
         Assert.Equal(40, set.Count(u => !u.IsCommand));
         Assert.True(set.Count <= ExchangeBudget.Most);
         Assert.All(set.Where(u => u.IsCommand), u => Assert.True(PhraseMatcher.Match(u.Words) is Unmatched, u.Words));
-        Assert.All(set.Where(u => !u.IsCommand && !u.NeedsNoTool), u => Assert.Equal([LlmTools.Query], u.Expected));
+        Assert.All(set.Where(u => !u.IsCommand && !u.NeedsNoTool && !u.Expected.Contains(LlmTools.KeepNote)), u => Assert.Equal([LlmTools.Query], u.Expected));
+        Assert.Equal(["I've named the new Cutlass Biscuit, after my old dog"], set.Where(u => u.Expected.SequenceEqual([LlmTools.KeepNote])).Select(u => u.Words));
         Assert.All(
             PhraseTable.Commands.Where(c => !IsToggle(c.Name)),
             action => Assert.Contains(set, u => u.IsCommand && u.Expected.Contains(action.Name)));

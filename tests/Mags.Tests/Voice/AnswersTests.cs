@@ -205,7 +205,7 @@ public sealed class AnswersTests : IDisposable
         Assert.True(result.IsError);
         Assert.Contains("no such tool", result.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain(tool, _logText.ToString(), StringComparison.Ordinal);
-        Assert.Equal([LlmTools.Query, LlmTools.ShipBuild, LlmTools.GameAction], _llm.Requests[0].Tools.Select(t => t.Name));
+        Assert.Equal([LlmTools.Query, LlmTools.ShipBuild, LlmTools.KeepNote, LlmTools.GameAction], _llm.Requests[0].Tools.Select(t => t.Name));
     }
 
     [Fact]
@@ -607,7 +607,7 @@ public sealed class AnswersTests : IDisposable
         Assert.StartsWith("Asked before", Answers.EarlierLine, StringComparison.Ordinal);
         Assert.Contains("a line You answered last what you said in the last of them, when you called no query there", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.StartsWith("You answered last", Answers.LastAnswerLine, StringComparison.Ordinal);
-        Assert.Contains("You may refer back to what those lines hold, and to nothing else", Answers.MemorySentence, StringComparison.Ordinal);
+        Assert.Contains("You may refer back to what those lines and your notes hold, and to nothing else", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("query again for its figures", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("What your books hold of the player's past, such as the last run or a ship lost, is no earlier exchange: bring it up where it bears on the answer, querying for it.", Answers.MemorySentence, StringComparison.Ordinal);
         Assert.Contains("\"Last month of what?\"", Answers.MemorySentence, StringComparison.Ordinal);
