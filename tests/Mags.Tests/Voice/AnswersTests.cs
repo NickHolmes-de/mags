@@ -123,6 +123,9 @@ public sealed class AnswersTests : IDisposable
     [InlineData(new[] { "Loud and clear. Want me to query the books?" }, new[] { "Loud and clear.", "Want me to query the books?" })]
     [InlineData(new[] { "Loud and clear. I know how the player is holding up." }, new[] { "Loud and clear.", "I know how the player is holding up." })]
     [InlineData(new[] { "Loud and clear. The query found 41,000 aUEC." }, new[] { "Loud and clear.", "The query found 41,000 aUEC." })]
+    [InlineData(
+        new[] { "The player asks. No query needed. I'll keep it in character. The ship is \"Cutlass Black\" per the line. You're in", " a Cutlass Black. She's sound." },
+        new[] { "You're in a Cutlass Black.", "She's sound." })]
     public async Task Ask_AnAnswerHoldingReasoning_IsSpokenWithout(string[] pieces, string[] sentences)
     {
         _llm.AnswerInPieces(pieces);

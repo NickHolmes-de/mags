@@ -9,7 +9,8 @@ namespace Mags.Voice.Llm;
 /// (docs/voice-llm.md "The Crew Member", #659, #711). A sentence is reasoning when it names a query, the prompt's word
 /// for the tool, which Mags never says to the player, and holds no digit, so that a sentence that carries a figure the
 /// player asked for is spoken even when it breaks the rule. The answer's opening is read for "the player" and the rules'
-/// words too, which a sentence later in the answer may hold in the world ("how the player and the crew are holding up").
+/// words too, which a sentence later in the answer may hold in the world ("how the player and the crew are holding up"),
+/// and after a long opening held back, for a sentence that speaks no word to the player (<see cref="ReasoningReader"/>).
 /// </summary>
 public static partial class Reasoning
 {
@@ -31,44 +32,35 @@ public static partial class Reasoning
     }
 
     /// <summary>
+    /// Whether <paramref name="sentence"/>, at an answer's opening after <see cref="ReasoningReader.Preamble"/> sentences
+    /// held back, is still the preamble: one that speaks no word to the player ("you", "Captain", "la") and holds no digit, as
+    /// the model's reading of its briefing did after one ("The ship is "Cutlass Black" per the line "Aboard".", #726).
+    /// </summary>
+    public static bool IsPreamble(string sentence)
+    {
+        ArgumentNullException.ThrowIfNull(sentence);
+        return !ToThePlayer().IsMatch(sentence) && !sentence.Any(char.IsAsciiDigit);
+    }
+
+    /// <summary>
     /// The reasoning in <paramref name="text"/> as the model wrote it, read as the app reads an answer
-    /// (<c>SpokenAnswer</c>): each sentence until the first that is spoken, with any speaker's label taken off it, a
-    /// sentence that was only a label or was reasoning read as the opening again; then each later sentence that is
-    /// reasoning.
+    /// (<see cref="ReasoningReader"/>): each sentence held at the opening, without any speaker's label, then each later
+    /// sentence that is reasoning.
     /// </summary>
     public static Opening At(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string? label = null;
-        var opening = true;
+        var reader = new ReasoningReader();
         var held = new List<string>();
         foreach (var sentence in Sentence.Split(text))
         {
-            if (!opening)
+            if (reader.Read(sentence) is { Held: true } read)
             {
-                if (IsLater(sentence.Trim()))
-                {
-                    held.Add(sentence.Trim());
-                }
-
-                continue;
-            }
-
-            label ??= SpeakerLabel.At(sentence);
-            var said = SpeakerLabel.Off(sentence).Trim();
-            if (said.Length > 0 && !Is(said))
-            {
-                opening = false;
-                continue;
-            }
-
-            if (said.Length > 0)
-            {
-                held.Add(said);
+                held.Add(read.Text);
             }
         }
 
-        return new(label, held);
+        return new(reader.Label, held);
     }
 
     // "query" in any of its forms, as a whole word in any case: the prompt's word for the tool, which Mags, speaking to
@@ -80,6 +72,12 @@ public static partial class Reasoning
     // a sentence may name the player as its answer, or say a thing is not in character for a faction.
     [GeneratedRegex(@"\b(?:the\s+player|in[\s-]+character|wry[\s-]+clauses?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OpeningWords();
+
+    // A word that speaks to the player, which the model's reasoning about the player never holds: "you" in its forms
+    // ("you're" holds "you") and their Scouse ones, and what the persona has Mags call them, "Captain" and "la", or a
+    // listener, "boss", "our kid" and "mate".
+    [GeneratedRegex(@"\b(?:you(?:rs?|rself|rselves|se)?|ya|yer(?:self)?|captain|la|boss|our\s+kid|mate)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ToThePlayer();
 }
 
 /// <summary>What an answer holds as the model wrote it that the app does not speak.</summary>

@@ -171,22 +171,21 @@ public sealed class Moments(
     {
         ArgumentNullException.ThrowIfNull(text);
         heldBack = false;
+        var reader = new ReasoningReader(preamble: false);
         var said = new List<string>();
         foreach (var sentence in Sentence.Split(text))
         {
-            var spoken = (said.Count == 0 ? SpeakerLabel.Off(sentence) : sentence).Trim();
-            if (!spoken.Any(char.IsLetterOrDigit))
+            if (!sentence.Any(char.IsLetterOrDigit))
             {
                 continue;
             }
 
-            if (said.Count == 0 ? Reasoning.Is(spoken) : Reasoning.IsLater(spoken))
+            var read = reader.Read(sentence);
+            heldBack |= read.Held;
+            if (read.Spoken)
             {
-                heldBack = true;
-                continue;
+                said.Add(read.Text);
             }
-
-            said.Add(spoken);
         }
 
         return said;

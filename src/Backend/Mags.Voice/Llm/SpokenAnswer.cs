@@ -19,9 +19,7 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
 {
     private readonly StringBuilder _text = new();
     private readonly List<string> _held = [];
-
-    // The next sentence spoken is the answer's first, which may open with a speaker's label.
-    private bool _opening = true;
+    private readonly ReasoningReader _reader = new();
 
     // Where the next scan for a sentence's end starts: every character before it was judged and ends none. It may be a
     // "No." whose stop waits on the next piece (Sentence.WaitsAt).
@@ -74,35 +72,21 @@ internal sealed class SpokenAnswer(Action<Saying> say, bool speakAsItComes, Canc
 
     private void Speak(string sentence)
     {
-        // The answer never names its speaker: a label it opens with is taken off, and a sentence that was only the
-        // label is not spoken (SpeakerLabel). Nor does it speak the model's reasoning: each sentence of it is held back
-        // (Reasoning). The sentence after either is read as the opening again, since the model
-        // often labels what it says after its reasoning. A later sentence is held back by the narrower rule, which leaves
-        // "the player" spoken, as measure-llm reads it (Reasoning.At).
-        if (_opening)
-        {
-            sentence = SpeakerLabel.Off(sentence).Trim();
-            if (sentence.Length == 0)
-            {
-                return;
-            }
-
-            if (Reasoning.Is(sentence))
-            {
-                HeldBack++;
-                return;
-            }
-
-            _opening = false;
-        }
-        else if (Reasoning.IsLater(sentence))
+        // The answer never names its speaker nor speaks the model's reasoning, read as measure-llm reads it
+        // (ReasoningReader, Reasoning.At).
+        var read = _reader.Read(sentence);
+        if (read.Held)
         {
             HeldBack++;
+        }
+
+        if (!read.Spoken)
+        {
             return;
         }
 
         Sentences++;
-        say(new TextSaying(sentence, Exchange: exchange));
+        say(new TextSaying(read.Text, Exchange: exchange));
     }
 
     /// <summary>

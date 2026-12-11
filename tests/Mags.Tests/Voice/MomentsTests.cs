@@ -173,6 +173,24 @@ public sealed class MomentsTests : IDisposable
     }
 
     [Fact]
+    public void Said_AfterThreeSentencesHeldAtTheOpening_SpeaksARemarkWithNoWordToThePlayer()
+    {
+        var said = Moments.Said("The player is back. No query needed. I'll keep it in character. Home again. Kettle's on.", out var heldBack);
+
+        Assert.Equal(["Home again.", "Kettle's on."], said);
+        Assert.True(heldBack);
+    }
+
+    [Fact]
+    public void Said_AnOpeningWithNothingToSayOnceItsLabelIsOff_LeavesTheOpeningToTheNext()
+    {
+        var said = Moments.Said("Mags: ... No query needed for this. Home again.", out var heldBack);
+
+        Assert.Equal(["Home again."], said);
+        Assert.True(heldBack);
+    }
+
+    [Fact]
     public async Task Open_ARequestThatFails_IsSilence_WithNoClip()
     {
         _llm.Fail(LlmFailure.Failed, 529);

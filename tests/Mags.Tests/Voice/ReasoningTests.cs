@@ -69,6 +69,48 @@ public sealed class ReasoningTests
         Assert.Equal(["Nothing needs querying for that."], opening.Held);
     }
 
+    [Theory]
+    [InlineData("The ship is \"Cutlass Black\" per the line \"Aboard\".")]
+    [InlineData("But the session says a Cutlass Black was lost in combat this session, which is odd given they're aboard it now; still, the ship they sit in is named as Cutlass Black.")]
+    [InlineData("Cutlass Black, every time.")]
+    public void IsPreamble_ASentenceSpeakingNoWordToThePlayer_IsThePreamble(string sentence) =>
+        Assert.True(Reasoning.IsPreamble(sentence));
+
+    [Theory]
+    [InlineData("You're in a Cutlass Black, and she's sound.")]
+    [InlineData("Your Cutlass is sound.")]
+    [InlineData("It's the Cutlass Black, Captain.")]
+    [InlineData("Yer in the Cutlass.")]
+    [InlineData("Cutlass Black, every time, la.")]
+    [InlineData("Sound ship, boss.")]
+    [InlineData("She's sound, our kid.")]
+    [InlineData("The Cutlass made 41,000 aUEC.")]
+    public void IsPreamble_ASentenceToThePlayerOrWithAFigure_IsNotThePreamble(string sentence) =>
+        Assert.False(Reasoning.IsPreamble(sentence));
+
+    [Fact]
+    public void At_AfterThreeSentencesHeldAtTheOpening_HoldsEachUpToOneSpeakingToThePlayer()
+    {
+        var opening = Reasoning.At(
+            "The player asks what ship. No query needed. I'll keep it in character. The ship is \"Cutlass Black\" per the line \"Aboard\". "
+            + "Still, the ship they sit in is named as Cutlass Black. You're in a Cutlass Black. She's sound.");
+
+        Assert.Equal(
+            [
+                "The player asks what ship.", "No query needed.", "I'll keep it in character.",
+                "The ship is \"Cutlass Black\" per the line \"Aboard\".", "Still, the ship they sit in is named as Cutlass Black.",
+            ],
+            opening.Held);
+    }
+
+    [Fact]
+    public void At_AfterTwoSentencesHeldAtTheOpening_SpeaksTheNextWhetherOrNotToThePlayer()
+    {
+        var opening = Reasoning.At("Asked what I do, I'd answer without querying. Let me keep it in character. I keep the books.");
+
+        Assert.Equal(["Asked what I do, I'd answer without querying.", "Let me keep it in character."], opening.Held);
+    }
+
     [Fact]
     public void At_ATextWithNoReasoning_GivesNone()
     {
