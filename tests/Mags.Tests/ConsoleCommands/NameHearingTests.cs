@@ -38,7 +38,6 @@ public sealed class NameHearingTests : IDisposable
         Assert.Equal(["Many Makes", "Few Makes"], names.Makers);
         Assert.Equal(["Alpha", "Beta", "Nameless", "Zeta"], names.Ships);
         Assert.Equal(["Qwex", "Abel", "Zyx Port"], names.Places);
-        Assert.Equal(["Qwex", "Alpha", "Abel", "Beta", "Zyx Port", "Nameless", "Zeta"], names.Universe);
     }
 
     [Fact]
@@ -190,6 +189,19 @@ public sealed class NameHearingTests : IDisposable
     }
 
     [Fact]
+    public void Run_TheUniverse_HearsUnderThePromptChosenForTheApp()
+    {
+        var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
+        var trial = new Trial("Lights on.");
+        var names = NameSets.Gather([new("Alpha", "Many Makes")], [Store], []);
+
+        new NameHearing(() => trial, voice, TimeProvider.System, _output).Run(names, [new(NameHearing.OwnSource, null, "lights on", new float[16])], 15, TestContext.Current.CancellationToken);
+
+        Assert.Contains(PhraseTable.PromptFor(names.Places, names.Ships, trial.Tokens, trial.PromptLimit), trial.Prompts);
+        Assert.Contains(trial.Prompts, p => p.EndsWith("Qwex, Alpha, Abel, Zyx Port.", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Run_NoVoiceAndNoClips_Exits1()
     {
         var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
@@ -235,6 +247,8 @@ public sealed class NameHearingTests : IDisposable
     {
         public int Clips { get; private set; }
 
+        public HashSet<string> Prompts { get; } = new(StringComparer.Ordinal);
+
         public bool Disposed { get; private set; }
 
         public int PromptLimit => 224;
@@ -244,6 +258,7 @@ public sealed class NameHearingTests : IDisposable
         public string Transcribe(ReadOnlySpan<float> samples, string prompt)
         {
             Clips++;
+            Prompts.Add(prompt);
             return heard ?? throw new InvalidOperationException("whisper_full failed with -1");
         }
 

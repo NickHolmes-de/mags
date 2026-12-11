@@ -71,6 +71,17 @@ public static class PhraseTable
     public static string Prompt { get; } = PromptWith(GameNames);
 
     /// <summary>
+    /// The prompt chosen by <c>voice measure-names</c> (#709): <see cref="Prompt"/> with the universe's
+    /// <paramref name="places"/> and <paramref name="ships"/> after its own names, a place then a ship in turn,
+    /// added while the prompt fits <paramref name="limit"/> in the model's tokens (docs/voice-commands.md "Matching").
+    /// With neither, or when <see cref="Prompt"/> alone doesn't fit, it is <see cref="Prompt"/>, never cut here.
+    /// </summary>
+    /// <param name="tokens">The model's count of a text's tokens.</param>
+    /// <param name="limit">The most tokens of a prompt the model keeps.</param>
+    public static string PromptFor(IReadOnlyList<string> places, IReadOnlyList<string> ships, Func<string, int> tokens, int limit) =>
+        PromptCandidate.Universe(places, ships, tokens, limit).Prompt;
+
+    /// <summary>
     /// The prompt's phrases and the words of the variants, followed by <paramref name="names"/>, so that
     /// <c>voice measure-names</c> builds each candidate as the app's own prompt is built (docs/voice-listening.md
     /// "Measuring the Names Heard").

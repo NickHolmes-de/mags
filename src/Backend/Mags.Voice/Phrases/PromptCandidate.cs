@@ -52,6 +52,37 @@ public sealed record PromptCandidate(string Name, string Prompt, int Tokens, int
         return new(name, prompt, count, offered.Count, kept.Count - PhraseTable.GameNames.Count);
     }
 
+    /// <summary>
+    /// The universe's candidate, the one the app's prompt is (<see cref="PhraseTable.PromptFor"/>): the
+    /// <paramref name="places"/> and <paramref name="ships"/>, a place then a ship in turn, so that the cut keeps both.
+    /// </summary>
+    public static PromptCandidate Universe(IReadOnlyList<string> places, IReadOnlyList<string> ships, Func<string, int> tokens, int limit) =>
+        Cut("universe", InTurn(places, ships), tokens, limit);
+
+    /// <summary>The first of each list, then the second of each, and so on, the rest of the longer one last.</summary>
+    public static IEnumerable<string> InTurn(IReadOnlyList<string> first, IReadOnlyList<string> second)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        return Alternate(first, second);
+    }
+
+    private static IEnumerable<string> Alternate(IReadOnlyList<string> first, IReadOnlyList<string> second)
+    {
+        for (var i = 0; i < Math.Max(first.Count, second.Count); i++)
+        {
+            if (i < first.Count)
+            {
+                yield return first[i];
+            }
+
+            if (i < second.Count)
+            {
+                yield return second[i];
+            }
+        }
+    }
+
     /// <summary>Never the prompt, so that a candidate printed by mistake can't name the player's ships or stops (DATA-19).</summary>
     public override string ToString() => $"PromptCandidate {{ Name = {Name}, Tokens = {Tokens}, Kept = {Kept} of {Offered} }}";
 }

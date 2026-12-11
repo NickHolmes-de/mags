@@ -63,6 +63,45 @@ public sealed class PromptCandidateTests
     }
 
     [Fact]
+    public void Universe_PlacesAndShips_APlaceThenAShipInTurn()
+    {
+        var candidate = PromptCandidate.Universe(["Daymar", "Port Tressler"], ["Arrow", "Aurora", "Avenger"], Items, 1_000);
+
+        Assert.EndsWith("Everus Harbor, Daymar, Arrow, Port Tressler, Aurora, Avenger.", candidate.Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InTurn_ListsOfTwoLengths_TheLongerOnesRestLast() =>
+        Assert.Equal(["a", "1", "b", "2", "3"], PromptCandidate.InTurn(["a", "b"], ["1", "2", "3"]));
+
+    [Fact]
+    public void PromptFor_ManyNames_HoldsEveryPhraseAndFitsTheLimit()
+    {
+        // Words a token each, a cruder count than the model's, which gives a word or more a token.
+        static int Words(string prompt) => prompt.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Length;
+        var places = Enumerable.Range(0, 300).Select(i => $"Place {i}").ToList();
+        var ships = Enumerable.Range(0, 300).Select(i => $"Ship {i}").ToList();
+        const int Limit = 224;
+
+        var prompt = PhraseTable.PromptFor(places, ships, Words, Limit);
+
+        Assert.True(Words(prompt) <= Limit, $"{Words(prompt)} tokens");
+        Assert.Contains("Place 0, Ship 0", prompt, StringComparison.Ordinal);
+        var items = prompt.TrimEnd('.').Split(", ");
+        foreach (var phrase in PhraseTable.Commands.Select(c => c.Phrase)
+            .Concat(PhraseTable.Confirmations.Select(c => c.Phrase))
+            .Concat(PhraseTable.AppPhrases.Select(c => c.Phrase))
+            .Concat(PhraseTable.GameNames))
+        {
+            Assert.Contains(phrase, items);
+        }
+    }
+
+    [Fact]
+    public void PromptFor_NoNames_IsTheAppsPrompt() =>
+        Assert.Equal(PhraseTable.Prompt, PhraseTable.PromptFor([], [], Items, 224));
+
+    [Fact]
     public void PromptWith_TheAppsNames_IsTheAppsPrompt() =>
         Assert.Equal(PhraseTable.Prompt, PhraseTable.PromptWith(PhraseTable.GameNames));
 }

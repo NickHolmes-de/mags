@@ -66,31 +66,12 @@ internal sealed record NameSets(
         return new NameSets(makers, universeShips, places, yourShips, yourStops);
     }
 
-    /// <summary>The universe's candidate's names: a place, then a ship, in turn, so that its cut keeps both.</summary>
-    public IEnumerable<string> Universe => Interleave(Places, Ships);
-
     /// <summary>The player's candidate's names: a ship, then a stop, in turn, so that its cut keeps both.</summary>
-    public IEnumerable<string> Yours => Interleave(YourShips, YourStops);
+    public IEnumerable<string> Yours => PromptCandidate.InTurn(YourShips, YourStops);
 
     /// <summary>The counts alone, so that sets printed by mistake can't name the player's ships or stops.</summary>
     public override string ToString() =>
         $"NameSets {{ Makers = {Makers.Count}, Ships = {Ships.Count}, Places = {Places.Count}, YourShips = {YourShips.Count}, YourStops = {YourStops.Count} }}";
-
-    internal static IEnumerable<string> Interleave(IReadOnlyList<string> first, IReadOnlyList<string> second)
-    {
-        for (var i = 0; i < Math.Max(first.Count, second.Count); i++)
-        {
-            if (i < first.Count)
-            {
-                yield return first[i];
-            }
-
-            if (i < second.Count)
-            {
-                yield return second[i];
-            }
-        }
-    }
 
     private static List<string> Distinct(IEnumerable<string> names) =>
         [.. names.Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -181,7 +162,7 @@ internal sealed class NameHearing(Func<ISpeechTrial> speech, ISynthesisLoader vo
             [
                 PromptCandidate.Current(trial.Tokens),
                 PromptCandidate.Cut("makers", names.Makers, trial.Tokens, limit),
-                PromptCandidate.Cut("universe", names.Universe, trial.Tokens, limit),
+                PromptCandidate.Universe(names.Places, names.Ships, trial.Tokens, limit),
                 PromptCandidate.Cut("yours", names.Yours, trial.Tokens, limit),
             ];
 
