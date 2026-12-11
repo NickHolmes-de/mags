@@ -26,6 +26,10 @@ public sealed class Recogniser(ISpeechLoader loader, Action<Utterance> heard, Ti
     private bool _busy;
     private bool _freeWhenDone;
 
+    // The universe's names last given, and whether the model's prompt was built from them yet.
+    private PromptNames _names = PromptNames.None;
+    private bool _namesPending;
+
     public VoiceStatus? Load()
     {
         lock (_gate)
@@ -47,7 +51,29 @@ public sealed class Recogniser(ISpeechLoader loader, Action<Utterance> heard, Ti
             }
 
             log.Info(string.Create(CultureInfo.InvariantCulture, $"The speech model loaded in {Milliseconds(start)} ms"));
+
+            // No clip is with a model being loaded, so the prompt is built here, counted in its own tokens.
+            _namesPending = !UsePrompt(_speech, _names);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Gives the universe's names the prompt is built from (docs/voice-commands.md "Matching"): at once into a model
+    /// being loaded, and otherwise before the next clip, so that a clip is never heard under a prompt being replaced,
+    /// since the model is not thread-safe. The same names again change nothing.
+    /// </summary>
+    public void UseNames(PromptNames names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        lock (_gate)
+        {
+            if (names.Places.SequenceEqual(_names.Places, StringComparer.Ordinal) && names.Ships.SequenceEqual(_names.Ships, StringComparer.Ordinal))
+            {
+                return;
+            }
+
+            (_names, _namesPending) = (names, true);
         }
     }
 
@@ -60,6 +86,7 @@ public sealed class Recogniser(ISpeechLoader loader, Action<Utterance> heard, Ti
     {
         ISpeechToText speech;
         int generation;
+        PromptNames? names = null;
         lock (_gate)
         {
             if (_speech is null || _freeWhenDone)
@@ -70,11 +97,25 @@ public sealed class Recogniser(ISpeechLoader loader, Action<Utterance> heard, Ti
             speech = _speech;
             generation = _generation;
             _busy = true;
+            if (_namesPending)
+            {
+                (names, _namesPending) = (_names, false);
+            }
         }
 
         ISpeechToText? free = null;
         try
         {
+            // The model is this clip's alone now, so the prompt is replaced before it is heard.
+            if (names is not null && !UsePrompt(speech, names))
+            {
+                // Tried again before the next clip, unless other names came meanwhile.
+                lock (_gate)
+                {
+                    _namesPending |= ReferenceEquals(names, _names);
+                }
+            }
+
             var text = speech.Transcribe(clip.Span);
             var toText = Milliseconds(releasedAt);
             var utterance = PhraseMatcher.Match(text);
@@ -134,6 +175,28 @@ public sealed class Recogniser(ISpeechLoader loader, Action<Utterance> heard, Ti
         }
 
         Free(free);
+    }
+
+    /// <summary>
+    /// Gives the model the prompt <see cref="PhraseTable.PromptFor"/> builds from <paramref name="names"/>, cut in its own
+    /// tokens. The log names the counts, never a name or the prompt (DATA-19). A failure keeps the prompt the model
+    /// has, so that a clip is still heard, and is logged by its type.
+    /// </summary>
+    /// <returns>Whether the prompt was replaced.</returns>
+    private bool UsePrompt(ISpeechToText speech, PromptNames names)
+    {
+        try
+        {
+            var prompt = PromptCandidate.Universe(names.Places, names.Ships, speech.Tokens, speech.PromptLimit);
+            speech.UsePrompt(prompt.Prompt);
+            log.Info(string.Create(CultureInfo.InvariantCulture, $"The speech model's prompt holds {prompt.Kept} of the universe's {prompt.Offered} names, {prompt.Tokens} tokens"));
+            return true;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            log.Warning($"The speech model's prompt was kept, since the new one can't be built: {e.GetType().Name}");
+            return false;
+        }
     }
 
     private void Free(ISpeechToText? speech)

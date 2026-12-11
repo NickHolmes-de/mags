@@ -286,6 +286,15 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private readonly Lock _voiceGate = new();
     private bool _voiceReleased;
 
+    // The speech model's recogniser and the universe's names its prompt is built from, given one read at a time, so that
+    // the last read is the last given (docs/voice-commands.md "Matching").
+    private readonly Recogniser _recogniser;
+    private readonly PromptNameFiles _promptNames;
+    private readonly Lock _namesGate = new();
+
+    // Set while a read of the names waits to start, so that a burst of the watcher's events queues one.
+    private int _namesQueued;
+
     // How often a settings' file that can't be read for now is read again, and after how long.
     private const int SettingsRetries = 3;
     private static readonly TimeSpan SettingsRetryWait = TimeSpan.FromMilliseconds(500);
@@ -653,17 +662,18 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
         // An utterance is carried out on the dispatcher, and a press ends the LLM's exchange in flight, so that nothing
         // reaches the game once the player has moved on (docs/voice-llm.md "One Exchange").
-        var recogniser = new Recogniser(
+        _recogniser = new Recogniser(
             voice.Speech,
             utterance => PostUnlessStopped(() => _commands.Heard(utterance)),
             TimeProvider.System,
             log,
             text => PostUnlessStopped(() => AddLine(ConversationKind.Heard, text)));
+        _promptNames = new PromptNameFiles(folder);
         // The microphone the settings pick is opened at each press, Windows' default in its place while it is missing,
         // which the tooltip's note says once the Audio page's list is built below (docs/voice-listening.md "The Audio").
         _microphone = voice.Microphone;
         _microphone.Use(settings.Microphone);
-        _pushToTalk = new PushToTalk(voice.Reader, voice.Microphone, _mute, recogniser, TimeProvider.System, log);
+        _pushToTalk = new PushToTalk(voice.Reader, voice.Microphone, _mute, _recogniser, TimeProvider.System, log);
         _pushToTalk.StatusChanged += PostTooltip;
         _pushToTalk.Held += held =>
         {
@@ -803,6 +813,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
                     PlacesChanged(_gameDataUpdate.Channel is { } channel && _places.Channel is { } loaded && channel != loaded
                         ? _places.Load(channel)
                         : _places.Refresh());
+                    GiveSpeechNamesAgain();
                     break;
             }
         };
@@ -855,7 +866,12 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
         // The store of places is read again when its file changes, so that an update made while the app runs takes effect
         // (docs/locations.md "Knowing When to Update"), and compared with the build each new Game.log names (LogLine).
-        _placesWatcher = _places.Watch(() => PostUnlessStopped(() => PlacesChanged(_places.Refresh())));
+        // The speech model's prompt takes the universe's names again then too, whichever channel's file changed.
+        _placesWatcher = _places.Watch(() =>
+        {
+            PostUnlessStopped(() => PlacesChanged(_places.Refresh()));
+            GiveSpeechNamesAgain();
+        });
 
         // Voice is tried again when the settings change, as when a console command picks a button (docs/voice.md
         // "Loading Voice").
@@ -2849,6 +2865,9 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         {
             try
             {
+                // The names first, so that a model loaded now is given its prompt as it loads.
+                GiveSpeechNames();
+
                 // The gate keeps the speaker's start and the shutdown's release apart, so that a load the release
                 // overtakes starts nothing. Push-to-talk keeps its own start and exit apart, so that a start after the
                 // shutdown's first step does nothing.
@@ -2867,6 +2886,52 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             }
 
             _dispatcher.Post(VoiceLoaded);
+        }, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Gives the recogniser the universe's names of every channel's file now, off the dispatcher, so that its prompt
+    /// holds them (docs/voice-commands.md "Matching"); the files are read only when one changed.
+    /// </summary>
+    /// <returns>Whether every file was read; a failure is logged by its type, and leaves the names as they were.</returns>
+    private bool GiveSpeechNames()
+    {
+        try
+        {
+            lock (_namesGate)
+            {
+                var (names, whole) = _promptNames.Current();
+                _recogniser.UseNames(names);
+                return whole;
+            }
+        }
+        catch (Exception e)
+        {
+            _log.Warning($"The universe's names can't be given to the speech model: {e.GetType().Name}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A universe's file was written, by the update or by <c>game-data update</c>: its names are given on a worker, so
+    /// that a new patch's names reach the prompt with no restart. A burst of the watcher's events is one read, and a read
+    /// a file failed is made again up to three times, half a second apart, as the settings are. Nothing once the
+    /// shutdown has begun.
+    /// </summary>
+    private void GiveSpeechNamesAgain()
+    {
+        if (_shutdown.Stopped || Interlocked.Exchange(ref _namesQueued, 1) == 1)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            Volatile.Write(ref _namesQueued, 0);
+            for (var tries = 0; !GiveSpeechNames() && tries < SettingsRetries && !_shutdown.Stopped; tries++)
+            {
+                await Task.Delay(SettingsRetryWait).ConfigureAwait(false);
+            }
         }, CancellationToken.None);
     }
 

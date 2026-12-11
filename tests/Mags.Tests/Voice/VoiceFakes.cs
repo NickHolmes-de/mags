@@ -3,6 +3,7 @@ using Mags.Keys;
 using Mags.Voice;
 using Mags.Voice.Audio;
 using Mags.Voice.Buttons;
+using Mags.Voice.Phrases;
 using Mags.Voice.Recognition;
 
 namespace Mags.Tests.Voice;
@@ -251,9 +252,35 @@ internal sealed class FakeSpeechToText : ISpeechToText
     /// <summary>Called as a clip is transcribed, so that a test can act while the clip is with the model.</summary>
     public Action? Transcribing { get; set; }
 
+    /// <summary>The prompt each later clip is heard under; the app's own until one is given.</summary>
+    public string Prompt { get; private set; } = PhraseTable.Prompt;
+
+    /// <summary>The prompt each clip was heard under, in order.</summary>
+    public List<string> PromptsHeard { get; } = [];
+
+    /// <summary>Counted in words, so that a test can tell what fits.</summary>
+    public int PromptLimit { get; set; } = 224;
+
+    public int Tokens(string prompt) => prompt.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+    /// <summary>Whether the next prompt given fails, once.</summary>
+    public bool FailPrompt { get; set; }
+
+    public void UsePrompt(string prompt)
+    {
+        if (FailPrompt)
+        {
+            FailPrompt = false;
+            throw new InvalidOperationException("the prompt failed");
+        }
+
+        Prompt = prompt;
+    }
+
     public string Transcribe(ReadOnlySpan<float> samples)
     {
         Clips++;
+        PromptsHeard.Add(Prompt);
         Transcribing?.Invoke();
         return Texts.TryDequeue(out var text) ? text : string.Empty;
     }

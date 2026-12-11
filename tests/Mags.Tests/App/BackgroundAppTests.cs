@@ -1176,6 +1176,24 @@ public sealed class BackgroundAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Voice_AUniversesFile_GivesTheSpeechModelThePromptBuiltFromIt()
+    {
+        UniverseFile.Write(UniverseFile.PathFor(_folder, "LIVE"), Mags.Tests.Places.TestPlaces.Store());
+        var store = new SettingsStore(Path.Combine(_folder, SettingsStore.FileName), _log);
+        store.Save(new Settings { StartWithWindows = false, SetupSeen = true, SharedButton = PushToTalkButton.Key(0x1D, extended: true) });
+        var run = _app.RunAsync();
+        await _tray.Started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await Eventually(() => _app.VoiceReady);
+
+        Assert.EndsWith(", Kesh Gateway.", _speech.Speech.Prompt, StringComparison.Ordinal);
+        Assert.StartsWith(PhraseTable.Prompt[..^1], _speech.Speech.Prompt, StringComparison.Ordinal);
+
+        await _app.ShutdownAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Voice_NoSpeakingVoice_LoadsWithTheNote()
     {
         _voiceLoader.Present = false;

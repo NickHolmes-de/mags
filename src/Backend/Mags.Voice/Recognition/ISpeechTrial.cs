@@ -3,7 +3,7 @@ namespace Mags.Voice.Recognition;
 /// <summary>
 /// The speech-to-text with its prompt given at each clip, for <c>voice measure-names</c>, which hears the same clips
 /// under several prompts (docs/voice-listening.md "Measuring the Names Heard"). The app's own recognition uses
-/// <see cref="ISpeechToText"/>, whose prompt is fixed.
+/// <see cref="ISpeechToText"/>, whose prompt is replaced only between clips.
 /// </summary>
 public interface ISpeechTrial : IDisposable
 {

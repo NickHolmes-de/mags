@@ -7,7 +7,8 @@ namespace Mags.Voice.Native;
 
 /// <summary>
 /// <c>whisper.cpp</c> on the CPU, as ADR 0013 decides: four threads, the encoder's context cut to 15 seconds
-/// (<c>audio_ctx</c> 750), English, and a prompt of the phrases and the game's names. Nothing it says reaches a file,
+/// (<c>audio_ctx</c> 750), English, and a prompt of the phrases and the game's names, <see cref="PhraseTable.Prompt"/>
+/// until <see cref="UsePrompt"/> gives the one built from the universe's names. Nothing it says reaches a file,
 /// the console or the log: its printing is off, and its log and ggml's go to a callback that drops every line, so that
 /// no token of what was said is written anywhere (DATA-19).
 /// </summary>
@@ -24,7 +25,9 @@ internal sealed class WhisperSpeechToText : ISpeechToText, ISpeechTrial
     private static readonly WhisperMethods.LogCallback DropLine = (_, _, _) => { };
 
     private nint _context;
-    private readonly nint _prompt;
+
+    // Replaced between clips only, by UsePrompt, so that a clip is never heard under a prompt being freed.
+    private nint _prompt;
     private readonly nint _language;
 
     private WhisperSpeechToText(nint context)
@@ -65,6 +68,15 @@ internal sealed class WhisperSpeechToText : ISpeechToText, ISpeechTrial
     }
 
     public string Transcribe(ReadOnlySpan<float> samples) => Transcribe(samples, _prompt);
+
+    public void UsePrompt(string prompt)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        ObjectDisposedException.ThrowIf(_context == 0, this);
+        var old = _prompt;
+        _prompt = Marshal.StringToCoTaskMemUTF8(prompt);
+        Marshal.FreeCoTaskMem(old);
+    }
 
     /// <summary>Half the model's text context, the most of a prompt <c>whisper_full</c> keeps.</summary>
     public int PromptLimit

@@ -135,6 +135,91 @@ public sealed class RecogniserTests : IDisposable
         Assert.Contains("Push-to-talk did not start, since the speech-to-text can't be loaded: ggml-base.en.bin is missing", _logText.ToString(), StringComparison.Ordinal);
     }
 
+    private static readonly PromptNames Names = new(["Lowport", "Kesh Gateway"], ["Anvil Asgard"]);
+
+    [Fact]
+    public void Load_NoNames_UsesTheAppsPrompt()
+    {
+        _recogniser.Load();
+
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+
+        Assert.Equal(PhraseTable.Prompt, Assert.Single(_loader.Speech.PromptsHeard));
+        Assert.Contains("The speech model's prompt holds 0 of the universe's 0 names", _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_NamesGivenBefore_UsesThePromptBuiltFromThem()
+    {
+        _recogniser.UseNames(Names);
+
+        _recogniser.Load();
+
+        Assert.Equal(PhraseTable.PromptFor(Names.Places, Names.Ships, _loader.Speech.Tokens, 224), _loader.Speech.Prompt);
+        Assert.EndsWith("Lowport, Anvil Asgard, Kesh Gateway.", _loader.Speech.Prompt, StringComparison.Ordinal);
+
+        // The log names the counts, never a name (DATA-19).
+        var log = _logText.ToString();
+        Assert.Contains("The speech model's prompt holds 3 of the universe's 3 names", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Lowport", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UseNames_AfterTheLoad_IsTheNextClipsPrompt()
+    {
+        _recogniser.Load();
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+
+        _recogniser.UseNames(Names);
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+
+        Assert.Equal([PhraseTable.Prompt, PhraseTable.PromptFor(Names.Places, Names.Ships, _loader.Speech.Tokens, 224)], _loader.Speech.PromptsHeard);
+    }
+
+    [Fact]
+    public void UseNames_WhileAClipIsWithTheModel_WaitsForTheNextClip()
+    {
+        _recogniser.Load();
+        var speech = _loader.Speech;
+        speech.Transcribing = () => _recogniser.UseNames(Names);
+
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+        var during = speech.Prompt;
+        speech.Transcribing = null;
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+
+        Assert.Equal(PhraseTable.Prompt, during);
+        Assert.NotEqual(PhraseTable.Prompt, speech.PromptsHeard[1]);
+    }
+
+    [Fact]
+    public void UseNames_APromptThatFails_KeepsTheOldOneForTheClipAndTriesAgainBeforeTheNext()
+    {
+        _recogniser.Load();
+        var speech = _loader.Speech;
+        speech.FailPrompt = true;
+        _recogniser.UseNames(Names);
+
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+
+        Assert.Equal(PhraseTable.Prompt, speech.PromptsHeard[0]);
+        Assert.Equal(PhraseTable.PromptFor(Names.Places, Names.Ships, speech.Tokens, 224), speech.PromptsHeard[1]);
+        Assert.Contains("The speech model's prompt was kept, since the new one can't be built: InvalidOperationException", _logText.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UseNames_TheSameNamesAgain_BuildsNoPrompt()
+    {
+        _recogniser.UseNames(Names);
+        _recogniser.Load();
+
+        _recogniser.UseNames(new PromptNames([.. Names.Places], [.. Names.Ships]));
+        _recogniser.Recognise(new float[16_000], _time.GetTimestamp());
+
+        Assert.Single(_logText.ToString().Split('\n'), line => line.Contains("The speech model's prompt holds", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Unload_FreesTheModelOnce()
     {

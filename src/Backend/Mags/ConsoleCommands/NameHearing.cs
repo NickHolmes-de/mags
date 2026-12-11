@@ -25,8 +25,6 @@ internal sealed record NameSets(
     IReadOnlyList<string> YourShips,
     IReadOnlyList<string> YourStops)
 {
-    private static readonly PlaceKind[] SaidKinds = [PlaceKind.Planet, PlaceKind.Moon, PlaceKind.City, PlaceKind.Station];
-
     /// <summary>The sets from the universe's stock ships, its stores of places, the first knowing a stop naming it, and the ledger's records.</summary>
     public static NameSets Gather(IReadOnlyList<UniverseShip> ships, IReadOnlyList<PlaceStore> stores, IReadOnlyList<LedgerRecord> records)
     {
@@ -42,13 +40,9 @@ internal sealed record NameSets(
             .ThenBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => g.Key)
             .ToList();
-        var universeShips = Distinct(ships.Select(s => SpokenText.Name(s.Ship)).Order(StringComparer.Ordinal));
-        var places = Distinct(stores
-            .SelectMany(s => s.Places)
-            .Where(p => p.Shown && SaidKinds.Contains(p.Kind))
-            .OrderBy(p => Array.IndexOf(SaidKinds, p.Kind))
-            .ThenBy(p => SpokenText.Name(p.Name), StringComparer.Ordinal)
-            .Select(p => SpokenText.Name(p.Name)));
+        // The universe's names as the app's prompt takes them, so that the measure builds the same prompt.
+        var universeShips = PromptNameFiles.Ships(ships);
+        var places = PromptNameFiles.Places(stores);
 
         var yourShips = Latest(records
             .Where(r => r.At?.Ship is not null)
@@ -72,9 +66,6 @@ internal sealed record NameSets(
     /// <summary>The counts alone, so that sets printed by mistake can't name the player's ships or stops.</summary>
     public override string ToString() =>
         $"NameSets {{ Makers = {Makers.Count}, Ships = {Ships.Count}, Places = {Places.Count}, YourShips = {YourShips.Count}, YourStops = {YourStops.Count} }}";
-
-    private static List<string> Distinct(IEnumerable<string> names) =>
-        [.. names.Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Each name once, the one seen last first, then by name, so that the order is the same at every run.</summary>
     private static List<string> Latest(IEnumerable<(string Name, DateTimeOffset Time)> seen) =>

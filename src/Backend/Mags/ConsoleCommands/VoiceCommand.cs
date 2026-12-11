@@ -7,8 +7,6 @@ using Mags.Game.Input;
 using Mags.Keys;
 using Mags.Ledger;
 using Mags.Logging;
-using Mags.Places;
-using Mags.Store.Sqlite;
 using Mags.Voice.Audio;
 using Mags.Voice.Buttons;
 using Mags.Voice.Llm;
@@ -417,19 +415,11 @@ internal static class VoiceCommand
             own = read;
         }
 
-        var ships = new List<UniverseShip>();
-        var stores = new List<PlaceStore>();
-        foreach (var path in UniverseFile.Paths(AppFolder.Path))
+        // Read as the app reads them for its prompt (PromptNameFiles), so that the measure builds the same prompt.
+        var (ships, stores, failures) = PromptNameFiles.ReadFiles(UniverseFile.Paths(AppFolder.Path));
+        foreach (var failure in failures)
         {
-            try
-            {
-                ships.AddRange(UniverseFile.ReadShips(path));
-                stores.Add(UniverseFile.Read(path));
-            }
-            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or SqliteLoadException or SqliteException)
-            {
-                Console.Out.WriteLine($"The game's data can't be read: {e.GetType().Name}.");
-            }
+            Console.Out.WriteLine($"The game's data can't be read: {failure}.");
         }
 
         if (stores.Count == 0)
