@@ -97,7 +97,7 @@ Each principle names its tension with a ground rule, and how it is resolved.
 - **A point of view.** He disagrees, warns and grumbles. He carries out the command anyway, since the player is the captain.
 - **Asking back.** A crew mate asks "which ship?" and uses the answer.
   - *Tension*: DATA-31 carries only the player's words to the next exchange.
-  - *Resolution*: his last answer is carried too, in memory, for the same five minutes, and is never kept. It is carried only from an exchange that called no query, since an answer after one may hold text from the game, which would stop a command after it (GAME-16); so he asks back before he queries. Whether an answer after a query is carried too is #714.
+  - *Resolution*: his last answer is carried too, in memory, for the same five minutes, and is never kept. It is carried only from an exchange that called no query, since an answer after one may hold text from the game, which would stop a command after it (GAME-16); so he asks back before he queries. An answer after a query stays uncarried, so that GAME-16 holds and every command works after a ledger question; an offer after one is the cost (#714).
 - **Timing and restraint.** He reads the moment: terse under fire, longer in port, silent when silence is better. Restraint is part of the character, not a cap.
 - **The world around him.** He lives in the verse, so he knows where he is without looking it up.
   - *Resolution*: each exchange carries a short briefing in place of the state note. It says where the player is and what the place is like, the ship, the contract they are on, what has happened this session, and what is wrong now. The place's, ship's and faction's own text from `Data.p4k` gives the verse in its own words, right for the build.
