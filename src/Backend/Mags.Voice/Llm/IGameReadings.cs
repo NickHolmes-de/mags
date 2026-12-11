@@ -1,7 +1,7 @@
 namespace Mags.Voice.Llm;
 
 /// <summary>
-/// What the game shows now, as an exchange reads it at its start (docs/voice-llm-state-note.md "The State Note"):
+/// What the game shows now, as an exchange reads it at its start (docs/voice-llm-briefing.md "The State Note"):
 /// filled by the executable from the same readings and bands as <c>now</c>'s views, so that <c>Mags.Voice</c>
 /// needs no reference to the game-state layer and a test stands in for it.
 /// </summary>

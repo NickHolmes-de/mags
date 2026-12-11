@@ -6,7 +6,7 @@ using Mags.Voice.Speaking;
 namespace Mags.Tests.App;
 
 /// <summary>
-/// The situation of docs/voice-llm-state-note.md "The State Note": each one, the order between them, none with no
+/// The situation of docs/voice-llm-briefing.md "The Situation": each one, the order between them, none with no
 /// stream, the time a fire warning was last lit, the fuel's latch, and that only its fixed words can leave (DATA-17).
 /// </summary>
 public sealed class SituationWatchTests

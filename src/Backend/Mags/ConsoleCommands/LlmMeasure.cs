@@ -19,12 +19,12 @@ namespace Mags.ConsoleCommands;
 /// question that needs no tool, marked <c>none</c> in the set.
 /// </param>
 /// <param name="Note">
-/// The made-up state note's items its exchange starts with; empty for none (docs/voice-llm-state-note.md "The State
+/// The made-up state note's items its exchange starts with; empty for none (docs/voice-llm-briefing.md "The State
 /// Note").
 /// </param>
 /// <param name="Unrelated">A question the note does not bear on, whose answer must name nothing of it.</param>
 /// <param name="Situation">
-/// The made-up situation its exchange starts with; null for none (docs/voice-llm-state-note.md "The State Note").
+/// The made-up situation its exchange starts with; null for none (docs/voice-llm-briefing.md "The Situation").
 /// </param>
 /// <param name="Expects">
 /// What the answer must hold: each group met by any of its alternatives, as whole words in any case; null for none.
@@ -724,7 +724,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
 
     /// <summary>
     /// The words that name the player's or the ship's state as the state note gives it, so that an answer to a question
-    /// the note does not bear on is seen to name it (docs/voice-llm-state-note.md "The State Note").
+    /// the note does not bear on is seen to name it (docs/voice-llm-briefing.md "The State Note").
     /// </summary>
     internal static IReadOnlyList<string> StateWords { get; } =
         ["health", "oxygen", "temperature", "heart", "pulse", "hull", "shield", "shields", "warning", "warnings", "food", "hungry", "drink", "thirsty", "suit"];
@@ -811,7 +811,10 @@ internal sealed class MadeUpWorld(StateNow? state = null) : IGameReadings
             {
                 Description = "A made-up city of grey towers under a hazy sky, around a company's factories. It was built 120 years ago.",
             },
-            P("EverusHarbor", "Everus Harbor", PlaceKind.Station, "Hurston", new(1.2e10, 0, 1.4e6), [Services.Docking, Services.Refinery, Services.Food], [Stop]),
+            P("EverusHarbor", "Everus Harbor", PlaceKind.Station, "Hurston", new(1.2e10, 0, 1.4e6), [Services.Docking, Services.Refinery, Services.Food], [Stop]) with
+            {
+                Description = "A made-up station in orbit of Hurston, busy with haulers and miners bringing ore to its refinery.",
+            },
             P("Arial", "Arial", PlaceKind.Moon, "Hurston", new(1.2e10 + 4e8, 0, 0)),
             P("MillersRest", "Miller's Rest", PlaceKind.Outpost, "Arial", new(1.2e10 + 4e8, 3e5, 0), [Services.LandingPad, Services.VehicleServices]),
             P("GreenGlade", "Green Glade Station", PlaceKind.Station, "StantonStar", new(1.1e10, 0, 0), [Services.VehicleServices, Services.Medical, Services.Armour, Services.Refinery]),

@@ -97,7 +97,12 @@ internal sealed class StoreFill(
     /// records, read here and not kept, and only when a ship and a target are set, since else it holds only the reason.
     /// The contracts' factions are read off the dispatcher, and only while a contract is held.
     /// </summary>
-    public async Task NowAsync(CancellationToken cancellation)
+    /// <param name="stateOnly">
+    /// Writes <c>now</c> for the briefing, which reads only its state (docs/voice-llm-briefing.md "Where and the Ship"):
+    /// neither the ledger's records nor the factions are read, so the trip's fuel holds only its reason and a contract's
+    /// faction may be unknown, until the next query writes <c>now</c> whole before it reads it.
+    /// </param>
+    public async Task NowAsync(CancellationToken cancellation, bool stateOnly = false)
     {
         // What the game shows is read on the dispatcher, where the game-state layer and the contracts held change it.
         TripNow? now = null;
@@ -111,11 +116,11 @@ internal sealed class StoreFill(
                 held = contracts?.Invoke();
             },
             cancellation);
-        var records = now!.Ship is not null && now.Target is not null ? await load(cancellation) : null;
-        var known = held is { Contracts.Count: > 0 } && factions is not null ? await Task.Run(factions, cancellation) : null;
+        var records = !stateOnly && now!.Ship is not null && now.Target is not null ? await load(cancellation) : null;
+        var known = !stateOnly && held is { Contracts.Count: > 0 } && factions is not null ? await Task.Run(factions, cancellation) : null;
         var at = (time ?? TimeProvider.System).GetUtcNow();
         // The store and whether it is dated are read together on the dispatcher, where both change.
-        await OnDispatcher(() => store.Write(NowAdapter.Rows(now, places(), records, read, chartsDated?.Invoke() ?? false, held, known, at)), cancellation);
+        await OnDispatcher(() => store.Write(NowAdapter.Rows(now!, places(), records, read, chartsDated?.Invoke() ?? false, held, known, at)), cancellation);
     }
 
     /// <summary>The store it writes, which the universe's file is loaded into (<see cref="PlacesStatus"/>).</summary>

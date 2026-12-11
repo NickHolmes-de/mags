@@ -114,6 +114,70 @@ internal sealed class StoreQueries(Func<StoreFill?> fill, AppLog log) : IStoreQu
         }
     }
 
+    /// <summary>
+    /// What the briefing takes from the store (docs/voice-llm-briefing.md "Where and the Ship"): <c>now</c>'s state
+    /// is written first, without the ledger's records or the factions, which only a query reads, and <c>history</c> is
+    /// not built; then the store's views are read on the queries' connection. The whole is bounded by
+    /// <see cref="BriefingTime"/>, so that a command waits on it no longer, as one waiting on the gate behind a query
+    /// would. With no store, one that can't be written or read, or one past its time, nothing is known; a failure is
+    /// logged by its type alone (DATA-6), and the exchange goes on.
+    /// </summary>
+    public async Task<BriefingFacts> BriefingAsync(CancellationToken cancellation)
+    {
+        if (Volatile.Read(ref _disposed) || fill() is not { } store)
+        {
+            return BriefingFacts.None;
+        }
+
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        bounded.CancelAfter(BriefingTime);
+        try
+        {
+            return await ReadBriefingAsync(store, bounded.Token);
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            log.Info("The briefing's place and ship were left out: the store took too long");
+            return BriefingFacts.None;
+        }
+    }
+
+    /// <summary>The longest the briefing's write and read of the store may take before it is left out.</summary>
+    public static readonly TimeSpan BriefingTime = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Writes <c>now</c>'s state and reads the briefing's facts, within <paramref name="cancellation"/>.</summary>
+    private async Task<BriefingFacts> ReadBriefingAsync(StoreFill store, CancellationToken cancellation)
+    {
+        try
+        {
+            await store.NowAsync(cancellation, stateOnly: true);
+        }
+        catch (ObjectDisposedException)
+        {
+            return BriefingFacts.None;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.Error("The crew member's store could not be made fresh for the briefing", e);
+            return BriefingFacts.None;
+        }
+
+        await _gate.WaitAsync(cancellation);
+        try
+        {
+            return _disposed ? BriefingFacts.None : Tool(store).ReadBriefing();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.Error("The briefing could not be read from the crew member's store", e);
+            return BriefingFacts.None;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>The query tool over <paramref name="store"/>, its connection opened at the first call and kept; under the gate.</summary>
     private StoreQueryTool Tool(StoreFill store)
     {

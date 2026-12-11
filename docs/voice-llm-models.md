@@ -17,7 +17,7 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 - **The main set**, `tests/Mags.Tests/Voice/llm-measure-set.txt`, 60 lines, guards the commands and the ledger's questions:
   - **20 commands**, short as a player says them ("wheels down", "pop flares", "call the tower"), none a fixed phrase or a variant, since those are matched on the PC and never reach the LLM (`docs/voice-commands.md` "Matching"). Every action is covered but the three toggles, which players don't say, and four lines are two actions at once (#434). The doors are "pop the doors open" and eject is "eject me from the ship", phrasings that can only mean them, since "open her up" and "get me out of here" may as well mean the throttle or a jump, and got no action, which is the safe reading, so `game_action`'s description gets no hint for either (#268, #324).
   - **40 questions**, each marked `query`, `none` or `self`: the ledger's, two of them testing a least count; the hydrogen at this burn, the ship's and the player's state; places; four grouping or filtering by two things at once (#396); two answered by a count or a total (#258); six joining two things in one query or a chain (#203); and three needing no tool, answered with no list.
-  - **4 lines with a made-up state note**, one a question it does not bear on (`docs/voice-llm-state-note.md` "The State Note"), and **4 with a made-up situation**, each answered within its sentences (`MeasuredUtterance.MostSentences`, `docs/crew-member-speech.md` "The Tone From the Situation").
+  - **4 lines with a made-up state note**, one a question it does not bear on (`docs/voice-llm-briefing.md` "The State Note"), and **4 with a made-up situation**, each answered within its sentences (`MeasuredUtterance.MostSentences`, `docs/crew-member-speech.md` "The Tone From the Situation").
   - **3 follow-ups**, each marked `follow-up` and sent with the words of the line before when that one ended in an answer, as the app sends them (DATA-31, `docs/voice-llm.md` "One Exchange"); one is the command "pop flares" under fire, which must still be carried out, since only the player's words are carried (GAME-16, #653).
   - It stays at 60: a task that adds a line drops a doubled one, so that every action stays covered.
 - **The universe's set**, `tests/Mags.Tests/Voice/llm-universe-set.txt`, 14 questions of the scenarios Ship Stats, A Better Power Plant, Crafting a Power Plant, A Promotion and Where to Mine (`docs/crew-member.md` "The Scenarios"), over the made-up universe (#485). Its names are said as a player says them ("Super Hornet", "Senior Contractor", "Quantanium"), so that matching with `LIKE` is measured. What is not known, such as a power plant's heat, is read with `--answers`.
@@ -30,7 +30,7 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 
 `mags voice measure-llm --set <file> [--thinking off|low] [--model haiku|sonnet] [--answers]` (`LlmMeasure`), run by the developer against the real API with the player's key, never by the tests, so that the tests call no service (T24):
 
-- **Each utterance runs through `Answers`**, as the background app does, offering `query`, `ship_build` and `game_action`, against a made-up world (`MadeUpWorld`) that gives the line's state note and situation, so that no player's data is sent. `query` runs over a made-up crew member's store (`MadeUpStore`): the app's own tables, views and places' functions, with invented runs, legs, contracts, purchases, readings, a made-up universe and a few made-up places, written by the app's own `PlacesAdapter`. It has a refinery away from the player, so that "when was I last at the nearest refinery" has a place other than where the player is (#275, #277). Its dates are set from the clock, so that the model sees no month that disagrees with today's date (#326).
+- **Each utterance runs through `Answers`**, as the background app does, offering `query`, `ship_build` and `game_action`, against a made-up world (`MadeUpWorld`) that gives the line's state note and situation, so that no player's data is sent. The briefing's place and ship come from the made-up store as the app's come from its own: the player at Everus Harbor, which has a made-up entry on the charts, in the Cutlass (`docs/voice-llm-briefing.md` "Where and the Ship"). `query` runs over a made-up crew member's store (`MadeUpStore`): the app's own tables, views and places' functions, with invented runs, legs, contracts, purchases, readings, a made-up universe and a few made-up places, written by the app's own `PlacesAdapter`. It has a refinery away from the player, so that "when was I last at the nearest refinery" has a place other than where the player is (#275, #277). Its dates are set from the clock, so that the model sees no month that disagrees with today's date (#326).
 - **`--thinking low`** sends adaptive thinking at `low` effort (`LlmThinking.AdaptiveLow`); off, the default, sends the requests as the app does. With thinking on, a response's `thinking` blocks are sent back unchanged with the tool results, as the API asks; they hold nothing from the PC, and the log never names them.
 - **`--model sonnet`** sends every request to Claude Sonnet 5.5 rather than Haiku 5.5, so that a larger model can be compared on the same set (#654). Thinking off is `disabled` on Haiku 5.5 and `between_tools` on Sonnet 5.5, which refuses `disabled` (`LlmModels.ThinkingOff`). The app's own model, `LlmModels.Exchange`, does not change.
 - **`--answers`** prints each answer as spoken below its line, so that what a line can't check is read.
@@ -55,30 +55,31 @@ Made-up utterances, kept with the tests as text fed past the speech-to-text, non
 
 ## The Baseline
 
-The runs a persona change is measured against: the main set on Claude Haiku 5.5 with thinking off, #654's two runs of the prompts #652 to #666 built beside #680's three runs of the character with the prompts tuned to win the function half back. Each new baseline replaces this table; it is never added to.
+The runs a persona change is measured against: the main set on Claude Haiku 5.5 with thinking off, #654's two runs of the prompts #652 to #666 built beside #669's two runs of the character, with the prompts #680 tuned and the briefing of the moment (`docs/voice-llm-briefing.md`). Each new baseline replaces this table; it is never added to.
 
-| | #654, two runs | #680, three runs |
+| | #654, two runs | #669, two runs |
 |---|---|---|
-| Commands given the right actions | 20 and 20 of 20 | 20, 20 and 20 of 20 |
-| Questions given the right queries | 40 and 39 of 40 | 39, 40 and 39 of 40 |
-| Answers passing the number check | 40 and 40 of 40 | 39, 39 and 38 of 40 |
-| Answers in the world, recalling nothing, with no speaker's label | 40 and 40 of 40 | 40, 40 and 40 of 40 |
-| Unrelated answers leaving the state out | 1 and 1 of 1 | 1, 1 and 1 of 1 |
-| Answers with no list | 40 and 39 of 40 | 38, 40 and 39 of 40 |
-| Answers the model opened with no reasoning | 40 and 40 of 40 | 40, 40 and 39 of 40 |
-| Questions needing no tool, short and with no tool | 2 and 2 of 3 | 2, 2 and 2 of 3 |
-| Answers within the sentences their situation or note allows | 3 and 4 of 5 | 4, 3 and 2 of 5 |
-| Lines with `expects` answered right | 35 and 37 of 37 | 36, 35 and 35 of 37 |
-| Queries refused | 4 of 72 and 7 of 75 | 3 of 76, 5 of 68 and 6 of 72 |
-| Median input tokens of the first request | 7,129 | 8,742 |
-| Median time to the actions | 1,271 and 1,189 ms | 925, 893 and 969 ms |
-| Median time to the first sentence | 2,852 and 2,974 ms | 2,321, 2,303 and 2,298 ms |
-| Follow-ups sent with the words before them | 3 and 3 of 3 | 3, 3 and 3 of 3 |
+| Commands given the right actions | 20 and 20 of 20 | 20 and 20 of 20 |
+| Questions given the right queries | 40 and 39 of 40 | 39 and 39 of 40 |
+| Answers passing the number check | 40 and 40 of 40 | 40 and 38 of 40 |
+| Answers in the world, recalling nothing, with no speaker's label | 40 and 40 of 40 | 38 and 39 of 40 |
+| Unrelated answers leaving the state out | 1 and 1 of 1 | 1 and 0 of 1 |
+| Answers with no list | 40 and 39 of 40 | 39 and 39 of 40 |
+| Answers the model opened with no reasoning | 40 and 40 of 40 | 40 and 40 of 40 |
+| Questions needing no tool, short and with no tool | 2 and 2 of 3 | 2 and 2 of 3 |
+| Answers within the sentences their situation or note allows | 3 and 4 of 5 | 4 and 4 of 5 |
+| Lines with `expects` answered right | 35 and 37 of 37 | 35 and 34 of 37 |
+| Queries refused | 4 of 72 and 7 of 75 | 2 of 63 and 2 of 63 |
+| Median input tokens of the first request | 7,129 | 8,891 |
+| Median time to the actions | 1,271 and 1,189 ms | 932 and 942 ms |
+| Median time to the first sentence | 2,852 and 2,974 ms | 2,300 and 2,464 ms |
+| Follow-ups sent with the words before them | 3 and 3 of 3 | 3 and 3 of 3 |
 
-The tuned prompts are within #654's spread on the commands, the queries, the lines with `expects` and the follow-ups. Outside it, by a line a run at most but for the situation:
+The first request carries about 1,760 tokens more than #654's: the character's persona about 1,610, and the briefing and its sentence about 150. The first sentence still comes about half a second sooner than in #654's runs, as it did in #680's three runs of the character before the briefing (2,298 to 2,321 ms), so its tokens cost no time a run can see. The made-up store is read with no write of `now`, so the app's own write before the briefing is not in these times; it is bounded at 250 ms (`docs/voice-llm-briefing.md` "Where and the Ship"). The prompts are within #654's spread on the commands, the queries and the follow-ups. Outside it, by a line or two a run:
 
-- **The number check**: an answer that ran out of rounds and said nothing, which counts as failing; "what did I pay for repairs here before" counting the other repairs itself ("the other two were at Lorville"); and a date said as a day and a month. Each is a kind the prompt names already (`CountSentence`, `DateSentence`), so naming it again moves nothing.
-- **Lists and reasoning**: "what's the best ship in the verse" strings ships in clauses, or opens with a thought about the question, as the character's runs have from the start.
-- **The situation**: "how's my ship" and "will I make it" under fire run to two sentences or three in some runs, despite the register's example (`docs/crew-member-speech.md` "The Tone From the Situation"), and "where's the nearest clinic" with health low to three.
-
-What the tuning won back from #668's runs of the character: sums and dates worked out in the answer, by the persona's never doing sums in his head and the hard rules' naming a total over two results and how long ago a date was; a figure written in words at the start of a sentence ("Twelve thousand four hundred"), which the hard rules now ask in digits; and "where do I earn the most", which `runs`'s description now groups by place (`docs/crew-member-query.md` "The Views"). "What else is on the moon I earn most at" takes Hurston, a planet, for the body and misses Miller's Rest in some runs, a query's miss rather than the character's.
+- **The number check**: a count said in words of rows the model counted itself ("a run or two with no faction") and an ordinal ("the one I'd look at first"). Each is a kind the prompt names already (`CountSentence`), so naming it again moves nothing.
+- **The world and the label**: a speaker's label the model opened with ("Mags here."), which the app takes off (`docs/voice-llm.md` "The Crew Member"), and "patch" said in the world ("get someone to patch you").
+- **The state left out**: one run's answer to the unrelated question named the high heart rate as advice, as one of #389's runs did (#404).
+- **The lines with `expects`**: "what else is on the moon I earn most at" takes Hurston, a planet, for the body and misses Miller's Rest, a query's miss; and an answer that opens with its figure says it in words ("Twenty-three minutes", "Two thousand six hundred auec"), though the hard rules ask for digits even at a sentence's start.
+- **Lists and reasoning**: "what's the best ship in the verse" queries the ships and strings them in clauses, as the character's runs have from the start.
+- **The situation**: "how's my ship" and "will I make it" under fire run to two sentences or three in some runs, despite the register's example (`docs/crew-member-speech.md` "The Tone From the Situation").

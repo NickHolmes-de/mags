@@ -608,7 +608,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _readingSubscriptions.Add(layer.SubscribeReading(GameReadings.Balance, _earnings.Balance));
 
         // The situation keeps what the layer does not: the last credit's time, and which fire warning is lit and when
-        // the last went out (docs/voice-llm-state-note.md "The State Note").
+        // the last went out (docs/voice-llm-briefing.md "The Situation").
         _readingSubscriptions.Add(layer.SubscribeReading(GameReadings.Balance, _situation.Balance));
         foreach (var key in SituationWatch.FireWarnings)
         {

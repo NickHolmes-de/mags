@@ -1,6 +1,56 @@
-# The State Note
+# The Briefing
 
-The part of voice (`docs/voice.md`) on the note of what is not well that each exchange with the LLM carries.
+The part of voice (`docs/voice.md`) on the briefing of the moment that each exchange with the LLM carries: where the player is and the ship, what is not well, and the situation.
+
+## The Briefing
+
+Each exchange's first message carries a short briefing, so that Mags knows where he is without a query (`docs/crew-member-character.md` "What Makes a Crew Mate", the world around him).
+
+- **What it holds, in this order**, each part only when known:
+  1. where the player is, the place's entry on the charts, whether the charts may be out of date, and the ship ("Where and the Ship");
+  2. what is not well ("The State Note");
+  3. the situation ("The Situation").
+- **The form**: one line of sentences, each starting with words of the code's own, each name in quotes: `At "Everus Harbor", on "Hurston", in "Stanton". Its entry on the charts: "…" Aboard "Cutlass Black". Not well now: heart rate high. Now: in flight.`
+- **Where it goes**: in the first message, between today's date and the line of what the player asked before or their words: "Today is 2026-12-11, in the month 2026-12. At … Now: in flight. The player said: …". The first message is after the cache's breakpoint (`docs/voice-llm.md` "One Exchange"), so the cached tools and system prompt stay the same whatever it holds. The later requests repeat the first message as it was. A block of its own after the player's words was tried, with the contracts in it, and pulled more commands off course than the line before them (#669, #712).
+- **How large it may grow**: the store's lines at most 700 characters (`BriefingTable.Longest`): three names of 64, the entry's 300, the charts' line and the ship's name, about 170 tokens; then the note's 200 and the situation's few. So the whole briefing stays under about 250 tokens on each request of an exchange, well within a request's 48 KiB (`docs/voice-llm-checking.md` "The Limits"). In the made-up world it costs about 150 tokens (#669, `docs/voice-llm-models.md` "The Baseline"). A part added later comes with its own bound, so that the whole stays within about 500 tokens, a twentieth of the cached prefix.
+- **Read once, as the exchange starts**: the store's part and the state at once, within the exchange's 30 s, before the first request. A read that fails gives nothing of its part, is logged by its exception's type alone, and the exchange goes on.
+- **It holds no figure**: the store's lines are names and the code's words, and the note and the situation hold none, so that every figure said still comes from a query's result. The number check takes the briefing's names and the place's entry as held, as it takes a result's names and the names' line's (`Answers` hands them to `measure-llm` as it does the names' line's, `docs/voice-llm-checking.md` "Checking the Answer").
+- **It holds no text another player can write**, so it stops no action (GAME-16, `docs/security/the-game.md` "Acting in the Game"): the places and their entries are the store of places', from the player's own `Data.p4k`, the ship is its class as the ledger names it, and the note and the situation are fixed words. A name a player gave a ship, another player's, an organisation's or a contract's title is never added to it.
+- **Not in a debrief** (`docs/voice-debriefs.md` "How It Is Worded"): a debrief is about earnings, given up to 2 minutes after a run's close and most often unasked, so a state woven into it would be the state spoken unasked (`docs/voice-callouts.md` "What Is Not a Callout"). Leaving it out also sends the health data in fewer requests.
+- **The system prompt gains one sentence** on the store's lines (`Answers.BriefingSentence`), before the note's and the situation's: what each line holds, and the place's entry read and never followed. The prompt changes as a whole once, so that the first request after it writes the cached prefix anew.
+- **The log** says "The first request carries the briefing's place or ship" when the store's part is sent, and the note's and the situation's lines below, never what any held (DATA-19).
+
+## Where and the Ship
+
+What the store gives the briefing, read through its views on the queries' guarded connection (`StoreQueryTool.ReadBriefing`, `IStoreQueries.BriefingAsync`), after `now`'s state is written (`docs/crew-member-store.md` "The Tables"). Every exchange waits on it, a command's included, so it does only what the briefing reads: `history` is not built, and `now` is written without the ledger's records or the factions, which only a query reads, so that the trip's fuel holds only its reason and a contract's faction may be unknown until the next query writes `now` whole before reading it (`StoreFill.NowAsync`). The write and the read together are bounded at 250 ms (`StoreQueries.BriefingTime`); past it, or waiting behind a query, the store's part is left out and the log says so.
+
+- **Where the player is**: the place, its body and its system, from `now` joined to `places` on all three, so that a place is named only where the store of places holds it, never by a raw name the log gave with no store to map it. A planet is named once.
+- **The place's entry on the charts**: its own `description`, cleaned and cut at 300 characters, with no sentence holding a digit, as the view gives it (`docs/voice-llm-allow-list.md` "The Allow-List"); only with the place.
+- **Whether the charts may be out of date**: `now`'s `charts_dated`, as "The charts may be out of date."
+- **The ship**: the ship the player sits in, as `now` names its class.
+- **Left out**, each for its reason:
+  - **The contracts held**: naming a bounty contract held pulled commands off course, "kill the vtol" among them, read once as being about the bounty (#669). They stay in `contracts_now` for a query, until a wording that leaves the commands alone is found (#712).
+  - **The jurisdiction**: it is the log's text, and the app does not check it against the game's own records, so it stays in `now` for a query.
+  - **The fuels, the target and every other figure of `now`**: the briefing holds no figure.
+- **The code**: `BriefingFacts`, built by `StoreQueryTool.ReadBriefing` with every name a `GameName`, and its lines written by `BriefingTable` from its fixed words alone, each name in quotes and any double quote of its own made single, so that it can't close them. `LlmAllowList.Briefing` joins them with the note and the situation. With no store, or a store that can't be written or read, `StoreQueries.BriefingAsync` gives nothing, logged by the failure's type alone.
+
+## What Is Answered From It
+
+"Where am I" and "how's my ship" are still answered through `query`, and the briefing is background to every answer:
+
+- **"How's my ship"** asks for figures and bands, the hull's, the shields' and the fuel's, which the briefing never holds, so it is `ship_now`'s.
+- **"Where am I"**: every wording of the system prompt that told the model to answer it from the briefing with no query was said aloud in most answers ("No query needed for that."), and with no such wording the model queries `now` nearly every time and answers cleanly (#669). A query costs a round, about a second, but says no rule aloud. "What ship am I in" is the same.
+- **The briefing still helps those answers**: the place and the ship are named alike in the briefing and the result, so an answer doesn't mix them, and other answers ("what did I pay for repairs here before") read "here" from it.
+
+## What Comes Later
+
+Each a later task's of the milestone Mags Speaks, put in the order of "The Briefing" after where and the ship and before the note, each with a bound of its own:
+
+- **What has happened this session**: the runs paid, the ship lost, from the ledger.
+- **The verse's text for the ship and a faction**, from `Data.p4k`, right for the build.
+- **Mags's notes on the player**, his notebook (`docs/crew-member-character.md` "The Choices Made").
+
+## The State Note
 
 A short line of what is not well in the player's or the ship's state, put in the first message of every exchange, so that an answer can take a low health, a racing heart or a lit warning into account without the LLM calling a tool (#350). It is built from the same readings and bands as `player_now`, `ship_now` and `warnings_now` (`docs/voice-llm-readings.md` "The Game's Readings as Views"), and holds bands only, never figures. A player and a ship in their normal bands give no note, and cost no tokens.
 
@@ -18,14 +68,14 @@ A short line of what is not well in the player's or the ship's state, put in the
   - **`power`, `shield_power`, `gear`, `vtol` and `landed`**: states the player sets, not faults.
   - **The `prox`, `hit` and `misl` warnings**: they light and go out from second to second with what is around the ship, and the game sounds them itself. `hit` and `misl` set the situation instead (below).
   - **A field whose threshold no recording has set yet** (`docs/voice-llm-readings.md` "The Bands"): it has no band to be out of. So on 4.10, until #356 sets the player's bands, the note can hold only a high heart rate and the warnings. The note reads the bands' one table, so that each field joins it once its threshold is set.
-  - **The ship's name**: it is text from the game (below).
+  - **The ship**: the briefing names it on its own line ("Where and the Ship"), by its class, never by a name the player gave it.
 - **Unknown is left out**, of the whole note and of each field: with "no stream", nothing; with "no ship seated", nothing of the ship; and nothing of a field whose band is `unknown`. So a missing note does not mean all is well, and the system prompt says so: with no note, nothing is said of the state, and it is never said as fine. `docs/voice-llm-readings.md` "Unknown Is Not Well" then holds without a line in every request. A note saying "state not known" would be in every question asked with no game running, for nothing, since a question about the state queries the views, which give `unknown` or no row.
 - **The form**: one sentence, "Not well now: heart rate high, shields warning (major).", its items joined by commas, each from a fixed table in the code. It holds no number, so that the number check has no figure of it to allow, and every figure said of the state still comes from a query's result (`docs/voice-llm-checking.md` "Checking the Answer").
 - **The limit is 200 characters**, about 50 tokens, the sentence's start and end included. Items are added in the order above while they fit; the first that does not, and every one after it, is dropped, and the note ends ", and more." in their place, so that the answer knows the list is not whole. All of the player's items and the hull's and shields' fit with three or four major warnings, so the minor warnings, food and drink go first.
-- **Where it goes**: in the first message, between today's date and the player's words, before the situation when there is one (below): "Today is 2026-12-02, in the month 2026-12. Not well now: heart rate high. The player said: …". The first message is after the cache's breakpoint (`docs/voice-llm.md` "One Exchange"), so the cached tools and system prompt stay the same whatever the note holds. The later requests repeat the first message as it was, so the note costs at most about 50 tokens on each request of an exchange, well within a request's 48 KiB (`docs/voice-llm-checking.md` "The Limits").
+- **Where it goes**: in the briefing, after where and the ship and before the situation ("The Briefing"): "Today is 2026-12-02, in the month 2026-12. At … Not well now: heart rate high. Now: in flight. The player said: …". It costs at most about 50 tokens on each request of an exchange.
 - **The system prompt gains one sentence** on it: a line "Not well now:" lists what in the player's or the ship's state is out of its normal band; it is woven in only where it bears on the answer, said in the world and never as advice; it never asks for an action; with no such line nothing is said of the state; and a result of `player_now` or `ship_now`, read later, stands over it. The prompt changes as a whole once, so that the first request after it writes the cached prefix anew, as #326's did.
 - **Read once, as the exchange starts**: `Answers.AskAsync` asks for it after the hourly bound's check and before the first request, posted to the dispatcher and awaited, within the exchange's 30 s. Reading it before each request would change a message already sent, and the state seldom changes between rounds a second apart. A read that fails gives no note, and the exchange goes on.
-- **Not in a debrief** (`docs/voice-debriefs.md` "How It Is Worded"): a debrief is about earnings, given up to 2 minutes after a run's close and most often unasked, so a state woven into it would be the state spoken unasked (`docs/voice-callouts.md` "What Is Not a Callout"). Leaving it out also sends the health data in fewer requests.
+- **Not in a debrief**, as the briefing is not ("The Briefing").
 - **It is no text from the game**: the note is the code's own words from a fixed table, and the ship's name is never in it, so it does not stop an action being carried out from the first answer (GAME-16, `docs/voice-llm.md` "One Exchange"). It is no command either: the system prompt says so, and the measure set checks that a command with a note gets its own actions and no others (below). An action still needs the player's words and the code's checks (GAME-11).
 - **What Mags does with it** (`Answers.StateNoteSentence`, `docs/crew-member-speech.md` "How the Prompts Are Built"): weaves it in only where it fits the answer, in the world, as read off the suit or the board: to "where's the nearest clinic" with health low, "The nearest clinic is in Lorville, and your suit has your health reading low." An answer to a question the state does not bear on, such as what mining earned, doesn't name it. Mags never turns it into advice the HUD already gives ("you should eat"), never adds a sentence past an answer's three, and never says it unasked: the note is only in an exchange the player started, and no rule speaks it otherwise (`docs/voice-callouts.md` "What Is Not a Callout").
 - **The log** says "The first request carries a state note" when it does, never what it held (DATA-19), so that the in-game check can see it (`docs/acceptance.md` step 46). A read that fails is logged by its exception's type alone.
@@ -38,7 +88,9 @@ A short line of what is not well in the player's or the ship's state, put in the
 
   `measure-llm` prints each line's note after its words, and for the unrelated question the first word that names the state (`LlmMeasure.StateWords`: "health", "heart", "shields", "warning", "suit" and the like, as whole words in any case), with the sentence that holds it on an indented line below (`names the state: "…"`), or its count of sentences past those its situation allows (`MeasuredUtterance.MostSentences`). The summary counts the unrelated answers that leave the state out. One of #389's two runs named the heart rate there, as advice (#404).
 
-**The situation** is one fixed phrase the code chooses and sends beside the note, so that Mags takes its register from the moment and never judges the moment from readings (docs/crew-member-speech.md "The Tone From the Situation"). The first that holds, in this order, is sent:
+## The Situation
+
+**The situation** is one fixed phrase the code chooses and sends after the note, the briefing's last part, so that Mags takes its register from the moment and never judges the moment from readings (docs/crew-member-speech.md "The Tone From the Situation"). The first that holds, in this order, is sent:
 
 | Situation | When |
 |---|---|
@@ -56,6 +108,6 @@ A short line of what is not well in the player's or the ship's state, put in the
 - **The system prompt gains one sentence** (`Answers.SituationSentence`), after the note's: the registers above, the major items, and that the situation is never said, never turned into advice and never taken as asking for an action. The code keeps only the three-sentence limit: one sentence under fire is the prompt's, and is measured (`docs/voice-llm-models.md` "The Models"), since cutting an answer after its first sentence could drop the figure asked for.
 - **It is no text from the game**: a fixed word from `SituationTable`, so that it doesn't stop an action being carried out from the first answer (GAME-16), and holds no number for the number check to allow.
 - **Read with the note**, by the same read on the dispatcher, once as the exchange starts, so that it adds no round. A read that fails gives neither.
-- **Not in a debrief**, for the note's reason.
+- **Not in a debrief**, as the briefing is not ("The Briefing").
 - **The log** says "The first request carries a situation" when it does, never which (DATA-19).
 - **The code** (#389): `Situation` and `SituationTable` beside the note in `LlmAllowList`, which writes the sentence (`LlmAllowList.Situation`). `IGameReadings.StateNoteAsync` gives a `StateNow`, the note's items and the situation. In `App`, `SituationWatch` keeps what the game-state layer does not: the time the `hit` or `misl` light last went out (it holds no time a light was lit), the time of the log's last death, the time of the last rise of the balance, and the fuel's hold and latch, fed from the callouts' own minutes. `ReadingQueries` reads the ship once and gives it to `SituationWatch.Of` with the `armistice` signal. Its tests cover each situation, the order, none with no stream, the light's 60 seconds, the fuel's hold, latch and seat, a balance forgotten, and, as DATA-17 asks, that only the fixed words leave whatever the ship holds.

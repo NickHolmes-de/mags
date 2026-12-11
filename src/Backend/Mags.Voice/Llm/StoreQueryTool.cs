@@ -95,6 +95,42 @@ public sealed partial class StoreQueryTool(QueryConnection connection, Action<St
         }
     }
 
+    public Task<BriefingFacts> BriefingAsync(CancellationToken cancellation) => Task.FromResult(ReadBriefing());
+
+    /// <summary>
+    /// Where the player is, the place's description, the ship and whether the charts are dated, from <c>now</c> joined
+    /// to <c>places</c>, so that a place is named only where the store of places holds it, never by a name the log gave
+    /// with no store to map it. A place has a row for each service, so the first is taken.
+    /// </summary>
+    internal const string BriefingWhereSql =
+        "SELECT p.place, p.body, p.system, p.description, n.ship, n.charts_dated FROM now n " +
+        "LEFT JOIN places p ON p.place = n.place AND p.body IS n.body AND p.system IS n.system LIMIT 1";
+
+    /// <summary>
+    /// What the briefing takes from the store, read now on the guarded connection (docs/voice-llm-briefing.md "Where
+    /// and the Ship"): each name made a <see cref="GameName"/>, and the description as the view gives it, which
+    /// <see cref="BriefingFacts"/> cleans and cuts as a result's is;
+    /// <see cref="BriefingFacts.None"/> when the read is refused.
+    /// </summary>
+    public BriefingFacts ReadBriefing()
+    {
+        try
+        {
+            var where = connection.Run(BriefingWhereSql, 1).Rows is [var row, ..] ? row : null;
+            return new BriefingFacts(
+                GameName.Of(where?[0] as string),
+                GameName.Of(where?[1] as string),
+                GameName.Of(where?[2] as string),
+                where?[3] as string,
+                GameName.Of(where?[4] as string),
+                where?[5] as string == StoreTables.Yes);
+        }
+        catch (QueryRefusedException)
+        {
+            return BriefingFacts.None;
+        }
+    }
+
     /// <summary>The words <see cref="Unguarded"/> names arithmetic beside a number the query wrote with.</summary>
     public const string ArithmeticOnItsNumbers = "arithmetic on a number it wrote";
 

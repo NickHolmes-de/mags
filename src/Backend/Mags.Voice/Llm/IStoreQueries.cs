@@ -17,4 +17,10 @@ public interface IStoreQueries
     /// kept until the universe's database is written again; <see cref="UniverseNames.None"/> when the store can't be read.
     /// </summary>
     Task<UniverseNames> NamesAsync(CancellationToken cancellation);
+
+    /// <summary>
+    /// What the briefing of the moment takes from the store (docs/voice-llm-briefing.md "Where and the Ship"), read through its views on the same guarded connection, <c>now</c> written first;
+    /// <see cref="BriefingFacts.None"/> when the store can't be read.
+    /// </summary>
+    Task<BriefingFacts> BriefingAsync(CancellationToken cancellation);
 }

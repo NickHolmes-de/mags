@@ -3,7 +3,7 @@ using Mags.Voice.Llm;
 namespace Mags.Tests.Voice;
 
 /// <summary>
-/// The state note of docs/voice-llm-state-note.md "The State Note": its order, its limit and its cut, and that it holds
+/// The state note of docs/voice-llm-briefing.md "The State Note": its order, its limit and its cut, and that it holds
 /// no number.
 /// </summary>
 public sealed class StateNoteTests

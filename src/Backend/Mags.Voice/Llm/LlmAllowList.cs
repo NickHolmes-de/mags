@@ -4,7 +4,7 @@ namespace Mags.Voice.Llm;
 
 /// <summary>
 /// The allow-list's records written in code (DATA-13, docs/voice-llm-allow-list.md "The Allow-List"): a debrief's
-/// figures, a refused call's reason, and the state note and the situation of the first message. <see cref="LlmJson"/>,
+/// figures, a refused call's reason, and the briefing of the first message. <see cref="LlmJson"/>,
 /// the source-generated context that writes them, knows only these records, so that a field not in them has no way into
 /// a request. A <c>query</c>'s result is the views' columns, written by <see cref="StoreQueryTool"/>. Every figure is a
 /// string, rounded as it is to be spoken (<see cref="Figures"/>), and every name from the game is a <see
@@ -14,14 +14,26 @@ namespace Mags.Voice.Llm;
 public static class LlmAllowList
 {
     /// <summary>
-    /// The state note for the first message (docs/voice-llm-state-note.md "The State Note"): built only from the
+    /// The briefing of the moment for the first message (docs/voice-llm-briefing.md "The Briefing"): the store's lines
+    /// (<see cref="BriefingTable.Lines"/>), then the state note and the situation, each only when known, holding no
+    /// number; null with none of them.
+    /// </summary>
+    public static string? Briefing(BriefingFacts facts, StateNow state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var parts = new[] { BriefingTable.Lines(facts), StateNote(state.Items), Situation(state.Situation) }.OfType<string>().ToList();
+        return parts.Count == 0 ? null : string.Join(" ", parts);
+    }
+
+    /// <summary>
+    /// The state note for the first message (docs/voice-llm-briefing.md "The State Note"): built only from the
     /// fields' and bands' enums, its sentence from <see cref="StateNoteTable"/>'s fixed words, cut at 200 characters
     /// with ", and more.", holding no number and no text from the game; null with nothing out of its normal band.
     /// </summary>
     public static string? StateNote(IEnumerable<StateNoteItem> items) => StateNoteTable.Note(items);
 
     /// <summary>
-    /// The situation for the first message (docs/voice-llm-state-note.md "The State Note"): "Now: under fire.", from
+    /// The situation for the first message (docs/voice-llm-briefing.md "The Situation"): "Now: under fire.", from
     /// <see cref="SituationTable"/>'s fixed words alone, holding no number and no text from the game; null with none.
     /// </summary>
     public static string? Situation(Situation? situation) =>

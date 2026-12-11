@@ -291,6 +291,33 @@ public sealed class CrewStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Fill_NowForTheBriefing_WritesTheState_WithoutReadingTheLedger()
+    {
+        var reads = 0;
+        var trip = new TripNow(Ship, true, "OOC_Port_A", "OOC_Port_B", 0.5, null, HydrogenSeen: true);
+        using var fill = new StoreFill(
+            CrewStore.Open(),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult<IReadOnlyList<LedgerRecord>>(Records());
+            },
+            () => default,
+            TimeZoneInfo.Utc,
+            () => Places,
+            () => trip,
+            action => action());
+
+        await fill.NowAsync(TestContext.Current.CancellationToken, stateOnly: true);
+
+        Assert.Equal(0, reads);
+        Assert.Single(Read(fill, "SELECT place FROM now.state"));
+
+        await fill.NowAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
     public async Task Fill_BeforeAQuery_WritesWhetherTheChartsAreDatedAsItIsThen()
     {
         var dated = true;

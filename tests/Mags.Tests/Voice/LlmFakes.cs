@@ -126,6 +126,15 @@ internal sealed class FakeStoreQueries : IStoreQueries
 
     public Task<UniverseNames> NamesAsync(CancellationToken cancellation) => Task.FromResult(Held);
 
+    /// <summary>What the store gives the briefing; nothing by default.</summary>
+    public BriefingFacts Briefing { get; set; } = BriefingFacts.None;
+
+    /// <summary>Thrown by the briefing's read, when set.</summary>
+    public Exception? BriefingFails { get; set; }
+
+    public Task<BriefingFacts> BriefingAsync(CancellationToken cancellation) =>
+        BriefingFails is { } failure ? Task.FromException<BriefingFacts>(failure) : Task.FromResult(Briefing);
+
     public Task<StoreQueryRun> RunAsync(string sql, CancellationToken cancellation)
     {
         Calls.Add(sql);

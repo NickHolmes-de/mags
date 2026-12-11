@@ -35,7 +35,7 @@ Read only what a task names or needs.
 - [The LLM](voice-llm.md): what the LLM handles and nothing else, when it is called, one exchange, what the code does with the crew member's answer (the speaker's label taken off, the reasoning held back), text from the game, and what works offline.
 - [The LLM's Views and Tools](voice-llm-views.md): the ledger's views, what `query`'s description asks of the model and why, the fixed tools that left, the places' views and functions, the ship's build, and the game's actions as a tool.
 - [The Game's Readings as Views](voice-llm-readings.md): the hydrogen at this burn, and the player's and the ship's state with their bands, a reading whose sign matters, the crew member's word for each, a status report offline, and their measure.
-- [The State Note](voice-llm-state-note.md): the note of what is not well in each exchange.
+- [The Briefing](voice-llm-briefing.md): the briefing of the moment each exchange carries: where the player is and the place's entry, the ship, what is left out and why, what is answered from it, what comes later, the state note of what is not well, and the situation.
 - [Listening](voice-listening.md): push-to-talk with its private and shared modes, muting the voice chat, reading and picking the button, the audio, and the speech model and its pinned files.
 - [Voice Commands](voice-commands.md): the fixed phrases and how they are matched, carrying out a command, and confirming a destructive one.
 - [What the App Says](voice-callouts.md): what the player hears back, when the app speaks unasked and what silences it, the app's own phrases, and the callouts and the readings they speak.

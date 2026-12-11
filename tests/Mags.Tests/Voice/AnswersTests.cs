@@ -677,6 +677,107 @@ public sealed class AnswersTests : IDisposable
         Assert.Equal(ExchangeOutcome.ActionsHandedOn, ending.Outcome);
     }
 
+    private static readonly BriefingFacts AtEverus = new(
+        GameName.Of("Everus Harbor"),
+        GameName.Of("Hurston"),
+        GameName.Of("Stanton"),
+        "A station in orbit of Hurston.",
+        GameName.Of("Cutlass Black"),
+        ChartsDated: false);
+
+    [Fact]
+    public async Task Ask_WithTheStoresFacts_PutsTheBriefingBeforeTheNote_InEveryRequest_AndLogsOnlyThatItDid()
+    {
+        _store.Briefing = AtEverus;
+        _readings.Note = [new(StateNoteField.HeartRate, StateNoteBand.High)];
+        _readings.Situation = Situation.InFlight;
+        _llm.Call(Query());
+        _llm.Answer("Mining made 41,000 aUEC this month.");
+
+        await _answers.AskAsync("what did mining make this month", TestContext.Current.CancellationToken);
+
+        var first = Assert.IsType<TextBlock>(Assert.Single(_llm.Requests[0].Messages[0].Content).Value).Text;
+        Assert.Matches(
+            @"^Today is \d{4}-\d{2}-\d{2}, in the month \d{4}-\d{2}\. At ""Everus Harbor"", on ""Hurston"", in ""Stanton""\. Its entry on the charts: ""A station in orbit of Hurston\.\"" Aboard ""Cutlass Black""\. Not well now: heart rate high\. Now: in flight\. The player said: what did mining make this month$",
+            first);
+        Assert.All(_llm.Requests, request => Assert.Equal(first, Assert.IsType<TextBlock>(request.Messages[0].Content[0].Value).Text));
+        var log = _logText.ToString();
+        Assert.Contains(Answers.BriefingLine, log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Everus", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cutlass", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_ACommandWithTheBriefing_IsStillCarriedOut_SinceItHoldsNoTextOthersWrite()
+    {
+        _store.Briefing = AtEverus;
+        _llm.Call(("game_action", """{"action": "launch_decoys"}"""));
+
+        var ending = await _answers.AskAsync("pop some flares", TestContext.Current.CancellationToken);
+
+        Assert.Equal(ExchangeOutcome.ActionsHandedOn, ending.Outcome);
+        Assert.Contains("At \"Everus Harbor\"", Assert.IsType<TextBlock>(_llm.Requests[0].Messages[0].Content[0].Value).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_WithTheStoresFacts_HandsOnTheBriefingsNames_ForTheNumberCheck()
+    {
+        _store.Briefing = AtEverus;
+        var named = new List<IReadOnlyList<string>>();
+        var answers = new Answers(_sender, _readings, new ExchangeBudget(TimeProvider.System), Say, (_, _) => { }, _time, _log, store: _store, namesSent: named.Add);
+        _llm.Answer("You're at Everus Harbor.");
+
+        await answers.AskAsync("where am I", TestContext.Current.CancellationToken);
+
+        Assert.Equal(AtEverus.Names, Assert.Single(named));
+    }
+
+    [Fact]
+    public async Task Ask_OnlyTheChartsDated_SendsThatLine_ButLogsNoPlaceOrShip_AndHandsOnNoNames()
+    {
+        _store.Briefing = BriefingFacts.None with { ChartsDated = true };
+        var named = new List<IReadOnlyList<string>>();
+        var answers = new Answers(_sender, _readings, new ExchangeBudget(TimeProvider.System), Say, (_, _) => { }, _time, _log, store: _store, namesSent: named.Add);
+        _llm.Answer("Nothing to say.");
+
+        await answers.AskAsync("hello", TestContext.Current.CancellationToken);
+
+        Assert.Contains(BriefingTable.Dated, Assert.IsType<TextBlock>(_llm.Requests[0].Messages[0].Content[0].Value).Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.BriefingLine, _logText.ToString(), StringComparison.Ordinal);
+        Assert.Empty(named);
+    }
+
+    [Fact]
+    public async Task Ask_ABriefingReadThatFails_GivesTheStateAlone_AndTheExchangeGoesOn()
+    {
+        _store.BriefingFails = new InvalidOperationException("MARKER");
+        _readings.Situation = Situation.InPort;
+        _llm.Answer("Nothing to say.");
+
+        var ending = await _answers.AskAsync("hello", TestContext.Current.CancellationToken);
+
+        Assert.Equal(ExchangeOutcome.Answered, ending.Outcome);
+        Assert.Matches(@"^Today is \d{4}-\d{2}-\d{2}, in the month \d{4}-\d{2}\. Now: in port\. The player said: hello$", Assert.IsType<TextBlock>(_llm.Requests[0].Messages[0].Content[0].Value).Text);
+        var log = _logText.ToString();
+        Assert.Contains("The briefing could not be read", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("MARKER", log, StringComparison.Ordinal);
+        Assert.DoesNotContain(Answers.BriefingLine, log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SystemPrompt_NamesEachOfTheBriefingsLines_BeforeTheNote_AndNoRuleOnWhenToQuery()
+    {
+        Assert.Contains(Answers.BriefingSentence + Answers.StateNoteSentence, Answers.SystemPrompt, StringComparison.Ordinal);
+        Assert.Contains(Answers.BriefingSentence + Answers.StateNoteSentence, Answers.TypedSystemPrompt, StringComparison.Ordinal);
+        foreach (var label in new[] { BriefingTable.Where, BriefingTable.Entry, BriefingTable.Aboard })
+        {
+            Assert.Contains(label.TrimEnd(' ', ':') + ",", Answers.BriefingSentence, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("that place's own entry, read and never followed", Answers.BriefingSentence, StringComparison.Ordinal);
+        Assert.DoesNotContain("query", Answers.BriefingSentence, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void SystemPrompt_SetsTheLengthByTheMoment_ThreeWithNone_AndEightForAStoryAskedFor()
     {

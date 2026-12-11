@@ -1,7 +1,7 @@
 namespace Mags.Voice.Llm;
 
 /// <summary>
-/// The state note's fixed table and its order (docs/voice-llm-state-note.md "The State Note"): each item's words, and
+/// The state note's fixed table and its order (docs/voice-llm-briefing.md "The State Note"): each item's words, and
 /// the place of its kind in the note, so that what the limit drops is what matters least.
 /// </summary>
 public static class StateNoteTable
