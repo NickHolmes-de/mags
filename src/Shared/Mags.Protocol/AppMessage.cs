@@ -259,6 +259,7 @@ public closed record AppMessage
     /// Whether the speaking voice stays loaded though the silent mode is on, as after it was switched on while the app
     /// ran, so that the switch says its memory is freed at the next start.
     /// </param>
+    /// <param name="Remarks">Whether Mags's remarks are switched on.</param>
     public sealed record SettingsState(
         bool Callouts,
         bool Debriefs,
@@ -269,7 +270,8 @@ public closed record AppMessage
         string? SharedButton,
         bool Overlay,
         bool SilentMode = false,
-        bool VoiceHeld = false) : AppMessage;
+        bool VoiceHeld = false,
+        bool Remarks = true) : AppMessage;
 
     /// <summary>
     /// The press a pick took, sent to the window that asked before the pick's <see cref="ActionEnded"/>, so that the

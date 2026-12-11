@@ -36,7 +36,8 @@ public sealed class SettingsButtonsTests : IDisposable
           },
           "muteKey": "f13",
           "callouts": true,
-          "debriefs": true
+          "debriefs": true,
+          "remarks": true
         }
         """;
 
@@ -58,7 +59,8 @@ public sealed class SettingsButtonsTests : IDisposable
           },
           "muteKey": "f13",
           "callouts": true,
-          "debriefs": true
+          "debriefs": true,
+          "remarks": true
         }
         """;
 

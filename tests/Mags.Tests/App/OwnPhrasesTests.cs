@@ -44,6 +44,16 @@ public sealed class OwnPhrasesTests : IDisposable
     }
 
     [Fact]
+    public void MuteCallouts_ThenCalloutsOn_HoldAndFreeTheRemarks()
+    {
+        _phrases.Said(WholePhraseKind.MuteCallouts);
+        Assert.False(RemarkSwitch.Wanted(switchedOn: true, _callouts.Muted));
+
+        _phrases.Said(WholePhraseKind.CalloutsOn);
+        Assert.True(RemarkSwitch.Wanted(switchedOn: true, _callouts.Muted));
+    }
+
+    [Fact]
     public void Debrief_AndDebriefSession_AskForTheirDebrief()
     {
         _phrases.Said(WholePhraseKind.Debrief);

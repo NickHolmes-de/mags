@@ -257,7 +257,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private volatile bool _overlayOn;
     private bool _uiStartedAgain;
 
-    // Changed on the dispatcher; read by the tray's menu on its own thread (CalloutsOn, DebriefsOn).
+    // Changed on the dispatcher; read by the tray's menu on its own thread (CalloutsOn, DebriefsOn, RemarksOn).
     private volatile Settings _settings;
     private volatile bool _startsWithWindows;
 
@@ -872,7 +872,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             var store = new SettingsStore(Path.Combine(AppFolder.Path, SettingsStore.FileName), log);
             var settings = store.Load();
             log.DebugEnabled = settings.Debug;
-            log.Info($"The callouts are {(settings.Callouts ? "on" : "off")} and the debriefs {(settings.Debriefs ? "on" : "off")}");
+            log.Info($"The callouts are {(settings.Callouts ? "on" : "off")}, the debriefs {(settings.Debriefs ? "on" : "off")} and the remarks {(settings.Remarks ? "on" : "off")}");
             ProcessSettings.KeepOutOfTheWay(log);
 
             var executable = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Mags.exe");
@@ -1303,7 +1303,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private AppMessage.SettingsState SettingsShown()
     {
         var (privateButton, sharedButton) = _buttonPicks.Names(_settings.Buttons);
-        return new(_settings.Callouts, _settings.Debriefs, _startsWithWindows, _settings.GameFolder, _gameFolderProblem, privateButton, sharedButton, _overlayOn, _settings.SilentMode, _settings.SilentMode && _speaker.VoiceLoaded);
+        return new(_settings.Callouts, _settings.Debriefs, _startsWithWindows, _settings.GameFolder, _gameFolderProblem, privateButton, sharedButton, _overlayOn, _settings.SilentMode, _settings.SilentMode && _speaker.VoiceLoaded, _settings.Remarks);
     }
 
     /// <summary>
@@ -1428,6 +1428,34 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         else
         {
             _log.Warning("The debriefs' setting was not kept, since the settings can't be written");
+        }
+
+        SendSettings();
+    }
+
+    /// <inheritdoc/>
+    public bool RemarksOn => _settings.Remarks;
+
+    /// <summary>
+    /// Whether a moment may open for the Remarks switch and the mute (docs/voice-callouts.md "When He Never Speaks"),
+    /// for the moments' watch (#721) to read as each moment falls due, so that a change takes effect at once.
+    /// </summary>
+    internal bool RemarksWanted => RemarkSwitch.Wanted(_settings.Remarks, _callouts.Muted);
+
+    /// <inheritdoc/>
+    public void ToggleRemarks() => PostUnlessStopped(() => SetRemarks(settings => !settings.Remarks));
+
+    /// <summary>On the dispatcher: switches Mags's remarks as the tray or the window asks, as <see cref="SetDebriefs"/> does the debriefs.</summary>
+    private void SetRemarks(Func<Settings, bool> wanted)
+    {
+        if (_store.Update(settings => settings with { Remarks = wanted(settings) }) is { } changed)
+        {
+            _settings = changed;
+            _log.Info(changed.Remarks ? "The remarks were switched on" : "The remarks were switched off");
+        }
+        else
+        {
+            _log.Warning("The remarks' setting was not kept, since the settings can't be written");
         }
 
         SendSettings();
@@ -1857,6 +1885,8 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             UiMessage.SetCallouts { On: var on } => () => SetCallouts(_ => on),
             UiMessage.SetDebriefs { On: var on } when on == _settings.Debriefs => SendSettings,
             UiMessage.SetDebriefs { On: var on } => () => SetDebriefs(_ => on),
+            UiMessage.SetRemarks { On: var on } when on == _settings.Remarks => SendSettings,
+            UiMessage.SetRemarks { On: var on } => () => SetRemarks(_ => on),
             UiMessage.SetSilentMode { On: var on } when on == _settings.SilentMode => SendSettings,
             UiMessage.SetSilentMode { On: var on } => () => SetSilentMode(on),
             UiMessage.SetPlaybackDevice { Id: var id } => () => SetPlaybackDevice(id),

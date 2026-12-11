@@ -49,7 +49,7 @@ What the app says without being asked: the callouts, the debriefs and Mags's rem
 - **The tray menu's "Callouts" and "Debriefs" items**, each with a check mark, switch each on and off. They are on until the player first switches them off, and kept in the settings, so that the choice lasts. The settings window's Audio page has a Callouts and a Debriefs switch too, which the background app keeps in step with the tray's, each way (`docs/app-pipe.md` "The Settings").
 - **"Mute callouts"**, spoken, silences both until "callouts on" or until the game stops. It is held in memory only (`Callouts.Muted`), so that a mute forgotten in one session does not silence the next. A callout that falls due while muted counts as played, so that nothing stale plays once the mute ends. The tray's items are the lasting setting, kept as `callouts` and `debriefs` in the settings. `CommandRunner` hands the app's own phrases to `OwnPhrases`, in the executable's `App`, which plays "Callouts muted." or "Callouts on.", and asks `DebriefTriggers` for a debrief.
 - **A press** stops what is playing ("The Rules").
-- **Mags's remarks** have their own switch, and "mute callouts" holds them too ("Mags's Moments", "When He Never Speaks").
+- **Mags's remarks** have their own switch, the tray's "Remarks" and the Audio page's, kept as `remarks`, and "mute callouts" holds them too ("When He Never Speaks").
 
 ### The App's Own Phrases
 
@@ -66,7 +66,7 @@ They are kept in a table of their own beside the phrase table, so that a test ch
 
 ### Mags's Moments
 
-At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Each of the developer's choices names the question that settled it (#716 to #719). Built: the exchange, its place in the queue and the remark carried to the next exchange (`Moments`). Not built yet: what opens a moment and "When He Never Speaks" (`MomentWatch`, #721), the Remarks switch (#720), and the measure (#722), so that no moment opens in the app yet.
+At a moment the code opens, Mags may say one thing a crew mate would, or nothing, so that he notices things and says them, not only alarms (`docs/crew-member-character.md` "What Makes a Crew Mate", initiative). The code decides when he may speak; the LLM decides what he says, or that he stays quiet. Speaking is not acting: a moment's exchange is offered no tool, so nothing it returns can reach the game. What he says at one is a **remark**. Each of the developer's choices names the question that settled it (#716 to #719). Built: the exchange, its place in the queue and the remark carried to the next exchange (`Moments`), and the Remarks switch with the mute's hold on it. Not built yet: what opens a moment and the rest of "When He Never Speaks" (`MomentWatch`, #721), and the measure (#722), so that no moment opens in the app yet.
 
 #### The Moments
 
@@ -119,7 +119,7 @@ A moment opens only when all of these hold, and is dropped when any fails, never
 - **Not in the silent mode** (`docs/voice.md` "The Silent Mode"): a remark only shown would be a line of text nobody asked for over the game.
 - **The speaking voice loaded**, so that no request is made for a remark that can't be heard (#402's case for the debriefs).
 - **A key set**: without one, or offline, a moment passes with no request and no clip.
-- **"Remarks" on and no mute** (#718): the tray's "Remarks" item, with a check mark, and the Audio page's Remarks switch, kept in step as the callouts' and debriefs' are, on until the player first switches it off and kept in the settings as `remarks`, so that a player may keep the callouts' warnings and lose Mags's remarks, or the other way round, as the debriefs have a switch of their own; and no "mute callouts" ("quiet", "be quiet"), which holds remarks until "callouts on" or the game's stop, since "be quiet" said to Mags must quiet him.
+- **"Remarks" on and no mute** (#718): the tray's "Remarks" item, with a check mark, and the Audio page's Remarks switch, kept in step as the callouts' and debriefs' are, on until the player first switches it off and kept in the settings as `remarks`, so that a player may keep the callouts' warnings and lose Mags's remarks, or the other way round, as the debriefs have a switch of their own; and no "mute callouts" ("quiet", "be quiet"), which holds remarks until "callouts on" or the game's stop, since "be quiet" said to Mags must quiet him. The app gives both together as `BackgroundApp.RemarksWanted` (`RemarkSwitch.Wanted` of the setting and `Callouts.Muted`), for `MomentWatch` (#721) to read as each moment falls due, so that a change takes effect at once.
 - **Within the bounds** above.
 
 Once opened:

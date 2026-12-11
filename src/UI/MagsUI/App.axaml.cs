@@ -199,6 +199,7 @@ internal sealed partial class App : Application
             _settings.Audio.Microphone.Requested += id => _ = RequestAsync(new UiMessage.SetMicrophone(id), _settings.Audio.Microphone.PutBack);
             _model.CalloutsRequested += on => _ = RequestAsync(new UiMessage.SetCallouts(on), () => _model.PutCalloutsBack(!on));
             _model.DebriefsRequested += on => _ = RequestAsync(new UiMessage.SetDebriefs(on), () => _model.PutDebriefsBack(!on));
+            _model.RemarksRequested += on => _ = RequestAsync(new UiMessage.SetRemarks(on), () => _model.PutRemarksBack(!on));
             _model.SilentModeRequested += on => _ = RequestAsync(new UiMessage.SetSilentMode(on), () => _model.PutSilentModeBack(!on));
             _model.StartWithWindowsRequested += on => _ = RequestAsync(new UiMessage.SetStartWithWindows(on), () => _model.PutStartWithWindowsBack(!on));
             _model.OverlayRequested += on => _ = RequestAsync(new UiMessage.SetOverlay(on), () => _model.PutOverlayBack(!on));

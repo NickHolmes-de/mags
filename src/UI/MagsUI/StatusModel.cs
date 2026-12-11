@@ -6,7 +6,7 @@ namespace MagsUI;
 
 /// <summary>
 /// What the window shows, which it binds to with compiled bindings: the link's sentence, and the settings as the
-/// background app last sent them: the Callouts, Debriefs, Silent Mode, Start with Windows and Overlay switches, and the game's folder with a note on
+/// background app last sent them: the Callouts, Debriefs, Remarks, Silent Mode, Start with Windows and Overlay switches, and the game's folder with a note on
 /// why it is not used. The settings can be changed only while the app's state is known.
 /// </summary>
 internal sealed class StatusModel : INotifyPropertyChanged
@@ -31,6 +31,7 @@ internal sealed class StatusModel : INotifyPropertyChanged
     private bool _known;
     private bool _calloutsOn;
     private bool _debriefsOn;
+    private bool _remarksOn;
     private bool _startWithWindows;
     private bool _overlay;
     private bool _silentMode;
@@ -50,6 +51,9 @@ internal sealed class StatusModel : INotifyPropertyChanged
 
     /// <summary>Raised when the player flips the Debriefs switch, with the state they asked for.</summary>
     public event Action<bool>? DebriefsRequested;
+
+    /// <summary>Raised when the player flips the Remarks switch, with the state they asked for.</summary>
+    public event Action<bool>? RemarksRequested;
 
     /// <summary>Raised when the player flips the Silent Mode switch, with the state they asked for.</summary>
     public event Action<bool>? SilentModeRequested;
@@ -113,6 +117,19 @@ internal sealed class StatusModel : INotifyPropertyChanged
             if (Set(ref _debriefsOn, value, nameof(DebriefsOn)))
             {
                 DebriefsRequested?.Invoke(value);
+            }
+        }
+    }
+
+    /// <summary>The Remarks switch, for Mags's remarks at moments, as <see cref="CalloutsOn"/> is.</summary>
+    public bool RemarksOn
+    {
+        get => _remarksOn;
+        set
+        {
+            if (Set(ref _remarksOn, value, nameof(RemarksOn)))
+            {
+                RemarksRequested?.Invoke(value);
             }
         }
     }
@@ -237,6 +254,7 @@ internal sealed class StatusModel : INotifyPropertyChanged
         Known = true;
         PutCalloutsBack(state.Callouts);
         PutDebriefsBack(state.Debriefs);
+        PutRemarksBack(state.Remarks);
         PutStartWithWindowsBack(state.StartWithWindows);
         PutOverlayBack(state.Overlay);
         PutSilentModeBack(state.SilentMode);
@@ -274,6 +292,9 @@ internal sealed class StatusModel : INotifyPropertyChanged
 
     /// <summary>Puts the Debriefs switch back, as <see cref="PutCalloutsBack"/> does.</summary>
     public void PutDebriefsBack(bool on) => Set(ref _debriefsOn, on, nameof(DebriefsOn));
+
+    /// <summary>Puts the Remarks switch back, as <see cref="PutCalloutsBack"/> does.</summary>
+    public void PutRemarksBack(bool on) => Set(ref _remarksOn, on, nameof(RemarksOn));
 
     /// <summary>Puts the Start with Windows switch back, as <see cref="PutCalloutsBack"/> does.</summary>
     public void PutStartWithWindowsBack(bool on) => Set(ref _startWithWindows, on, nameof(StartWithWindows));

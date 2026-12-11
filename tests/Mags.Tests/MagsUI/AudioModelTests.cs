@@ -213,6 +213,25 @@ public sealed class AudioModelTests
     }
 
     [Fact]
+    public void RemarksOn_Flipped_AsksTheAppAndFollowsTheSettingsItSends()
+    {
+        var asked = new List<bool>();
+        _settings.RemarksRequested += asked.Add;
+        _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false, Remarks: true));
+        Assert.True(_settings.RemarksOn);
+
+        _settings.RemarksOn = false;
+
+        Assert.Equal([false], asked);
+
+        // The tray switched them back on: the switch follows, and asks nothing.
+        _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false, Remarks: true));
+
+        Assert.True(_settings.RemarksOn);
+        Assert.Equal([false], asked);
+    }
+
+    [Fact]
     public void SilentMode_Flipped_AsksTheApp_AndItsNoteFollowsTheOverlayAndTheVoiceHeld()
     {
         var asked = new List<bool>();

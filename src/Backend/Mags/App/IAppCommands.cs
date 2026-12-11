@@ -45,6 +45,12 @@ internal interface IAppCommands
     /// <summary>Switches the debriefs on or off, and keeps the choice.</summary>
     void ToggleDebriefs();
 
+    /// <summary>Whether Mags's remarks are switched on, so that the menu's "Remarks" shows its check mark.</summary>
+    bool RemarksOn { get; }
+
+    /// <summary>Switches Mags's remarks on or off, and keeps the choice.</summary>
+    void ToggleRemarks();
+
     /// <summary>
     /// Whether the universe's file is missing, refused or from another build of the game, so that the menu offers "Update game data"
     /// (docs/locations.md "Knowing When to Update").

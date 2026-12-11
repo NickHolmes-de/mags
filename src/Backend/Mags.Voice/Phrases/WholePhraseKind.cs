@@ -9,7 +9,7 @@ public enum WholePhraseKind
     /// <summary>Drops the destructive command waiting.</summary>
     Cancel,
 
-    /// <summary>Silences the callouts and the debriefs until "callouts on" or the session's end.</summary>
+    /// <summary>Silences the callouts, the debriefs and Mags's remarks until "callouts on" or the session's end.</summary>
     MuteCallouts,
 
     /// <summary>Ends the mute.</summary>

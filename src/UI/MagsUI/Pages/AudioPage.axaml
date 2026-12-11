@@ -105,6 +105,20 @@
                       OnContent=""
                       OffContent=""
                       MinWidth="0"
+                      AutomationProperties.LabeledBy="{Binding #RemarksLabel}"
+                      IsEnabled="{Binding Settings.Known}"
+                      IsChecked="{Binding Settings.RemarksOn, Mode=TwoWay}" />
+        <StackPanel Spacing="4" VerticalAlignment="Center">
+          <TextBlock x:Name="RemarksLabel" Classes="label" Text="Remarks" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Lets Mags say a word of his own at a quiet moment, or keep quiet." />
+        </StackPanel>
+      </DockPanel>
+      <Border Classes="divider" />
+      <DockPanel>
+        <ToggleSwitch DockPanel.Dock="Right"
+                      OnContent=""
+                      OffContent=""
+                      MinWidth="0"
                       AutomationProperties.LabeledBy="{Binding #SilentModeLabel}"
                       IsEnabled="{Binding Settings.Known}"
                       IsChecked="{Binding Settings.SilentMode, Mode=TwoWay}" />

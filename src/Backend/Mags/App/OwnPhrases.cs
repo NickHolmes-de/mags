@@ -6,7 +6,7 @@ namespace Mags.App;
 
 /// <summary>
 /// The app's own phrases (docs/voice-callouts.md "The App's Own Phrases"), on the dispatcher: "mute callouts" silences
-/// the callouts until "callouts on" or the game's stop, held in memory only, and each plays its clip; "debrief" and
+/// the callouts, and with them the debriefs and Mags's remarks (<see cref="RemarkSwitch"/>), until "callouts on" or the game's stop, held in memory only, and each plays its clip; "debrief" and
 /// "debrief session" ask <see cref="DebriefTriggers"/> for one.
 /// </summary>
 /// <param name="say">Queues what the player hears: the speaker's queue.</param>

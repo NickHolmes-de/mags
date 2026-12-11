@@ -24,6 +24,7 @@ namespace Mags.Protocol;
 [JsonDerivedType(typeof(SendMuteKey), "sendMuteKey")]
 [JsonDerivedType(typeof(TestMuteKey), "testMuteKey")]
 [JsonDerivedType(typeof(SetDebriefs), "setDebriefs")]
+[JsonDerivedType(typeof(SetRemarks), "setRemarks")]
 [JsonDerivedType(typeof(SetSilentMode), "setSilentMode")]
 [JsonDerivedType(typeof(SetPlaybackDevice), "setPlaybackDevice")]
 [JsonDerivedType(typeof(SetMicrophone), "setMicrophone")]
@@ -183,6 +184,11 @@ public closed record UiMessage
     /// The player switched the debriefs <paramref name="On"/> or off, as <see cref="SetCallouts"/> does the callouts.
     /// </summary>
     public sealed record SetDebriefs(bool On) : UiMessage;
+
+    /// <summary>
+    /// The player switched Mags's remarks <paramref name="On"/> or off, as <see cref="SetCallouts"/> does the callouts.
+    /// </summary>
+    public sealed record SetRemarks(bool On) : UiMessage;
 
     /// <summary>
     /// The player switched the silent mode <paramref name="On"/> or off on the Audio page (docs/voice.md "The Silent

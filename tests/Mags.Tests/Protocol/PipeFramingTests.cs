@@ -20,11 +20,11 @@ public sealed class PipeFramingTests
         { new AppMessage.Refused(RefusalReason.NotAMessage, 5), """{"type":"refused","reason":"notAMessage","version":5}""" },
         {
             new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false),
-            """{"type":"settingsState","callouts":true,"debriefs":true,"startWithWindows":false,"gameFolder":null,"gameFolderProblem":null,"privateButton":null,"sharedButton":null,"overlay":false,"silentMode":false,"voiceHeld":false}"""
+            """{"type":"settingsState","callouts":true,"debriefs":true,"startWithWindows":false,"gameFolder":null,"gameFolderProblem":null,"privateButton":null,"sharedButton":null,"overlay":false,"silentMode":false,"voiceHeld":false,"remarks":true}"""
         },
         {
-            new AppMessage.SettingsState(Callouts: false, Debriefs: false, StartWithWindows: true, GameFolder: @"D:\Games\StarCitizen\LIVE", GameFolderProblem: GameFolderProblem.NotOnThisPc, PrivateButton: "Right Ctrl", SharedButton: "button 5 on a controller 1234:ABCD", Overlay: true, SilentMode: true, VoiceHeld: true),
-            """{"type":"settingsState","callouts":false,"debriefs":false,"startWithWindows":true,"gameFolder":"D:\\Games\\StarCitizen\\LIVE","gameFolderProblem":"notOnThisPc","privateButton":"Right Ctrl","sharedButton":"button 5 on a controller 1234:ABCD","overlay":true,"silentMode":true,"voiceHeld":true}"""
+            new AppMessage.SettingsState(Callouts: false, Debriefs: false, StartWithWindows: true, GameFolder: @"D:\Games\StarCitizen\LIVE", GameFolderProblem: GameFolderProblem.NotOnThisPc, PrivateButton: "Right Ctrl", SharedButton: "button 5 on a controller 1234:ABCD", Overlay: true, SilentMode: true, VoiceHeld: true, Remarks: false),
+            """{"type":"settingsState","callouts":false,"debriefs":false,"startWithWindows":true,"gameFolder":"D:\\Games\\StarCitizen\\LIVE","gameFolderProblem":"notOnThisPc","privateButton":"Right Ctrl","sharedButton":"button 5 on a controller 1234:ABCD","overlay":true,"silentMode":true,"voiceHeld":true,"remarks":false}"""
         },
         { new AppMessage.GameFolderRefused(GameFolderProblem.NoChannelFolder), """{"type":"gameFolderRefused","problem":"noChannelFolder"}""" },
         { new AppMessage.AppState(new AppActivity.Waiting()), """{"type":"appState","activity":{"type":"waiting"}}""" },
@@ -105,6 +105,7 @@ public sealed class PipeFramingTests
         { new UiMessage.SendMuteKey(), """{"type":"sendMuteKey"}""" },
         { new UiMessage.TestMuteKey(), """{"type":"testMuteKey"}""" },
         { new UiMessage.SetDebriefs(On: false), """{"type":"setDebriefs","on":false}""" },
+        { new UiMessage.SetRemarks(On: false), """{"type":"setRemarks","on":false}""" },
         { new UiMessage.SetSilentMode(On: true), """{"type":"setSilentMode","on":true}""" },
         { new UiMessage.ListConversation(), """{"type":"listConversation"}""" },
         { new UiMessage.AskTyped("what did mining make"), """{"type":"askTyped","text":"what did mining make"}""" },

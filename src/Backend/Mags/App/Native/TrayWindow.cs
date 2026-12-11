@@ -97,6 +97,7 @@ internal sealed class TrayWindow(AppLog log, RawInputReader rawInput) : ITray
         Overlay = 13,
         Update = 14,
         SwitchOnTelemetry = 15,
+        Remarks = 16,
     }
 
     /// <summary>
@@ -497,6 +498,8 @@ internal sealed class TrayWindow(AppLog log, RawInputReader rawInput) : ITray
             NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING | callouts, (nuint)MenuItem.Callouts, "Callouts");
             var debriefs = commands.DebriefsOn ? NativeMethods.MF_CHECKED : 0;
             NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING | debriefs, (nuint)MenuItem.Debriefs, "Debriefs");
+            var remarks = commands.RemarksOn ? NativeMethods.MF_CHECKED : 0;
+            NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING | remarks, (nuint)MenuItem.Remarks, "Remarks");
             NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING, (nuint)MenuItem.PickButtons, "Pick push-to-talk buttons");
             NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING, (nuint)MenuItem.SetUpVoice, "Set up voice");
             if (commands.PlacesNeedUpdate)
@@ -567,6 +570,9 @@ internal sealed class TrayWindow(AppLog log, RawInputReader rawInput) : ITray
                 break;
             case MenuItem.Debriefs:
                 commands.ToggleDebriefs();
+                break;
+            case MenuItem.Remarks:
+                commands.ToggleRemarks();
                 break;
             case MenuItem.Settings:
                 commands.OpenSettings();

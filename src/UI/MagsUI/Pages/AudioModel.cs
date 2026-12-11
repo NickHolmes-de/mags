@@ -9,7 +9,7 @@ namespace MagsUI.Pages;
 /// Speaks"): the microphone push-to-talk opens and the playback device the app speaks on, each picked from the connected
 /// devices the app sent, or Windows' default; "Make clips", with the share made and "Cancel" while they are made, and
 /// "Test speech", with "Cancel" while it plays, each run by the app with the speaking voice it holds; whether every clip
-/// is made, from the app's setup state; the Callouts and Debriefs switches, kept in step with the tray's through the
+/// is made, from the app's setup state; the Callouts, Debriefs and Remarks switches, kept in step with the tray's through the
 /// app; and the Silent Mode switch with its note (docs/voice.md "The Silent Mode"). The page shows what the app answers,
 /// never what was asked.
 /// </summary>

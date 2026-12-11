@@ -2377,6 +2377,48 @@ public sealed class BackgroundAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Pipe_SetRemarks_WritesItAndSendsWhatWasWritten()
+    {
+        var run = _app.RunAsync();
+        await _tray.Started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await using var ui = await OpenUiAsync();
+        Assert.True(_app.RemarksWanted);
+
+        await ui.WriteAsync(new UiMessage.SetRemarks(On: false), TestContext.Current.CancellationToken);
+
+        Assert.False(Assert.IsType<AppMessage.SettingsState>(await ReadAsync(ui)).Remarks);
+        Assert.False(Commands.RemarksOn);
+        Assert.False(_app.RemarksWanted);
+        Assert.False(new SettingsStore(Path.Combine(_folder, SettingsStore.FileName), _log).Load().Remarks);
+        Assert.Contains("The remarks were switched off", _logText.ToString(), StringComparison.Ordinal);
+
+        // Asked for what is held: answered without a write.
+        await ui.WriteAsync(new UiMessage.SetRemarks(On: false), TestContext.Current.CancellationToken);
+
+        Assert.False(Assert.IsType<AppMessage.SettingsState>(await ReadAsync(ui)).Remarks);
+        Assert.Equal(1, Count("The remarks were switched"));
+
+        await _app.ShutdownAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Pipe_TheTrayTogglesRemarks_SendsTheNewState()
+    {
+        var run = _app.RunAsync();
+        await _tray.Started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await using var ui = await OpenUiAsync();
+
+        Commands.ToggleRemarks();
+
+        Assert.Equal(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false, Remarks: false), await ReadAsync(ui));
+        Assert.False(Commands.RemarksOn);
+
+        await _app.ShutdownAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Pipe_TheTrayTogglesDebriefs_SendsTheNewState()
     {
         var run = _app.RunAsync();
