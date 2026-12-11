@@ -70,6 +70,7 @@ public sealed class MadeUpStoreTests : IDisposable
         ["will I make it, and if not where's the nearest refuel"] = ["SELECT fuel, enough, left_after_usual_share, short_after_usual_share FROM trip_fuel"],
         ["what did I pay for repairs here before"] = [$"SELECT sum(amount_auec) AS paid_auec FROM running_costs WHERE kind = 'repair' AND stop = {Here}"],
         ["give me a status report"] = ["SELECT food_share, food_band FROM player_now", "SELECT light FROM warnings_now"],
+        ["which of my commands still need a key"] = ["SELECT phrase, category, action, bindings FROM commands WHERE bound = 'no'"],
 
         // The universe's set.
         ["how are the shields on a stock Idris"] = ["SELECT item, item_count FROM stock_loadouts WHERE ship IN (SELECT ship FROM ships WHERE name LIKE '%Idris%' AND stock = 'yes') AND type = 'Shield'", "SELECT shield_points FROM ships WHERE name LIKE '%Idris%' AND stock = 'yes'"],

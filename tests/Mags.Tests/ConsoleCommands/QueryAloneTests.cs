@@ -144,8 +144,8 @@ public sealed class QueryAloneTests : IDisposable
     [Fact]
     public void TheDescription_IsCounted()
     {
-        // The description is on the cached prefix: its length is in docs/voice-llm-views.md "The Store's Query".
-        Assert.InRange(LlmTools.QueryTool.Description.Length, 4_000, 12_500);
+        // The description is on the cached prefix (docs/voice-llm-views.md "The Store's Query"), so a view adds as few words as do it.
+        Assert.InRange(LlmTools.QueryTool.Description.Length, 4_000, 13_000);
     }
 
     /// <summary>

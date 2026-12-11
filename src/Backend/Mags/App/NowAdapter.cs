@@ -25,11 +25,13 @@ internal static class NowAdapter
     /// <param name="contracts">The contracts held in this run of the game (<see cref="ContractsNow"/>); null for none.</param>
     /// <param name="factions">The universe's files' factions of contracts (docs/ledger-runs.md "A Contract's Faction"); null for none.</param>
     /// <param name="time">The moment the minutes since a contract was taken, and since the log's moments, are told to; needed only with them.</param>
+    /// <param name="commands">Every fixed phrase with whether its action has a key now (<see cref="PhraseList.Now"/>); null for none.</param>
     /// <returns>
     /// The state's one row, or none when nothing is known: no place, no ship, no target, no jurisdiction and charts not
     /// dated, as while the game is not running; the trip's fuel, a row for each fuel with a leg of the route, or one row
     /// of the reason there is none; the player's and the ship's readings, each one row or none
-    /// (<see cref="Readings"/>); and a row for each contract held (<see cref="Contracts"/>).
+    /// (<see cref="Readings"/>); a row for each contract held (<see cref="Contracts"/>); and a row for each fixed phrase
+    /// (<see cref="Commands"/>).
     /// </returns>
     public static StoreRows Rows(
         TripNow trip,
@@ -39,7 +41,8 @@ internal static class NowAdapter
         bool chartsDated = false,
         HeldContracts? contracts = null,
         ContractFactions? factions = null,
-        DateTimeOffset time = default)
+        DateTimeOffset time = default,
+        CommandKeys? commands = null)
     {
         ArgumentNullException.ThrowIfNull(trip);
         var rows = new StoreRows(StoreTables.Now);
@@ -50,7 +53,27 @@ internal static class NowAdapter
 
         Readings(rows, readings, time);
         Contracts(rows, contracts, factions ?? ContractFactions.None, time);
+        Commands(rows, commands);
         return State(rows, trip, places, chartsDated);
+    }
+
+    /// <summary>
+    /// Each fixed phrase, in the phrase table's order: the phrase, the category and name the key-bindings screen shows
+    /// its action under, cleaned, null for an action not in the bindings table, whether it has a key, and which bindings
+    /// that was worked out from, the player's while the game runs and the defaults while it does not.
+    /// </summary>
+    private static void Commands(StoreRows rows, CommandKeys? commands)
+    {
+        if (commands is null)
+        {
+            return;
+        }
+
+        var bindings = commands.Players ? StoreTables.PlayerBindings : StoreTables.DefaultBindings;
+        foreach (var key in commands.Keys)
+        {
+            rows.Add(StoreTables.Commands, key.Phrase.Phrase, key.Category, key.ActionName, key.Bound ? StoreTables.Yes : StoreTables.No, bindings);
+        }
     }
 
     /// <summary>

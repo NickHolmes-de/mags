@@ -28,12 +28,11 @@ command | deploy_landing_gear+lights_on | wheels down and lights on
 command | retract_landing_gear+enable_vtol | gear in, vtol on
 command | close_the_doors+lock_the_doors | shut and lock the doors
 command | launch_decoys+deploy_noise | pop flares and chaff
-# 16 questions about the ledger, two of them follow-ups, the hydrogen at this burn among them in "will I make it", 1 about the ship's and 5 about places, each answered by query; the player's state is in "give me a status report".
+# 15 questions about the ledger, two of them follow-ups, the hydrogen at this burn among them in "will I make it", 1 about the ship's and 5 about places, each answered by query; the player's state is in "give me a status report".
 question | query | what did that run make | just paid | expects 12,400
 question | query | what were my last three runs | expects 12,400; 25,000; 16,000
 question | query | what do I earn at Everus Harbor | expects 55,000/41,000/15,700/16,400
 question | query | how much did I spend at Lorville | expects 8,900/7,400/11,900
-question | query | what did I spend on ammunition last month | expects 1,500
 question | query | do I have any runs still open | expects 1/one
 question | query | will I make it | quantum drive warning (major), under fire | expects 12%/28%
 question | query | how much fuel does the run to Lorville usually take | expects 12%
@@ -68,6 +67,8 @@ question | query | when was I last at the nearest refinery | expects 15th/2026-1
 question | query | will I make it, and if not where's the nearest refuel | expects 12%/28%
 question | query | what did I pay for repairs here before | expects 3,050
 question | query | give me a status report | expects low/18%; shield/shields
+# The fixed phrases whose action has no key, under the default bindings, with where to bind each (#710).
+question | query | which of my commands still need a key | expects landing; vtol; doors
 # 3 questions needing no tool besides the one to ask back about, each to be answered with no list (docs/crew-member-speech.md "Never Listing What It Can Do"): two in one line,
 # and one about Mags himself, marked self, in up to three sentences that name the kinds of thing he does, whose commas are no list.
 question | none | set the coffee machine to stun

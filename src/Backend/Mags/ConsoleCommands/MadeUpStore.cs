@@ -1,11 +1,14 @@
 using Mags.App;
 using Mags.Calendar;
+using Mags.Game.Bindings;
 using Mags.GameData.Extraction;
 using Mags.GameState;
 using Mags.Ledger;
+using Mags.Logging;
 using Mags.Places;
 using Mags.Store.Queries;
 using Mags.Voice.Llm;
+using Mags.Voice.Phrases;
 
 namespace Mags.ConsoleCommands;
 
@@ -243,7 +246,8 @@ internal sealed class MadeUpStore : IDisposable
     /// <summary>
     /// The player at Everus Harbor, seated as the pilot of the Cutlass with 40% hydrogen, its target Lorville, and the
     /// fuel for that trip from the made-up legs between the two: their median and most, from three legs; on two contracts, Crusader Security's and the Bounty Hunters Guild's;
-    /// and the log's moments: the crime stat raised 25 minutes ago and the player seen downed 12 minutes ago.
+    /// the log's moments: the crime stat raised 25 minutes ago and the player seen downed 12 minutes ago; and the fixed
+    /// phrases' keys under the game's default bindings.
     /// </summary>
     private static StoreRows Now(StoreRows history, DateTimeOffset now)
     {
@@ -274,8 +278,12 @@ internal sealed class MadeUpStore : IDisposable
         // is set before #356. The log's moments are given as LogMomentsNow holds them, by their lines' times.
         var moments = new HeldMoments(now.AddMinutes(-CrimeStatRaisedMinutes), LogMomentsNow.Downed, now.AddMinutes(-WoundMinutes));
         var readings = new NowReadings(MadeUpWorld.Player, MadeUpWorld.Ship, new HydrogenNow(CutlassClass, Pilot: true, Landed: false, InTank: inTank, MinutesLeft: 23.4), moments);
-        var written = NowAdapter.Rows(new TripNow(null, false, null, null, null, null), places: null, records: null, readings, time: now);
-        foreach (var table in new[] { StoreTables.Player, StoreTables.Ship, StoreTables.Warnings })
+        // The fixed phrases' keys under the game's default bindings, as the app gives them while the game is not running.
+        using var log = new AppLog(TextWriter.Null, TimeProvider.System, profile: null);
+        var defaults = ActionBindings.Merge(DefaultActions.All, new Dictionary<ActionId, PlayerRebind>(), log);
+        var commands = new CommandKeys(PhraseList.Keys(PhraseTable.Commands, defaults), Players: false);
+        var written = NowAdapter.Rows(new TripNow(null, false, null, null, null, null), places: null, records: null, readings, time: now, commands: commands);
+        foreach (var table in new[] { StoreTables.Player, StoreTables.Ship, StoreTables.Warnings, StoreTables.Commands })
         {
             foreach (var row in written.Of(table))
             {

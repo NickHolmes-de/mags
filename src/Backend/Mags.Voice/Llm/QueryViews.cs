@@ -150,6 +150,14 @@ public static class QueryViews
         "FROM now.contracts c LEFT JOIN universe.factions f ON f.name = c.faction AND f.description IS NOT NULL";
 
     /// <summary>
+    /// Each fixed phrase, the category and name the key-bindings screen shows its action under, whether it has a key,
+    /// and whether that is from the player's bindings or the defaults, so that "which commands need a key" is answered
+    /// with where to bind each (#710).
+    /// </summary>
+    public const string Commands =
+        "CREATE TEMP VIEW commands AS SELECT phrase, category, action, bound, bindings FROM now.commands";
+
+    /// <summary>
     /// Each kept ship record (docs/crew-member-query.md "The Universe's Views"): the ship as the ledger speaks it, its
     /// display name, whether it is the stock record of its name, its kind, maker, career, role and crew, and its cargo,
     /// ore hold, tanks, shields, power, cooling and quantum drive's speed, summed over its stock loadout; and the game's
@@ -281,10 +289,10 @@ public static class QueryViews
         "CREATE TEMP VIEW refining_methods AS SELECT name AS method, speed, yield FROM universe.refining_methods";
 
     /// <summary>The views, as SQL that creates each as a temporary view on the query's connection.</summary>
-    public static IReadOnlyList<string> All { get; } = [Runs, Legs, Stops, RunningCosts, Purchases, Losses, ShipMonths, Routes, OpenRuns, Books, Places, Now, TripFuel, PlayerNow, ShipNow, WarningsNow, ContractsNow, Ships, StockLoadouts, Components, Items, Blueprints, RecipeParts, BlueprintSources, Contracts, Standings, ResourceSites, RefiningMethods];
+    public static IReadOnlyList<string> All { get; } = [Runs, Legs, Stops, RunningCosts, Purchases, Losses, ShipMonths, Routes, OpenRuns, Books, Places, Now, TripFuel, PlayerNow, ShipNow, WarningsNow, ContractsNow, Commands, Ships, StockLoadouts, Components, Items, Blueprints, RecipeParts, BlueprintSources, Contracts, Standings, ResourceSites, RefiningMethods];
 
     /// <summary>The views' names, the only tables a query may name.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["runs", "legs", "stops", "running_costs", "purchases", "losses", "ship_months", "routes", "open_runs", "books", "places", "now", "trip_fuel", "player_now", "ship_now", "warnings_now", "contracts_now", "ships", "stock_loadouts", "components", "items", "blueprints", "recipe_parts", "blueprint_sources", "contracts", "standings", "resource_sites", "refining_methods"];
+    public static IReadOnlyList<string> Names { get; } = ["runs", "legs", "stops", "running_costs", "purchases", "losses", "ship_months", "routes", "open_runs", "books", "places", "now", "trip_fuel", "player_now", "ship_now", "warnings_now", "contracts_now", "commands", "ships", "stock_loadouts", "components", "items", "blueprints", "recipe_parts", "blueprint_sources", "contracts", "standings", "resource_sites", "refining_methods"];
 
     /// <summary>
     /// Each view's columns by its name, in the view's order, read from its SQL in <see cref="All"/>, so that a query's
@@ -399,6 +407,7 @@ public static class QueryViews
         "now.ship.hull", "now.ship.hull_band", "now.ship.shields", "now.ship.shields_band", "now.ship.warning_count", "now.ship.warning_band",
         "now.warnings.light", "now.warnings.level",
         "now.contracts.faction", "now.contracts.difficulty", "now.contracts.minutes_since_taken",
+        "now.commands.phrase", "now.commands.category", "now.commands.action", "now.commands.bound", "now.commands.bindings",
         "universe.ships.class", "universe.ships.ship", "universe.ships.name", "universe.ships.stock", "universe.ships.kind",
         "universe.ships.manufacturer", "universe.ships.career", "universe.ships.role", "universe.ships.crew_count",
         "universe.ships.cargo_scu", "universe.ships.ore_scu", "universe.ships.hydrogen_scu", "universe.ships.quantum_fuel_scu",

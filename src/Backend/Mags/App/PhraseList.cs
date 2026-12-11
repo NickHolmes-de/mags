@@ -29,29 +29,45 @@ internal sealed class PhraseList(
     /// order, with where the game's key-bindings screen shows the action, cleaned (GAME-13), since the table's names
     /// come from the game's files.
     /// </summary>
-    public static IReadOnlyList<UnboundPhrase> Unbound(IReadOnlyList<FixedPhrase> phrases, ActionBindings bindings)
+    public static IReadOnlyList<UnboundPhrase> Unbound(IReadOnlyList<FixedPhrase> phrases, ActionBindings bindings) =>
+        [.. Keys(phrases, bindings)
+            .Where(key => !key.Bound)
+            .Select(key => new UnboundPhrase(key.Phrase.Phrase, key.Phrase.Variants, key.Category, key.ActionName, key.Phrase.ActionMap, key.Phrase.Action))];
+
+    /// <summary>
+    /// Each of <paramref name="phrases"/>, in their order, with where the game's key-bindings screen shows its action,
+    /// cleaned (GAME-13), and whether the action has a keyboard binding in <paramref name="bindings"/>: the list
+    /// <see cref="Unbound"/> takes the unbound from, and the crew member's store's <c>commands</c> (docs/crew-member-query.md "The Views").
+    /// </summary>
+    public static IReadOnlyList<PhraseKey> Keys(IReadOnlyList<FixedPhrase> phrases, ActionBindings bindings)
     {
-        var unbound = new List<UnboundPhrase>();
+        ArgumentNullException.ThrowIfNull(phrases);
+        ArgumentNullException.ThrowIfNull(bindings);
+        var keys = new List<PhraseKey>(phrases.Count);
         foreach (var phrase in phrases)
         {
             var bound = bindings.Find(phrase.ActionMap, phrase.Action);
-            if (bound is { Binding: not null })
-            {
-                continue;
-            }
 
             // Some of the game's names hold a written line break ("Headlights\n(Enable)"), which the screen shows as one.
             // An empty category or name is shown as the action's map or name, so that no place is left blank.
-            unbound.Add(new UnboundPhrase(
-                phrase.Phrase,
-                phrase.Variants,
+            keys.Add(new PhraseKey(
+                phrase,
                 bound is null ? null : ConsoleText.Clean(bound.Action.Category is { Length: > 0 } category ? category : phrase.ActionMap),
                 bound is null ? null : ConsoleText.Clean(bound.Action.DisplayName is { Length: > 0 } shown ? shown.Replace("\\n", " ", StringComparison.Ordinal) : phrase.Action),
-                phrase.ActionMap,
-                phrase.Action));
+                bound is { Binding: not null }));
         }
 
-        return unbound;
+        return keys;
+    }
+
+    /// <summary>
+    /// Every phrase with whether its action has a key, from the bindings now, and whether they are the player's, for the
+    /// store's <c>commands</c>. Called on the dispatcher.
+    /// </summary>
+    public CommandKeys Now()
+    {
+        var (now, players) = bindings();
+        return new CommandKeys(Keys(phrases, now), players);
     }
 
     /// <summary>A window connected: it is sent the list once it asks.</summary>
@@ -84,3 +100,9 @@ internal sealed class PhraseList(
         send(new AppMessage.Phrases(now.Players, phrases.Count, Unbound(phrases, now.Bindings)));
     }
 }
+
+/// <summary>A fixed phrase, where the key-bindings screen shows its action (null for an action not in the table), and whether the action has a keyboard binding.</summary>
+internal sealed record PhraseKey(FixedPhrase Phrase, string? Category, string? ActionName, bool Bound);
+
+/// <summary>Every fixed phrase's <see cref="PhraseKey"/>, and whether they were worked out from the player's bindings or the defaults.</summary>
+internal sealed record CommandKeys(IReadOnlyList<PhraseKey> Keys, bool Players);

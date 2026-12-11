@@ -20,6 +20,12 @@ public static class StoreTables
     /// <summary><c>trip_fuel</c>'s <c>enough</c> where only a leg like the one that used the most would run the tank dry.</summary>
     public const string Tight = "tight";
 
+    /// <summary><c>commands</c>' <c>bindings</c> when worked out from the player's own, read while the game runs.</summary>
+    public const string PlayerBindings = "player";
+
+    /// <summary><c>commands</c>' <c>bindings</c> when worked out from the game's defaults, while it does not run.</summary>
+    public const string DefaultBindings = "default";
+
     private static readonly StoreColumn Name = new(StoreKind.Name);
     private static readonly StoreColumn Description = new(StoreKind.Description);
     private static readonly StoreColumn Word = new(StoreKind.Word);
@@ -180,6 +186,15 @@ public static class StoreTables
     public static StoreTable ContractsHeld { get; } = Table(Now, "contracts", ("faction", Name), ("difficulty", Word), ("minutes_since_taken", Minutes));
 
     /// <summary>
+    /// Each fixed phrase (docs/voice-commands.md "The First List"): the phrase, the category and name the game's
+    /// key-bindings screen shows its action under, cleaned (GAME-13), null for an action not in the bindings table,
+    /// whether the action has a keyboard binding, and which bindings that was worked out from: <see cref="PlayerBindings"/>
+    /// while the game runs, else <see cref="DefaultBindings"/>.
+    /// </summary>
+    public static StoreTable Commands { get; } = Table(Now, "commands",
+        ("phrase", Word), ("category", Name), ("action", Name), ("bound", Word), ("bindings", Word));
+
+    /// <summary>
     /// The places of the store of places: each with its record's name (the game's key), its kind, the place it is on,
     /// its body and system, whether the starmap shows it, and its own description, without any sentence holding a digit,
     /// null when nothing is left of it (docs/universe-store.md "The Places in It").
@@ -323,7 +338,7 @@ public static class StoreTables
 
     /// <summary>Every table, by schema.</summary>
     public static IReadOnlyList<StoreTable> All { get; } =
-        [Sessions, Runs, OpenRuns, ShipMonths, Routes, Books, Entries, Legs, Stops, RunningCosts, Purchases, Losses, State, TripFuel, Player, Ship, Warnings, ContractsHeld, Places, PlaceServices, PlacePositions, PlaceEntities, Ships, ShipLoadouts, Items, Components, Blueprints, RecipeParts, Resources, BlueprintPools, Factions, Ladders, Standings, Contracts, Areas, ContractAreas, ContractPools, ProviderPlaces, ProviderRocks, Rocks, RockParts, RefiningMethods];
+        [Sessions, Runs, OpenRuns, ShipMonths, Routes, Books, Entries, Legs, Stops, RunningCosts, Purchases, Losses, State, TripFuel, Player, Ship, Warnings, ContractsHeld, Commands, Places, PlaceServices, PlacePositions, PlaceEntities, Ships, ShipLoadouts, Items, Components, Blueprints, RecipeParts, Resources, BlueprintPools, Factions, Ladders, Standings, Contracts, Areas, ContractAreas, ContractPools, ProviderPlaces, ProviderRocks, Rocks, RockParts, RefiningMethods];
 
     /// <summary>The kind of every table's column, by <c>schema.table.column</c>, as SQLite's column metadata names it.</summary>
     public static IReadOnlyDictionary<string, StoreColumn> Kinds { get; } = All

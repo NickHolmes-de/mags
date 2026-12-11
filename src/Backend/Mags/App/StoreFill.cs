@@ -23,6 +23,7 @@ namespace Mags.App;
 /// <param name="time">The clock an open run's age is told by; the system's by default. History is built again each hour, so that an age is never an hour out of date.</param>
 /// <param name="factions">The universe's files' factions of contracts now (docs/ledger-runs.md "A Contract's Faction"), read off the dispatcher; none by default. History is built again when they change.</param>
 /// <param name="contracts">The contracts held in this run of the game (<see cref="ContractsNow"/>), read on the dispatcher; none by default.</param>
+/// <param name="commands">Every fixed phrase with whether its action has a key now (<see cref="PhraseList.Now"/>), read on the dispatcher; none by default.</param>
 /// <param name="post">Posts to the dispatcher. An item it drops, as after the dispatcher completes, leaves a wait to its cancellation.</param>
 internal sealed class StoreFill(
     CrewStore store,
@@ -36,12 +37,17 @@ internal sealed class StoreFill(
     Func<NowReadings>? readings = null,
     Func<bool>? chartsDated = null,
     Func<ContractFactions>? factions = null,
-    Func<HeldContracts>? contracts = null) : IDisposable
+    Func<HeldContracts>? contracts = null,
+    Func<CommandKeys>? commands = null) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     // What history was last built from; read and written only under the gate.
     private (FileStamp Ledger, PlaceIndex? Places, DateTimeOffset Hour, ContractFactions? Factions)? _built;
+
+    // The commands' keys last read, written again by the briefing's write, which reads none, so that a query racing it
+    // never finds commands empty; read and written only on the dispatcher.
+    private CommandKeys? _keys;
 
     /// <summary>The store's databases, for the queries' read-only connection.</summary>
     public IReadOnlyList<(string Schema, string Uri)> Databases => store.Databases;
@@ -100,27 +106,30 @@ internal sealed class StoreFill(
     /// <param name="stateOnly">
     /// Writes <c>now</c> for the briefing, which reads only its state (docs/voice-llm-briefing.md "Where and the Ship"):
     /// neither the ledger's records nor the factions are read, so the trip's fuel holds only its reason and a contract's
-    /// faction may be unknown, until the next query writes <c>now</c> whole before it reads it.
+    /// faction may be unknown, and the commands' keys are the last read, until the next query writes <c>now</c> whole before it reads it.
     /// </param>
     public async Task NowAsync(CancellationToken cancellation, bool stateOnly = false)
     {
-        // What the game shows is read on the dispatcher, where the game-state layer and the contracts held change it.
+        // What the game shows is read on the dispatcher, where the game-state layer and the contracts held change it,
+        // and the bindings the commands' keys are worked out from are read.
         TripNow? now = null;
         NowReadings? read = null;
         HeldContracts? held = null;
+        CommandKeys? keys = null;
         await OnDispatcher(
             () =>
             {
                 now = trip();
                 read = readings?.Invoke();
                 held = contracts?.Invoke();
+                keys = _keys = stateOnly ? _keys : commands?.Invoke();
             },
             cancellation);
         var records = !stateOnly && now!.Ship is not null && now.Target is not null ? await load(cancellation) : null;
         var known = !stateOnly && held is { Contracts.Count: > 0 } && factions is not null ? await Task.Run(factions, cancellation) : null;
         var at = (time ?? TimeProvider.System).GetUtcNow();
         // The store and whether it is dated are read together on the dispatcher, where both change.
-        await OnDispatcher(() => store.Write(NowAdapter.Rows(now!, places(), records, read, chartsDated?.Invoke() ?? false, held, known, at)), cancellation);
+        await OnDispatcher(() => store.Write(NowAdapter.Rows(now!, places(), records, read, chartsDated?.Invoke() ?? false, held, known, at, keys)), cancellation);
     }
 
     /// <summary>The store it writes, which the universe's file is loaded into (<see cref="PlacesStatus"/>).</summary>

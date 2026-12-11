@@ -2757,7 +2757,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private void OpenStore()
     {
         var path = Path.Combine(_folder, LedgerFile.FileName);
-        _storeFill = new StoreFill(CrewStore.Open(), _ledgerRecords, () => FileStamp.Of(path), TimeZoneInfo.Local, () => _places.Index, () => _trip.Now, _dispatcher.Post, readings: _nowReadings, chartsDated: () => _places.ChartsDated, factions: _factions.Current, contracts: () => _contracts.Now);
+        _storeFill = new StoreFill(CrewStore.Open(), _ledgerRecords, () => FileStamp.Of(path), TimeZoneInfo.Local, () => _places.Index, () => _trip.Now, _dispatcher.Post, readings: _nowReadings, chartsDated: () => _places.ChartsDated, factions: _factions.Current, contracts: () => _contracts.Now, commands: _phraseList.Now);
     }
 
     private async Task BuildHistoryAsync(StoreFill fill)

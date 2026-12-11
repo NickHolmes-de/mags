@@ -26,7 +26,7 @@ Five schemas, one for each kind of knowledge, each filled by an adapter from its
 | `has` | in memory | the notebook ("What Is Kept"), and the ledger's events of the log's blueprint and purchase lines (#370) | ships owned and where stored; components fitted; blueprints held; items and materials held, and where; standings; refinery jobs |
 | `wants` | in memory | the notebook | goals; the shopping list; reminders |
 | `history` | in memory | the ledger's derived model, built again when the ledger has changed | sessions, runs, entries, legs, contracts, running costs, purchases, losses |
-| `now` | in memory, written before each query | the game-state layer, `CurrentTrip`, `ContractsNow`, `LogMomentsNow` | where the player is; the ship and its state; the contracts on now; the crime stat raised and the last wound |
+| `now` | in memory, written before each query | the game-state layer, `CurrentTrip`, `ContractsNow`, `LogMomentsNow`, `PhraseList` | where the player is; the ship and its state; the contracts on now; the crime stat raised and the last wound; which fixed phrases' actions have a key |
 | Mags's notes | a file of its own, `notes.json`, read into memory when it changes ("Mags's Notes") | `keep_note` | his notes on the player, at most ten |
 
 **What is built**: `history`, `now`, and the places and ships of `universe`, filled from what the app already holds and from the universe's file. Each table and the kind of each of its columns is `StoreTables`, in `Mags.Voice` beside the views over them (`QueryViews`, `docs/crew-member-query.md` "The Views").
