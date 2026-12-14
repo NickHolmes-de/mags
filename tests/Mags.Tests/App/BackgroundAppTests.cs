@@ -1503,13 +1503,17 @@ public sealed class BackgroundAppTests : IDisposable
         Assert.Equal((ConversationKind.Heard, "MARKER-HEARD about MARKER-PLACE."), (heard.Kind, heard.Text));
         Assert.IsType<VoicePanelStage.WaitingForAnswer>(Assert.IsType<AppMessage.VoiceStage>(sent[3]).Stage);
 
-        // The exchange's end and its clip's start come from two threads, so either may come first: the clip's line, and
-        // then the panel idle once both have come.
-        var clip = await ReadUntilAsync<AppMessage.ConversationLine>(ui);
-        Assert.Equal((ConversationKind.Clip, "No answer came.", heard.Id + 1), (clip.Kind, clip.Text, clip.Id));
-        while (Assert.IsType<AppMessage.VoiceStage>(Assert.Single(await ReadVoiceAsync(ui, 1))).Stage is not VoicePanelStage.Idle)
+        // The exchange's end and its clip's start come from two threads, so either may come first, the fifth message read
+        // above among them: the end's stage or the clip's line. The panel is idle once both have come and the clip ended.
+        var rest = sent[4..];
+        while (!rest.OfType<AppMessage.ConversationLine>().Any() || rest[^1] is not AppMessage.VoiceStage { Stage: VoicePanelStage.Idle })
         {
+            rest.AddRange(await ReadVoiceAsync(ui, 1));
         }
+
+        var clip = Assert.Single(rest.OfType<AppMessage.ConversationLine>());
+        Assert.Equal((ConversationKind.Clip, "No answer came.", heard.Id + 1), (clip.Kind, clip.Text, clip.Id));
+        Assert.All(rest.OfType<AppMessage.VoiceStage>(), stage => Assert.True(stage.Stage is VoicePanelStage.Idle or VoicePanelStage.Speaking, $"{stage.Stage}"));
 
         await app.ShutdownAsync();
         await run;
