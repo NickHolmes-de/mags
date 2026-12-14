@@ -19,7 +19,7 @@ public sealed class BackgroundAppTests : IDisposable
     private const string UiStarted = "(the UI)";
     private const string UiStartedForOverlay = "(the UI, for the overlay)";
 
-    private readonly StringWriter _logText = new();
+    private readonly LogText _logText = new();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
     private readonly FakeGameProcess _process = new();
     private readonly FakeTray _tray = new();

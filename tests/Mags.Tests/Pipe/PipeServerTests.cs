@@ -11,7 +11,7 @@ public sealed class PipeServerTests : IDisposable
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
-    private readonly StringWriter _logText = new();
+    private readonly LogText _logText = new();
     private readonly AppLog _log;
     private readonly string _name = $"Mags.Tests.{Guid.NewGuid():N}";
     private readonly ConcurrentQueue<string> _events = new();
