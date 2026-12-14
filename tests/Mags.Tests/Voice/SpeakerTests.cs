@@ -1003,15 +1003,17 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Start();
         Quiet();
 
+        // The event is raised after the voice is set, outside the speaker's lock, so the test waits for the event itself.
         _speaker.SetSilent(false);
-        Assert.True(SpinWait.SpinUntil(() => _speaker.VoiceLoaded, Wait));
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref loaded) == 1, Wait));
+        Assert.True(_speaker.VoiceLoaded);
         _speaker.SetSilent(true);
         _speaker.SetSilent(false);
         _speaker.Say(new TextSaying("First one."));
         Quiet();
 
         Assert.Equal(1, _voice.Loads);
-        Assert.Equal(1, loaded);
+        Assert.Equal(1, Volatile.Read(ref loaded));
         Assert.Equal(["say First one."], _events);
     }
 
@@ -1058,11 +1060,25 @@ public sealed class SpeakerTests : IDisposable
         _time.FireAll();
     }
 
-    /// <summary>Starts the speaker and waits for its voice to load.</summary>
+    /// <summary>
+    /// Starts the speaker and waits for its voice to load, to the end of the load: its notes, its log line and
+    /// <see cref="Speaker.Loaded"/> come after the voice is set, outside the speaker's lock.
+    /// </summary>
     private void StartWithVoice()
     {
-        _speaker.Start();
-        Assert.True(SpinWait.SpinUntil(() => _speaker.VoiceLoaded, Wait));
+        using var loaded = new ManualResetEventSlim();
+        void Set() => loaded.Set();
+        _speaker.Loaded += Set;
+        try
+        {
+            _speaker.Start();
+            Assert.True(loaded.Wait(Wait));
+            Assert.True(_speaker.VoiceLoaded);
+        }
+        finally
+        {
+            _speaker.Loaded -= Set;
+        }
     }
 
     private void Quiet() => Assert.True(_speaker.WaitUntilQuiet(Wait));
