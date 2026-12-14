@@ -1,0 +1,48 @@
+# Builds and tests every push to main and every pull request (docs/ci.md, ADR 0056).
+# Only GitHub's own actions, each pinned to a full commit SHA (DEV-19); a read-only token,
+# no secret, and nothing uploaded (DEV-20).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Only a pull request's older run is cancelled, so that every commit on main gets a result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # PSScriptAnalyzer at the version check.ps1 asks for, its package checked by its SHA-256 (DEV-10).
+      - name: Install PSScriptAnalyzer 1.25.0
+        run: |
+          $version = '1.25.0'
+          $sha256 = '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
+          $package = Join-Path $env:RUNNER_TEMP 'PSScriptAnalyzer.nupkg'
+          Invoke-WebRequest "https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$version" -OutFile $package
+          $actual = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash
+          if ($actual -ne $sha256) { throw "PSScriptAnalyzer $version's package has SHA-256 $actual, not the pinned $sha256" }
+          $modules = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell/Modules'
+          Expand-Archive -LiteralPath $package -DestinationPath (Join-Path $modules "PSScriptAnalyzer/$version")
+
+      - name: Check
+        run: ./scripts/check.ps1 -Configuration Release

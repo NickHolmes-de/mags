@@ -35,6 +35,8 @@
   <!-- Supply chain: lock files pin every package, and the audit fails the build on a high or critical advisory. -->
   <PropertyGroup>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- On GitHub's runners (CI=true), a restore that would change a lock file fails, so that CI builds only what the lock files pin (DEV-20). -->
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <NuGetAudit>true</NuGetAudit>
     <!-- Transitive packages too. -->
     <NuGetAuditMode>all</NuGetAuditMode>

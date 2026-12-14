@@ -11,6 +11,7 @@ Read only what a task names or needs.
 - [The Pipe to the UI](app-pipe.md): the named pipe the UI process talks to, who can open it, its messages and their bound, the version handshake, what is posted to the dispatcher, what the settings, the overlay, the report window and Mags's notes each add to it, the settings window's actions, and what is logged.
 - [The App's Files](app-files.md): where its files live and how the ledger's file is shared, the settings, the developer's transcript of exchanges, and the app's log.
 - [Measuring](app-measuring.md): how the app is measured against the brief's targets, with voice loaded, with `scripts/measure.ps1`: the growth rule, the collections, the UI executable's targets beside the game, and `voice measure`, with the reasons the measures gave.
+- [CI](ci.md): the build and test workflow on GitHub's runners and what it leaves out, updating a pinned action, and the repo's settings that back the workflows.
 - [The Console Commands](app-commands.md): the player's console commands, `report` and `label` among them.
 - [The Ledger](ledger.md): the principles of the record, its file and how its format changes, the raw events and the context each carries, what is never kept, the sessions and entries derived from them, crashes and gaps, and where its parts are.
 - [Fuel and the Legs](ledger-legs.md): the ship's fuel at its stops, a stop and its name, the legs between stops, how a leg is made, what spoils one, and the routes.

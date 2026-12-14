@@ -58,7 +58,7 @@ The app keeps the ledger, its log and its settings on the PC (`docs/brief.md` "P
 
 ## B6: The Developer's Working Copy and the Outside World
 
-The repo, its commits and its issues are public on GitHub. A Claude session is an outside service too: what it reads leaves the PC.
+The repo, its commits and its issues are public on GitHub. A Claude session is an outside service too: what it reads leaves the PC. From `[Crew]`, GitHub Actions builds the repo on GitHub's runners, with the repo's token (ADR 0056).
 
 | ID | Threat | STRIDE | L | I | S | From | Mitigation |
 |---|---|---|---|---|---|---|---|
@@ -67,6 +67,7 @@ The repo, its commits and its issues are public on GitHub. A Claude session is a
 | T23 | **The player's data reaches a Claude session or a commit**: a recording, the ledger or a copy of `Game.log` kept in the working copy, and from `[Voice]` a clip of a voice, or any of them used as a test's sample | I | 4 | 4 | 16 | `[Ledger]` | Driving, 5th |
 | T24 | **A secret is committed**: an API key in a settings file, a sample, a test or a script, or typed on a command line and kept in the shell's history | I | 3 | 4 | 12 | `[Voice]` | Driving in `[Voice]`, 4th |
 | T25 | **A poisoned package or tool runs code**: on the developer's PC at a restore, a build, a test run or a scan, and, for a package compiled into the executable, on the player's PC whenever the app runs; from `[Voice]`, also a native library or a model file the app loads, such as a local speech model, which native code parses; from `[Install]`, also Velopack's library, compiled into the background app, and its `Update.exe` and installer's stub, which `vpk` packs beside the app | T, E | 2 | 5 | 10 | `[Ledger]` | Driving, 8th |
+| T75 | **A workflow runs code with the repo's token**: an action whose tag is moved to other code, a fork's pull request whose code a workflow runs, or a self-hosted runner that runs it on a PC, given a token that can push, tag or change a release, so that the code or a draft release's package is changed under the developer | T, E | 2 | 5 | 10 | `[Crew]` | Driving in `[Crew]`, 2nd |
 
 ## B7: The App and Cloud Services
 

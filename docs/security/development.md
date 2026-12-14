@@ -1,6 +1,6 @@
 # Development
 
-What keeps the developer's details, the player's data and secrets out of the public repo, and what keeps the build's inputs and outputs honest. Requirements are written as `docs/security/README.md` "How a Requirement Is Written" says; this document's prefix is `DEV`. The scans themselves are `docs/security/README.md` "The Secret Scan" and "The Privacy Scan". The threats these answer are T21 to T23 and T25, from `[Voice]` T24, from `[Install]` T51, and from `[Public]` T31, in `docs/security/threats-by-boundary.md`.
+What keeps the developer's details, the player's data and secrets out of the public repo, and what keeps the build's inputs and outputs honest. Requirements are written as `docs/security/README.md` "How a Requirement Is Written" says; this document's prefix is `DEV`. The scans themselves are `docs/security/README.md` "The Secret Scan" and "The Privacy Scan". The threats these answer are T21 to T23 and T25, from `[Voice]` T24, from `[Install]` T51, from `[Crew]` T75, and from `[Public]` T31, in `docs/security/threats-by-boundary.md`.
 
 ## Nothing About the Developer
 
@@ -16,7 +16,9 @@ The repo, its commits and its issues are public, and what is pushed or posted ca
 
 > **DEV-5** `[Ledger]` Every build MUST map its source and output paths to a root that names nothing of the PC, so that the executable and its symbols carry no path of the developer's.
 
-> **DEV-6** `[Ledger]` The published executable MUST pass the privacy scan before it is shared or published.
+> **DEV-6** `[Ledger]` An executable published on the developer's PC MUST pass the privacy scan before it is shared or published.
+
+A build on one of GitHub's hosted runners is not scanned (ADR 0056). It is built from a clean checkout of a pushed commit, from packages and tools pinned and checked by their SHA-256, under the runner's own paths, so every input is public already, and a scan would need the patterns, which are kept off GitHub.
 
 ## Nothing of the Player's
 
@@ -51,9 +53,9 @@ The native libraries the app ships are `whisper.cpp`'s (ADR 0013), sherpa-onnx's
 
 From `[Install]`, `scripts/pack.ps1` packs what `scripts/publish.ps1` publishes with Velopack's `vpk` into `artifacts/releases/`: the installer, `Setup.exe`, the full package and each update's delta, and the feed's files (ADR 0045). What the app checks of a package before it applies one is `docs/security/install-and-update.md`. `vpk` puts Velopack's own `Update.exe` and the installer's stub beside the app, native code that runs with the player's rights, so it is held to DEV-10's rule (T25).
 
-> **DEV-15** `[Install]` `scripts/pack.ps1` MUST pack only what `scripts/publish.ps1` has just published, with its privacy scan passed (DEV-6), and MUST refuse a build with uncommitted changes, so that every package is the code of one commit, and a version that is not above the latest in `artifacts/releases/`, so that the feed's releases stay in order (T51).
+> **DEV-15** `[Install]` `scripts/pack.ps1` MUST pack only what `scripts/publish.ps1` has just published, with its privacy scan passed where DEV-6 asks for one, and MUST refuse a build with uncommitted changes, so that every package is the code of one commit, and a version that is not above the latest in `artifacts/releases/`, so that the feed's releases stay in order (T51).
 
-> **DEV-16** `[Install]` Every file `vpk pack` writes MUST pass the privacy scan before the release is kept, and the full package MUST be scanned entry by entry, each unpacked, since in a compressed archive the scan would find nothing (T22). A release that fails any scan MUST NOT be kept, none of its files.
+> **DEV-16** `[Install]` On the developer's PC, every file `vpk pack` writes MUST pass the privacy scan before the release is kept, and the full package MUST be scanned entry by entry, each unpacked, since in a compressed archive the scan would find nothing (T22). A release that fails any scan MUST NOT be kept, none of its files.
 
 `scripts/pack.ps1` scans every file `vpk pack` wrote or changed with `check-privacy.ps1 -Path`, and the full package entry by entry with `scripts/check-package.ps1`, which unpacks it under `artifacts/scan/` and scans every entry's full name too. It checks `vpk`'s package and the files NuGet extracted from it, which are what runs, each against a SHA-256 it pins. A pack or a scan that fails deletes the files the release added and puts back the feed's files it changed. No portable zip is made (`--noPortable`), so the release holds nothing the scans don't cover. What the full package's scan covers:
 
@@ -71,6 +73,17 @@ From `[Voice]`, a build the developer publishes with the transcript writes the p
 The keys are kept by Windows (DATA-15), so the secret scan is the check that one never reached a commit (T24).
 
 > **DEV-14** `[Voice]` The secret scan MUST find a key of each cloud service the app calls, which is checked when the service is chosen by scanning a made-up key of its shape in a throwaway repo outside the working copy, and a rule added to `.gitleaks.toml` where gitleaks' defaults miss it (T24).
+
+## The Workflows on GitHub
+
+GitHub Actions builds and tests each push to `main` and each pull request, and packs a release only when the developer starts it (ADR 0056, `docs/ci.md`). A workflow runs code that others wrote, its actions, with the repo's token, and in a public repo a fork's pull request runs it too, so what can run and what the token may do are kept small (T75).
+
+> **DEV-19** `[Crew]` A workflow MUST run only on GitHub's hosted runners, never a self-hosted one, and MUST use only GitHub's own actions, those published under `actions/`, each pinned to a full commit SHA, so that a moved tag can't change what runs (T75). Another action is the developer's decision, as a package is.
+
+> **DEV-20** `[Crew]` Every workflow MUST set `permissions: contents: read` for its whole run, and only a job that creates a draft release MAY be given `contents: write`. No workflow MAY run on `pull_request_target` or `workflow_run`, take a secret, keep the checkout's credentials, or restore a cache, and the build and test workflow MUST upload nothing, so that a fork's pull request runs with a token that can't write and no build is handed out (T75).
+
+- **No cache**, since a cache a pull request saved could otherwise reach a later run. The packages are pinned by their lock files, whose restore is locked on a runner, and the tools by their SHA-256 anyway, so the cost is only a slower restore.
+- **The repo's settings back the workflows**, and are set by the developer by hand: Actions limited to actions created by GitHub; the workflows' default token read-only; and approval required for the workflow runs of every outside contributor (`docs/ci.md` "The Repo's Settings").
 
 ## The Build Others Run
 
