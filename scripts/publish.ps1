@@ -114,6 +114,16 @@ try {
     }
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 
+    # SQLite's DLL (ADR 0031), fetched and checked by get-sqlite.ps1 as check.ps1 fetches it, before the build, since
+    # Mags.Store's build fails without it in artifacts/tools/, as on a fresh checkout.
+    try {
+        $sqlite = & (Join-Path $PSScriptRoot 'get-sqlite.ps1')
+    }
+    catch {
+        Write-Host "publish FAILED: SQLite's DLL can't be fetched: $($_.Exception.Message)" -ForegroundColor Red
+        exit 1
+    }
+
     # Both into the one folder, so that the background app starts the UI executable from beside its own. Both are
     # given the transcript's switch alike, so that their versions match.
     $transcriptSwitch = if ($Transcript) { '-p:Transcript=true' } else { '-p:Transcript=false' }
@@ -153,14 +163,7 @@ try {
     Get-ChildItem $whisper -File | Where-Object { $_.Name -in 'whisper.dll', 'ggml.dll', 'ggml-base.dll' -or $_.Name -like 'ggml-cpu-*.dll' } |
         Copy-Item -Destination $folder
 
-    # SQLite's DLL (ADR 0031), fetched and checked by get-sqlite.ps1 as check.ps1 fetches it for the build.
-    try {
-        $sqlite = & (Join-Path $PSScriptRoot 'get-sqlite.ps1')
-    }
-    catch {
-        Write-Host "publish FAILED: SQLite's DLL can't be fetched: $($_.Exception.Message)" -ForegroundColor Red
-        exit 1
-    }
+    # SQLite's DLL, fetched before the build.
     Copy-Item $sqlite -Destination $folder
 
     # The third-party notices, the one documentation file shipped, which MagsUI.csproj publishes beside the

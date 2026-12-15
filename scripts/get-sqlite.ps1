@@ -7,8 +7,8 @@ Serves ADR 0031 and DEV-10. Downloads sqlite.org's sqlite-dll-win-x64 zip of the
 artifacts/tools/sqlite-<version>/ when the DLL is not there yet, checks the zip's SHA-256, extracts sqlite3.dll
 alone, and checks the DLL's SHA-256, every time, so that a DLL changed after its download is caught too. Writes the
 DLL's full path to the pipeline. Called by check.ps1 before the build, so that the build and the tests find the DLL
-(src/Backend/Mags.Store/Mags.Store.csproj copies it into the output), and by publish.ps1, which copies it
-beside the executable. Changes only artifacts/tools/sqlite-<version>/.
+(src/Backend/Mags.Store/Mags.Store.csproj copies it into the output, and its build fails without it), and by
+publish.ps1, before its build too, which then copies it beside the executable. Changes only artifacts/tools/sqlite-<version>/.
 
 .EXAMPLE
 pwsh scripts/get-sqlite.ps1
