@@ -60,12 +60,12 @@ internal sealed record Settings
     public string? Microphone { get; init; }
 
     /// <summary>
-    /// Whether the callouts play (docs/voice-callouts.md "Silencing"); on until the player switches them off.
+    /// Whether the callouts play (docs/voice-callouts.md "Proactive Statements On or Off"); on until the player switches them off.
     /// </summary>
     public bool Callouts { get; init; } = true;
 
     /// <summary>
-    /// Whether the debriefs are given unasked (docs/voice-callouts.md "Silencing"); on until the player switches them
+    /// Whether the debriefs are given unasked (docs/voice-callouts.md "Proactive Statements On or Off"); on until the player switches them
     /// off.
     /// </summary>
     public bool Debriefs { get; init; } = true;

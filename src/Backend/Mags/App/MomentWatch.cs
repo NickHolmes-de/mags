@@ -39,7 +39,6 @@ internal sealed record MomentNow(
 /// <param name="AnswerBusy">An answer or a fixed line queued or shown.</param>
 /// <param name="DebriefBusy">A debrief due, waiting or shown.</param>
 /// <param name="CalloutBusy">A callout waiting or shown.</param>
-/// <param name="HasVoice">A voice that speaks stands behind the speaker's seam.</param>
 /// <param name="KeySet">The LLM's key set.</param>
 /// <param name="Wanted">The Remarks switch on and no mute (<see cref="RemarkSwitch.Wanted"/>).</param>
 internal sealed record MomentGate(
@@ -47,7 +46,6 @@ internal sealed record MomentGate(
     bool AnswerBusy = false,
     bool DebriefBusy = false,
     bool CalloutBusy = false,
-    bool HasVoice = true,
     bool KeySet = true,
     bool Wanted = true);
 
@@ -92,9 +90,6 @@ internal enum MomentRule
 
     /// <summary>A callout waiting or shown.</summary>
     Callout,
-
-    /// <summary>No voice that speaks.</summary>
-    NoVoice,
 
     /// <summary>No key set.</summary>
     NoKey,
@@ -371,7 +366,6 @@ internal sealed class MomentWatch(Func<MomentGate> gate)
             _ when _exchangesInFlight > 0 || held.AnswerBusy || now - _exchangeEnded < AfterExchange => MomentRule.Exchange,
             { DebriefBusy: true } => MomentRule.Debrief,
             { CalloutBusy: true } => MomentRule.Callout,
-            { HasVoice: false } => MomentRule.NoVoice,
             { KeySet: false } => MomentRule.NoKey,
             { Wanted: false } => MomentRule.Switch,
             _ => null,
@@ -407,7 +401,6 @@ internal sealed class MomentWatch(Func<MomentGate> gate)
         MomentRule.Exchange => "an exchange of the player's is under way or just ended",
         MomentRule.Debrief => "a debrief is due",
         MomentRule.Callout => "a callout waits",
-        MomentRule.NoVoice => "no voice speaks",
         MomentRule.NoKey => "no key is set",
         MomentRule.Switch => "the remarks are off or muted",
         MomentRule.Hourly => "four opened in the last hour",

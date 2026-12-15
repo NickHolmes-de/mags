@@ -14,7 +14,7 @@ Voice, both ways: push-to-talk, reading the buttons, capturing the microphone, s
 
 - `Audio/`, `Buttons/`, `Phrases/`, `Recognition/`: from a press to text.
 - `Commands/`, `Llm/`: what is done with it.
-- `Speaking/`: what the app says (`docs/voice.md` "Shown in Place of Speech", "The Fixed Lines" and "The Speaking Voice").
+- `Speaking/`: what the app says (`docs/voice.md` "Text Only", "The Fixed Lines" and "The Speaking Voice").
 - `Native/`: Raw Input, WASAPI and `whisper.cpp`.
 
 ## Dependencies

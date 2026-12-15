@@ -27,15 +27,6 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void HasVoice_IsFalseOnlyForTheSilentVoice()
-    {
-        using var silent = NewSpeaker(SilentVoice.Instance);
-
-        Assert.True(_speaker.HasVoice);
-        Assert.False(silent.HasVoice);
-    }
-
-    [Fact]
     public void Say_AFixedLine_ShowsItsWordsForTheirReadingTime_AndLogsOnlyItsName()
     {
         _speaker.Start();

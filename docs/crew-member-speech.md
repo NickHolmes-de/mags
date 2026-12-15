@@ -120,13 +120,13 @@ What Mags says in his own words at a moment the code opens is the LLM's, and is 
 - **One sentence each, with no wry clause**: the same form is heard every time, and a joke heard twice wears thin.
 - **The names are the store's**, cleaned as all spoken text is (CLOUD-11), and shown as text, not a fixed line, since they vary (`docs/voice.md` "The Speaking Voice").
 - **No LLM**, so it speaks offline and costs nothing, and needs no situation.
-- **The rules are "When the App Speaks Unasked"'s**: one voice at a time, nothing while a button is held, only while the game runs and the player is in the universe. It is shown after a callout and before a debrief, and counts towards the 30 seconds between callouts.
+- **The rules are "Proactive Statements"'s**: one voice at a time, nothing while a button is held, only while the game runs and the player is in the universe. It is shown after a callout and before a debrief, and counts towards the 30 seconds between callouts.
 - **It waits while `under fire`, or while the note holds a major item**, and is shown once that has passed: a goal is never urgent, and a line mid-fight is noise.
 - **Several due together** are one saying of at most three sentences: two goals' sentences, and a third that counts the rest ("Two more goals are met."), so that a purchase that meets several goals doesn't fill a minute.
 - **Checked again just before it is shown**, as a callout is: one no longer met (the material sold) is dropped, not marked spoken, and is due again once met again.
 - **Silencing**:
   - **The tray's "Callouts" item** unchecked silences it. It follows "Callouts", since both are short sayings rules decide; it gets an item of its own only if play shows a player wants one without the other.
-  - **"Mute callouts"** holds it for as long as the mute lasts (until "callouts on", the game's stop or the app's restart, `docs/voice-callouts.md` "Silencing"), and it is not marked spoken. Unlike a callout's moment, a goal met is still true when the mute ends.
+  - **"Mute callouts"** holds it for as long as the mute lasts (until "callouts on", the game's stop or the app's restart, `docs/voice-callouts.md` "Proactive Statements On or Off"), and it is not marked spoken. Unlike a callout's moment, a goal met is still true when the mute ends.
   - **A press** cuts it, and it is then marked spoken, as a callout cut short is not shown again. The player can ask which goals are met.
 
 ## The Measure
@@ -140,4 +140,4 @@ What Mags says in his own words at a moment the code opens is the LLM's, and is 
 ## What It Needs in Code
 
 - **Built**: the prompt's sentences in `Answers` (`Persona`, `KnowsSentence`, `LengthSentence`, `ListsRule`, `MemorySentence`, `SituationSentence`); the situation, `Situation` and `SituationTable` in `LlmAllowList`, worked out by `SituationWatch` in `App` and read with the note's items by `IGameReadings.StateNoteAsync`; what is said marked, `SayMarks`, read as it streams by `SpokenAnswer` and whole by `Moments.Said` and `Debriefs`; the reasoning held back, `Reasoning`, read by `SpokenAnswer` and `Moments.Said`; a follow-up's words and the last answer, `FollowUps` in `Mags.Voice`; and the measure, `LlmMeasure`.
-- **Still to come**: goals met, in `docs/voice-callouts.md` "When the App Speaks Unasked", with the goals' watch in The Notebook and Goals.
+- **Still to come**: goals met, in `docs/voice-callouts.md` "Proactive Statements", with the goals' watch in The Notebook and Goals.

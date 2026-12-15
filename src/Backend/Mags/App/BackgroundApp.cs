@@ -607,7 +607,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             AnswerBusy: _speaker.Busy(SpeechPriority.Answer),
             DebriefBusy: _debriefs.Busy || _speaker.Busy(SpeechPriority.Debrief),
             CalloutBusy: _speaker.Busy(SpeechPriority.Callout),
-            HasVoice: _speaker.HasVoice,
             KeySet: _llm.HasKey(),
             Wanted: RemarksWanted));
         _momentNow = at =>

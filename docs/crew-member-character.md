@@ -121,7 +121,7 @@ Each rule that shapes his speech now, and what becomes of it.
 | Only the player's words are carried | DATA-31 | Change: his last answer is carried too, for the same five minutes, from an exchange that called no query | So that asking back works |
 | The state note holds only what is wrong | `docs/voice-llm-briefing.md` | Change: a briefing of the moment, what is wrong among it | He knows where he is without asking |
 | Lore only as hearsay, with no figure | `docs/brief.md` "The LLM's Place" | Change in part: still no figure, and the verse's facts still from the game's text or said as rumour; his own past is his to tell, within this document | His stories are the character |
-| Unasked speech is the code's alone | `docs/voice-callouts.md` "When the App Speaks Unasked" | Change: the code picks the moment, and the LLM picks the words or silence | Initiative without chatter |
+| Unasked speech is the code's alone | `docs/voice-callouts.md` "Proactive Statements" | Change: the code picks the moment, and the LLM picks the words or silence | Initiative without chatter |
 | Every exchange on Haiku 5.5 | `docs/voice-llm-models.md` | Open: measured by play, not by counts | Character may be where a larger model shows, and #654's counts could not see it |
 | `measure-llm` is the measure | `docs/voice-llm-models.md` | Change its role: it guards the function half only | The character is judged in play |
 

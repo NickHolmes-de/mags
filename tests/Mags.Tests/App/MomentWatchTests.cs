@@ -204,13 +204,13 @@ public sealed class MomentWatchTests
     [Fact]
     public void TwoTogether_WithTheFirstDropped_DropTheRestByTheSameRule()
     {
-        _gate = new MomentGate(HasVoice: false);
+        _gate = new MomentGate(KeySet: false);
         Tick(T0, AtLorville);
         Tick(T0.AddSeconds(1), Flying with { FuelLow = true });
         Tick(T0.AddMinutes(15), AtLorville);
 
         Assert.Equal(
-            [new MomentDue(Moment.CloseCall, MomentRule.NoVoice), new MomentDue(Moment.BackInPort, MomentRule.NoVoice)],
+            [new MomentDue(Moment.CloseCall, MomentRule.NoKey), new MomentDue(Moment.BackInPort, MomentRule.NoKey)],
             Tick(T0.AddMinutes(15).AddSeconds(30), AtLorville));
     }
 
@@ -231,7 +231,6 @@ public sealed class MomentWatchTests
     [InlineData(nameof(MomentGate.AnswerBusy), nameof(MomentRule.Exchange))]
     [InlineData(nameof(MomentGate.DebriefBusy), nameof(MomentRule.Debrief))]
     [InlineData(nameof(MomentGate.CalloutBusy), nameof(MomentRule.Callout))]
-    [InlineData(nameof(MomentGate.HasVoice), nameof(MomentRule.NoVoice))]
     [InlineData(nameof(MomentGate.KeySet), nameof(MomentRule.NoKey))]
     [InlineData(nameof(MomentGate.Wanted), nameof(MomentRule.Switch))]
     public void AMomentDue_IsDroppedByEachRuleOfTheGate_AndNotCountedInTheBounds(string failing, string dropping)
@@ -243,7 +242,6 @@ public sealed class MomentWatchTests
             nameof(MomentGate.AnswerBusy) => new MomentGate(AnswerBusy: true),
             nameof(MomentGate.DebriefBusy) => new MomentGate(DebriefBusy: true),
             nameof(MomentGate.CalloutBusy) => new MomentGate(CalloutBusy: true),
-            nameof(MomentGate.HasVoice) => new MomentGate(HasVoice: false),
             nameof(MomentGate.KeySet) => new MomentGate(KeySet: false),
             _ => new MomentGate(Wanted: false),
         };

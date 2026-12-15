@@ -68,7 +68,7 @@ The only way the player's own data changes, so that the notebook holds only what
 
 ## Watching
 
-A goal's condition is checked by the code, never the LLM, so that rules still decide when the app speaks (`docs/voice-callouts.md` "When the App Speaks Unasked").
+A goal's condition is checked by the code, never the LLM, so that rules still decide when the app speaks (`docs/voice-callouts.md` "Proactive Statements").
 
 - **Each kind of goal has its condition**, a fixed query over the store written in the code: to craft, the blueprint held and every part held in its amount; to own, the ship or item held; a standing, the standing told or seen at or above the one asked for; a reminder, its time reached.
 - **It is checked when its inputs change**: a record of the notebook, a ledger event that changes `has`, and a tick each minute for the times. A plain class of rules, as `Callouts` is, fed on the dispatcher, so that a test drives it with made-up events and a made-up clock.

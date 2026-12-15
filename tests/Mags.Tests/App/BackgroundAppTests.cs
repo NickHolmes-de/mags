@@ -42,7 +42,8 @@ public sealed class BackgroundAppTests : IDisposable
     private volatile bool _inFront = true;
     private readonly FakeGameKeyboard _keyboard = new();
     private readonly FakeKeyStore _keys = new() { Keys = { ["anthropic"] = "sk-ant-api03-MARKERkey000000000000" } };
-    // A voice that speaks, so that a remark may open; the app passes the silent voice until it has one.
+    // A voice that says each sentence at once, so that dynamic text is not held for its reading time; the app passes
+    // the silent voice.
     private readonly FakeVoice _voice = new([]);
 
     // Fails every request unless a test queues a response.

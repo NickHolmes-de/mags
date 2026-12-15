@@ -134,7 +134,7 @@ internal sealed class StatusModel : INotifyPropertyChanged
 
     /// <summary>
     /// What the Audio page says while the app's state is known and the overlay's switch is off: that nothing Mags says
-    /// is seen, since the overlay alone shows it (docs/voice.md "Shown in Place of Speech"); empty when there is nothing
+    /// is seen, since the overlay alone shows it (docs/voice.md "Text Only"); empty when there is nothing
     /// to say.
     /// </summary>
     public string OverlayNote => _known && !_overlay ? OverlayOffNote : "";

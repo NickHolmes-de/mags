@@ -12,7 +12,7 @@ namespace Mags.Voice.Speaking;
 /// it. A callout that waited 30 seconds, or whose condition is gone, is
 /// dropped. Nothing plays a sound: a fixed line is shown and held for its reading time, and dynamic text is shown
 /// sentence by sentence as written, each handed to the voice and, when it says nothing, held for its reading time;
-/// <see cref="SilentVoice"/> says nothing, so every sentence is (docs/voice.md "Shown in Place of Speech"). The log
+/// <see cref="SilentVoice"/> says nothing, so every sentence is (docs/voice.md "Text Only"). The log
 /// names fixed lines and counts, never a word of the text (DATA-19).
 /// </summary>
 /// <param name="voice">The voice that says dynamic text: <see cref="SilentVoice"/> while the app has none.</param>
@@ -24,7 +24,7 @@ public sealed class Speaker(ISpeechSynthesis voice, TimeProvider time, AppLog lo
     /// <summary>The longest a remark waits to play, as a callout does, since it speaks of a moment that passes.</summary>
     public static readonly TimeSpan RemarkWait = TimeSpan.FromSeconds(30);
 
-    /// <summary>A line's reading time when nothing says it, before its words' (docs/voice.md "Shown in Place of Speech").</summary>
+    /// <summary>A line's reading time when nothing says it, before its words' (docs/voice.md "Text Only").</summary>
     public static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(1.5);
 
     /// <summary>What each word adds to a line's reading time.</summary>
@@ -62,12 +62,6 @@ public sealed class Speaker(ISpeechSynthesis voice, TimeProvider time, AppLog lo
     /// queued, or a button is held, so that the overlay's voice panel knows the speech has ended.
     /// </summary>
     public event Action? Finished;
-
-    /// <summary>
-    /// Whether a voice that speaks stands behind the seam, so that a remark, which is never only shown, may be asked for
-    /// (docs/voice-callouts.md "When He Never Speaks"); false while <see cref="SilentVoice"/> does.
-    /// </summary>
-    public bool HasVoice => voice is not SilentVoice;
 
     /// <summary>
     /// Starts the queue's thread, as voice loads with the app. The queue then runs until the app

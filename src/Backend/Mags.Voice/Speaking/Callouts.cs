@@ -3,7 +3,7 @@ using Mags.GameState;
 namespace Mags.Voice.Speaking;
 
 /// <summary>
-/// The rules of the callouts (docs/voice-callouts.md "When the App Speaks Unasked", "The Callouts"): a plain class, fed
+/// The rules of the callouts (docs/voice-callouts.md "Proactive Statements", "The Callouts"): a plain class, fed
 /// its input with the time and returning the lines due, so that a test drives each rule with made-up readings and a
 /// made-up clock. The LLM is never on this path. At most one callout is said in 30 seconds, whichever it is; one due
 /// within that gap waits, and is dropped once it has waited 30 seconds. A callout is said only while the player is in the

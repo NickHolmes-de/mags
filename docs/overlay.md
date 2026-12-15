@@ -6,7 +6,7 @@ Decided elsewhere, and not repeated here:
 
 - **ADR 0043**: the overlay is a window of the UI process, which only the background app starts, and which shows what the app sends over the pipe and does nothing substantive itself.
 - **`docs/app-measuring.md` "The UI Executable"**: the UI's targets beside the game: memory that does not grow once the overlay has settled, under 0.5 % of one core while nothing it shows changes, and a working set of at most 150 MB.
-- **`docs/voice.md` "Shown in Place of Speech"**: everything the app says is shown here, and nothing is heard.
+- **`docs/voice.md` "Text Only"**: everything the app says is shown here, and nothing is heard.
 - **The scope's questions**: #165, showing what is said in the overlay; #614, the derived readings and the report window stay in this milestone; #615, the interactive mode is a toggle, for now.
 - **The requirements**, from the threats the overlay was scored against (`docs/security/threats-by-boundary.md` "B10"): GAME-14 (the overlay's windows and the game's process), GAME-23 (the watch of the front window), GAME-24 (the interactive mode), GAME-22 (text cleaned before it is shown), GAME-19 and DATA-27 (the hotkey), LOCAL-11 (the pipe takes no action to the game), LOCAL-14 (the UI's start), LOCAL-16 (the messages checked), LOCAL-17 (typed questions), DATA-19 (nothing said is written), and DATA-28 and DATA-29 (the history's bound and its test).
 
@@ -97,7 +97,7 @@ A panel is a block of the overlay with one job, drawn in a window of its own. Ea
 
 ## The Voice Panel
 
-What the player said and what the app answered, as it happens, so that the player sees what was heard and never wonders whether the app works. It shows everything the app says, since nothing is heard (`docs/voice.md` "Shown in Place of Speech"). Its code: `VoicePanel` over `VoicePanelModel`, from the stages the app sends (`docs/app-pipe.md` "The Overlay").
+What the player said and what the app answered, as it happens, so that the player sees what was heard and never wonders whether the app works. It shows everything the app says, since nothing is heard (`docs/voice.md` "Text Only"). Its code: `VoicePanel` over `VoicePanelModel`, from the stages the app sends (`docs/app-pipe.md` "The Overlay").
 
 - **The stages it shows**:
   - **Listening**, while a push-to-talk button is held, with "chat muted" in private mode once the mute key went down, "chat not muted" if it was refused, or "chat open" in shared mode, so that the player sees whether their chat hears them (`docs/voice-listening.md` "The Two Modes").
