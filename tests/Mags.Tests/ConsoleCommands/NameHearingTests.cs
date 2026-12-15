@@ -2,11 +2,9 @@ using Mags.App;
 using Mags.ConsoleCommands;
 using Mags.Ledger;
 using Mags.Places;
-using Mags.Tests.Voice;
 using Mags.Voice;
 using Mags.Voice.Phrases;
 using Mags.Voice.Recognition;
-using Mags.Voice.Speaking;
 
 namespace Mags.Tests.ConsoleCommands;
 
@@ -24,7 +22,6 @@ public sealed class NameHearingTests : IDisposable
     ]);
 
     private readonly StringWriter _output = new();
-    private readonly List<string> _events = [];
 
     public void Dispose() => _output.Dispose();
 
@@ -58,14 +55,6 @@ public sealed class NameHearingTests : IDisposable
         Assert.Equal(["Cutlass Black", "Zyx Port", "Gladius", "Qwex"], names.Yours);
         Assert.DoesNotContain("Cutlass", names.ToString(), StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void Spread_MoreThanTheMost_PicksEvenlyOverTheOrder() =>
-        Assert.Equal(["a", "c", "e"], NameHearing.Spread(["a", "b", "c", "d", "e", "f"], 3));
-
-    [Fact]
-    public void Spread_FewerThanTheMost_Every() =>
-        Assert.Equal(["a", "b"], NameHearing.Spread(["a", "b"], 3));
 
     [Theory]
     [InlineData("How much did the [Cutlass Black] make?", "Cutlass Black", null)]
@@ -129,10 +118,9 @@ public sealed class NameHearingTests : IDisposable
     [Fact]
     public void Run_TheModelFailsOnAClip_HeardAsNothing()
     {
-        var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
         HearingClip[] own = [new(NameHearing.OwnSource, "Cutlass Black", null, [])];
 
-        var exit = new NameHearing(() => new Trial(null), voice, TimeProvider.System, _output).Run(NameSets.Gather([], [], []), own, 15, TestContext.Current.CancellationToken);
+        var exit = new NameHearing(() => new Trial(null), TimeProvider.System, _output).Run(NameSets.Gather([], [], []), own, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exit);
         Assert.Contains("current: names heard as spelt: your clips 0 of 1;", _output.ToString(), StringComparison.Ordinal);
@@ -141,21 +129,19 @@ public sealed class NameHearingTests : IDisposable
     [Fact]
     public void Run_Cancelled_Throws()
     {
-        var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
         HearingClip[] own = [new(NameHearing.OwnSource, "Cutlass Black", null, new float[16])];
 
-        Assert.Throws<OperationCanceledException>(() => new NameHearing(() => new Trial(string.Empty), voice, TimeProvider.System, _output)
-            .Run(NameSets.Gather([], [], []), own, 15, new CancellationToken(canceled: true)));
+        Assert.Throws<OperationCanceledException>(() => new NameHearing(() => new Trial(string.Empty), TimeProvider.System, _output)
+            .Run(NameSets.Gather([], [], []), own, new CancellationToken(canceled: true)));
     }
 
     [Fact]
     public void Run_OwnClipsAlone_PrintsCountsAndNoName()
     {
-        var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
         var trial = new Trial("How much did the Cutlass Black make?");
         HearingClip[] own = [new(NameHearing.OwnSource, "Cutlass Black", null, new float[16]), new(NameHearing.OwnSource, null, "lights on", new float[16])];
 
-        var exit = new NameHearing(() => trial, voice, TimeProvider.System, _output).Run(NameSets.Gather([], [], []), own, 15, TestContext.Current.CancellationToken);
+        var exit = new NameHearing(() => trial, TimeProvider.System, _output).Run(NameSets.Gather([], [], []), own, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exit);
         var text = _output.ToString();
@@ -168,55 +154,31 @@ public sealed class NameHearingTests : IDisposable
     }
 
     [Fact]
-    public void Run_TheVoice_SaysEachPhraseAndNameAndCountsThoseSpelledOut()
-    {
-        // Every word the voice may say but "zyx", so that the station's clip is left out as spelled out, as is
-        // "Area18"'s, which the voice is given as "area18", a word the names' list doesn't split.
-        var words = PhraseTable.Commands.Select(c => c.Phrase).Concat(PhraseTable.Confirmations.Select(c => c.Phrase)).Concat(PhraseTable.AppPhrases.Select(c => c.Phrase))
-            .Concat(PhraseTable.GameNames)
-            .Concat(["tell", "me", "about", "how", "far", "is", "it", "to", "qwex", "port", "abel", "eighteen"])
-            .SelectMany(w => w.ToLowerInvariant().Split(' '));
-        var voice = new FakeSynthesisLoader(new Lexicon(words), _events);
-        var trial = new Trial("Lights on.");
-
-        var exit = new NameHearing(() => trial, voice, TimeProvider.System, _output).Run(NameSets.Gather([], [Store], []), [], 15, TestContext.Current.CancellationToken);
-
-        Assert.Equal(0, exit);
-        var text = _output.ToString();
-        Assert.Contains("Clips: synthesised 25 commands, the app's names 14 names, places 2 names; 2 with a word the voice would spell out, left out.", text, StringComparison.Ordinal);
-        Assert.Contains("commands matched: synthesised 1 of 25;", text, StringComparison.Ordinal);
-        Assert.True(voice.Voice!.Disposed);
-    }
-
-    [Fact]
     public void Run_TheUniverse_HearsUnderThePromptChosenForTheApp()
     {
-        var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
         var trial = new Trial("Lights on.");
         var names = NameSets.Gather([new("Alpha", "Many Makes")], [Store], []);
 
-        new NameHearing(() => trial, voice, TimeProvider.System, _output).Run(names, [new(NameHearing.OwnSource, null, "lights on", new float[16])], 15, TestContext.Current.CancellationToken);
+        new NameHearing(() => trial, TimeProvider.System, _output).Run(names, [new(NameHearing.OwnSource, null, "lights on", new float[16])], TestContext.Current.CancellationToken);
 
         Assert.Contains(PhraseTable.PromptFor(names.Places, names.Ships, trial.Tokens, trial.PromptLimit), trial.Prompts);
         Assert.Contains(trial.Prompts, p => p.EndsWith("Qwex, Alpha, Abel, Zyx Port.", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void Run_NoVoiceAndNoClips_Exits1()
+    public void Run_NoClips_Exits1()
     {
-        var voice = new FakeSynthesisLoader(new Lexicon([]), _events) { Present = false };
 
-        Assert.Equal(1, new NameHearing(() => new Trial(string.Empty), voice, TimeProvider.System, _output).Run(NameSets.Gather([], [], []), [], 15, TestContext.Current.CancellationToken));
+        Assert.Equal(1, new NameHearing(() => new Trial(string.Empty), TimeProvider.System, _output).Run(NameSets.Gather([], [], []), [], TestContext.Current.CancellationToken));
         Assert.Contains("no clip to hear", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Run_SpeechMissing_Exits1()
     {
-        var voice = new FakeSynthesisLoader(new Lexicon([]), _events);
 
-        Assert.Equal(1, new NameHearing(() => throw new SpeechLoadException(new SpeechModelMissing(), "ggml-base.en.bin is missing"), voice, TimeProvider.System, _output)
-            .Run(NameSets.Gather([], [], []), [], 15, TestContext.Current.CancellationToken));
+        Assert.Equal(1, new NameHearing(() => throw new SpeechLoadException(new SpeechModelMissing(), "ggml-base.en.bin is missing"), TimeProvider.System, _output)
+            .Run(NameSets.Gather([], [], []), [], TestContext.Current.CancellationToken));
         Assert.Contains("The speech-to-text can't be loaded", _output.ToString(), StringComparison.Ordinal);
     }
 

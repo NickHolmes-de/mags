@@ -18,13 +18,12 @@ internal sealed class SettingUpModel : PageModel
         Steps =
         [
             new(SettingsPage.GameTelemetry, null, state => state.GameTelemetry, "Without it: the app records from Game.log alone, with no balance and no fuel.", open),
-            new(SettingsPage.VoiceFiles, null, state => state.VoiceFiles, "Without them: no listening and no speaking voice. The app records and reports as without voice.", open),
+            new(SettingsPage.VoiceFiles, null, state => state.VoiceFiles, "Without them: no listening. The app records and reports as without voice.", open),
             new(SettingsPage.KeyBindings, KeySection.PushToTalk, state => state.PushToTalk, "Without one: no spoken command or question.", open),
 
             // The app can't see whether the chat mutes, so the line has no state of its own.
             new(SettingsPage.KeyBindings, KeySection.ChatMuteKey, null, "The app can't see whether the chat mutes: until the key is bound in the chat, a private command is heard by the chat.", open),
             new(SettingsPage.KeyBindings, KeySection.OverlayHotkey, state => state.Overlay, "Without it: no interactive mode.", open),
-            new(SettingsPage.Audio, null, state => state.Speaking, "Without the clips: a Windows sound stands in for each clip missing.", open),
             new(SettingsPage.AnthropicKey, null, state => state.AnthropicKey, "Without it: no answers to questions and no debriefs from the LLM. Fixed phrases and callouts work.", open),
             new(SettingsPage.GameData, null, state => state.GameData, "Without it: stops unnamed, and no answer about a place.", open),
         ];
@@ -47,7 +46,7 @@ internal sealed class SettingUpModel : PageModel
     /// gives, so neither counts.
     /// </summary>
     public static int StepsLeft(AppMessage.SetupState state) =>
-        new[] { state.GameTelemetry, state.VoiceFiles, state.PushToTalk, state.Speaking, state.AnthropicKey, state.GameData }.Count(done => !done);
+        new[] { state.GameTelemetry, state.VoiceFiles, state.PushToTalk, state.AnthropicKey, state.GameData }.Count(done => !done);
 }
 
 /// <summary>

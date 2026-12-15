@@ -13,66 +13,15 @@ public sealed class AudioModelTests
         [new DeviceOption("{headset}", "Headset", IsDefault: true), new DeviceOption("{desk}", "Desk microphone", IsDefault: false)];
 
     private readonly StatusModel _settings = new();
-    private readonly ActionModel _actions = new();
     private readonly AudioModel _model;
     private readonly List<string?> _requested = [];
     private readonly List<string?> _microphoneRequested = [];
-    private readonly List<string> _asked = [];
 
     public AudioModelTests()
     {
-        _model = new AudioModel(_settings, _actions);
+        _model = new AudioModel(_settings);
         _model.Playback.Requested += _requested.Add;
         _model.Microphone.Requested += _microphoneRequested.Add;
-        _model.MakeClipsRequested += () => _asked.Add("makeClips");
-        _model.TestSpeechRequested += () => _asked.Add("testSpeech");
-    }
-
-    [Fact]
-    public void MakeClips_NothingRuns_AsksTheAppAndShowsTheShareWhileTheyAreMade()
-    {
-        _model.MakeClips.Execute(null);
-
-        Assert.Equal(["makeClips"], _asked);
-
-        _actions.Show(new AppMessage.ActionStarted(4, ActionKind.MakeClips));
-        _actions.Show(new AppMessage.ActionProgress(4, new ActionStep.Share(0.25)));
-
-        Assert.True(_model.MakingClips);
-        Assert.False(_model.CanAct);
-        Assert.Equal(25, _model.Percent);
-
-        // Nothing else starts while one runs.
-        _model.TestSpeech.Execute(null);
-
-        Assert.Equal(["makeClips"], _asked);
-
-        _actions.Show(new AppMessage.ActionEnded(4, ActionKind.MakeClips, ActionOutcome.Cancelled));
-
-        Assert.False(_model.MakingClips);
-        Assert.StartsWith("Stopped", _model.EndText, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void TestSpeech_Ended_SaysHow()
-    {
-        _model.TestSpeech.Execute(null);
-        _actions.Show(new AppMessage.ActionStarted(5, ActionKind.TestSpeech));
-
-        Assert.True(_model.TestingSpeech);
-
-        _actions.Show(new AppMessage.ActionEnded(5, ActionKind.TestSpeech, ActionOutcome.Done));
-
-        Assert.Equal(["testSpeech"], _asked);
-        Assert.StartsWith("That was the test speech", _model.EndText, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void EndText_RefusedWithNoVoice_SaysWhereToGetIt()
-    {
-        _actions.Show(new AppMessage.ActionRefused(ActionKind.TestSpeech, ActionRefusal.VoiceNotLoaded));
-
-        Assert.Contains("Voice Files", _model.EndText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -86,7 +35,7 @@ public sealed class AudioModelTests
 
         _model.ShowSetup(new AppMessage.SetupState(Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, Speaking: true, AnthropicKey: true, GameData: true, Overlay: false));
 
-        Assert.Equal("Every clip is made.", _model.ClipsText);
+        Assert.Equal("Every clip is in place.", _model.ClipsText);
     }
 
     [Fact]
@@ -140,7 +89,7 @@ public sealed class AudioModelTests
         _model.Playback.Show(TwoDevices, "{unplugged}");
 
         Assert.Null(_model.Playback.Selected);
-        Assert.Contains("Mags speaks on Windows' default", _model.Playback.Note, StringComparison.Ordinal);
+        Assert.Contains("Mags plays on Windows' default", _model.Playback.Note, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -232,7 +181,7 @@ public sealed class AudioModelTests
     }
 
     [Fact]
-    public void SilentMode_Flipped_AsksTheApp_AndItsNoteFollowsTheOverlayAndTheVoiceHeld()
+    public void SilentMode_Flipped_AsksTheApp_AndItsNoteFollowsTheOverlay()
     {
         var asked = new List<bool>();
         _settings.SilentModeRequested += asked.Add;
@@ -244,17 +193,9 @@ public sealed class AudioModelTests
         Assert.Equal([true], asked);
         Assert.Equal("", _settings.SilentModeNote);
 
-        _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false, SilentMode: true, VoiceHeld: true));
+        _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false, SilentMode: true));
 
-        Assert.Equal($"{StatusModel.OverlayOffNote} {StatusModel.VoiceHeldNote}", _settings.SilentModeNote);
+        Assert.Equal(StatusModel.OverlayOffNote, _settings.SilentModeNote);
         Assert.Equal([true], asked);
-    }
-
-    [Fact]
-    public void TestSpeech_RefusedInTheSilentMode_SaysWhy()
-    {
-        _actions.Show(new AppMessage.ActionRefused(ActionKind.TestSpeech, ActionRefusal.SilentMode));
-
-        Assert.StartsWith("The silent mode is on", _model.EndText, StringComparison.Ordinal);
     }
 }

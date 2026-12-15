@@ -40,7 +40,7 @@ internal sealed record MomentNow(
 /// <param name="DebriefBusy">A debrief due, waiting or playing.</param>
 /// <param name="CalloutBusy">A callout waiting or playing.</param>
 /// <param name="Silent">The silent mode on.</param>
-/// <param name="VoiceLoaded">The speaking voice loaded.</param>
+/// <param name="HasVoice">A voice that speaks stands behind the speaker's seam.</param>
 /// <param name="KeySet">The LLM's key set.</param>
 /// <param name="Wanted">The Remarks switch on and no mute (<see cref="RemarkSwitch.Wanted"/>).</param>
 internal sealed record MomentGate(
@@ -49,7 +49,7 @@ internal sealed record MomentGate(
     bool DebriefBusy = false,
     bool CalloutBusy = false,
     bool Silent = false,
-    bool VoiceLoaded = true,
+    bool HasVoice = true,
     bool KeySet = true,
     bool Wanted = true);
 
@@ -98,7 +98,7 @@ internal enum MomentRule
     /// <summary>The silent mode.</summary>
     Silent,
 
-    /// <summary>The speaking voice not loaded.</summary>
+    /// <summary>No voice that speaks.</summary>
     NoVoice,
 
     /// <summary>No key set.</summary>
@@ -377,7 +377,7 @@ internal sealed class MomentWatch(Func<MomentGate> gate)
             { DebriefBusy: true } => MomentRule.Debrief,
             { CalloutBusy: true } => MomentRule.Callout,
             { Silent: true } => MomentRule.Silent,
-            { VoiceLoaded: false } => MomentRule.NoVoice,
+            { HasVoice: false } => MomentRule.NoVoice,
             { KeySet: false } => MomentRule.NoKey,
             { Wanted: false } => MomentRule.Switch,
             _ => null,
@@ -414,7 +414,7 @@ internal sealed class MomentWatch(Func<MomentGate> gate)
         MomentRule.Debrief => "a debrief is due",
         MomentRule.Callout => "a callout waits",
         MomentRule.Silent => "the silent mode is on",
-        MomentRule.NoVoice => "the speaking voice is not loaded",
+        MomentRule.NoVoice => "no voice speaks",
         MomentRule.NoKey => "no key is set",
         MomentRule.Switch => "the remarks are off or muted",
         MomentRule.Hourly => "four opened in the last hour",

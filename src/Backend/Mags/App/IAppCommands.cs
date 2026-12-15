@@ -16,13 +16,13 @@ internal interface IAppCommands
     void ToggleStartWithWindows();
 
     /// <summary>
-    /// Whether voice failed to load, or the speaker notes clips or its voice missing, and voice is not being loaded
-    /// now, so that the menu offers "Try voice again" (docs/voice.md "Loading Voice").
+    /// Whether voice failed to load, is not being loaded now and no button is being picked, so that the menu offers "Try
+    /// voice again" (docs/voice.md "Loading Voice"). A clip missing is not offered it, since nothing in the app makes one.
     /// </summary>
     bool OffersVoiceAgain { get; }
 
     /// <summary>
-    /// Loads voice again, with the settings read again, and has the speaker check its clips and voice's files again,
+    /// Loads voice again, with the settings read again, and has the speaker check its clips again,
     /// after a failure the player has fixed or files placed meanwhile.
     /// </summary>
     void TryVoiceAgain();

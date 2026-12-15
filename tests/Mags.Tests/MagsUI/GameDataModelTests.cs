@@ -65,7 +65,7 @@ public sealed class GameDataModelTests
     [Fact]
     public void Update_WhileAnotherActionRuns_AsksNothing()
     {
-        _actions.Show(new AppMessage.ActionStarted(1, ActionKind.MakeClips));
+        _actions.Show(new AppMessage.ActionStarted(1, ActionKind.Downloads));
 
         _model.Update.Execute(null);
 

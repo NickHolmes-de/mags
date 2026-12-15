@@ -15,14 +15,9 @@ public sealed class DownloadOffersTests : IDisposable
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
     private static readonly byte[] ModelBytes = Encoding.UTF8.GetBytes("a made-up speech model");
-    private static readonly byte[] ArchiveBytes = Encoding.UTF8.GetBytes("a made-up archive");
-    private static readonly string[] KokoroNames = ["model.onnx", "voices.bin", "tokens.txt", "lexicon-gb-en.txt"];
 
     private static readonly SetupFiles Files = new(
-        Download("ggml-base.en.bin", ModelBytes, "https://models.example/ggml-base.en.bin"),
-        Download("kokoro.tar.bz2", ArchiveBytes, "https://archives.example/kokoro.tar.bz2"),
-        "kokoro-v1",
-        [.. KokoroNames.Select(n => Pin(n, Kokoro(n)))]);
+        Download("ggml-base.en.bin", ModelBytes, "https://models.example/ggml-base.en.bin"));
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "qm-offers-" + Guid.NewGuid().ToString("N"));
     private readonly StringWriter _logText = new();
@@ -41,7 +36,7 @@ public sealed class DownloadOffersTests : IDisposable
         _log = new AppLog(_logText, TimeProvider.System, profile: null);
         _downloader = new ModelDownloader(_host);
         _runner = new ActionRunner(Post, _sent.Add, new TimerTime(), _log);
-        _offers = new DownloadOffers(new VoiceDownloads(Files, _folder, _downloader, new FakeExtractor()), _runner, Post, _sent.Add, _log);
+        _offers = new DownloadOffers(new VoiceDownloads(Files, _folder, _downloader), _runner, Post, _sent.Add, _log);
     }
 
     public void Dispose()
@@ -62,17 +57,15 @@ public sealed class DownloadOffersTests : IDisposable
         var offer = await NextAsync<AppMessage.DownloadOffer>();
 
         Assert.Equal(
-            [new OfferedDownload("ggml-base.en.bin", ModelBytes.Length, "models.example"), new OfferedDownload("kokoro.tar.bz2", ArchiveBytes.Length, "archives.example")],
+            [new OfferedDownload("ggml-base.en.bin", ModelBytes.Length, "models.example")],
             offer.Downloads);
-        Assert.Equal(ModelBytes.Length + ArchiveBytes.Length, offer.TotalBytes);
-        Assert.False(offer.KokoroByHand);
+        Assert.Equal(ModelBytes.Length, offer.TotalBytes);
         Assert.Equal(0, _host.Requests);
     }
 
     [Fact]
     public async Task Offer_EveryFileInPlace_OffersNothing()
     {
-        PlaceKokoro();
         File.WriteAllBytes(Path.Combine(_folder, "ggml-base.en.bin"), ModelBytes);
 
         _offers.Offer();
@@ -84,7 +77,6 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Start_TheOfferMade_DownloadsItWithProgressAndKeepsIt()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, ModelBytes);
         var offer = await OfferAsync();
 
@@ -99,23 +91,8 @@ public sealed class DownloadOffersTests : IDisposable
     }
 
     [Fact]
-    public async Task Start_KokorosArchive_UnpacksAndKeepsItsFiles()
-    {
-        File.WriteAllBytes(Path.Combine(_folder, "ggml-base.en.bin"), ModelBytes);
-        _host.Serve(Files.Archive.Address, ArchiveBytes);
-        var offer = await OfferAsync();
-
-        _offers.Start(offer.OfferId);
-
-        Assert.Equal(ActionOutcome.Done, (await NextAsync<AppMessage.ActionEnded>()).Outcome);
-        Assert.All(KokoroNames, n => Assert.True(File.Exists(Path.Combine(_folder, "kokoro", n))));
-        AssertNothingLeft();
-    }
-
-    [Fact]
     public async Task Start_AnOfferNoLongerMatchingWhatIsMissing_IsRefusedAndFetchesNothing()
     {
-        PlaceKokoro();
         var offer = await OfferAsync();
         File.WriteAllBytes(Path.Combine(_folder, "ggml-base.en.bin"), ModelBytes);
 
@@ -151,7 +128,6 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Start_TheSameOfferTwice_IsRefusedTheSecondTime()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, ModelBytes);
         var offer = await OfferAsync();
         _offers.Start(offer.OfferId);
@@ -165,7 +141,6 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Offer_TwiceForTheSameFiles_KeepsItsIdSoTheFirstShownCanBeConsentedTo()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, ModelBytes);
         var first = await OfferAsync();
         var second = await OfferAsync();
@@ -179,10 +154,9 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Start_WhileSetupFetches_EndsFailedAndFetchesNothing()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, ModelBytes);
         var offer = await OfferAsync();
-        using var setup = new VoiceDownloads(Files, _folder, _downloader, new FakeExtractor()).Hold();
+        using var setup = new VoiceDownloads(Files, _folder, _downloader).Hold();
 
         _offers.Start(offer.OfferId);
 
@@ -193,7 +167,6 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Start_AFileThatFailsItsPin_EndsCheckFailedAndKeepsNothing()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, Encoding.UTF8.GetBytes("another speech model"));
         var offer = await OfferAsync();
 
@@ -207,7 +180,6 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Start_TheHostFails_EndsFailed()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, [], HttpStatusCode.NotFound);
         var offer = await OfferAsync();
 
@@ -220,7 +192,6 @@ public sealed class DownloadOffersTests : IDisposable
     [Fact]
     public async Task Cancel_WhileDownloading_EndsCancelledAndDeletesWhatWasWritten()
     {
-        PlaceKokoro();
         _host.Serve(Files.Model.Address, ModelBytes, stall: true);
         var offer = await OfferAsync();
         _offers.Start(offer.OfferId);
@@ -264,23 +235,8 @@ public sealed class DownloadOffersTests : IDisposable
         _postedCount.Release();
     }
 
-    private void PlaceKokoro()
-    {
-        var kokoro = Path.Combine(_folder, "kokoro");
-        Directory.CreateDirectory(kokoro);
-        foreach (var name in KokoroNames)
-        {
-            File.WriteAllBytes(Path.Combine(kokoro, name), Kokoro(name));
-        }
-    }
-
-    private void AssertNothingLeft()
-    {
+    private void AssertNothingLeft() =>
         Assert.Empty(Directory.GetFiles(_folder, "*" + ModelDownloader.PartExtension));
-        Assert.Empty(Directory.GetDirectories(_folder, VoiceDownloads.UnpackPrefix + "*"));
-    }
-
-    private static byte[] Kokoro(string name) => Encoding.UTF8.GetBytes("made-up " + name);
 
     private static PinnedFile Pin(string name, byte[] bytes) => new(name, Convert.ToHexStringLower(SHA256.HashData(bytes)));
 
@@ -358,21 +314,5 @@ public sealed class DownloadOffersTests : IDisposable
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    }
-
-    /// <summary>Writes the made-up Kokoro files the members name.</summary>
-    private sealed class FakeExtractor : IArchiveExtractor
-    {
-        public bool Available => true;
-
-        public void Extract(string archive, string folder, IReadOnlyList<string> members)
-        {
-            foreach (var member in members)
-            {
-                var path = Path.Combine(folder, member);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllBytes(path, Kokoro(Path.GetFileName(path)));
-            }
-        }
     }
 }

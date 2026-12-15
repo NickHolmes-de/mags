@@ -1,5 +1,3 @@
-using Mags.Voice;
-using Mags.Voice.Recognition;
 using Mags.Voice.Speaking;
 
 namespace Mags.Tests.Voice;
@@ -66,64 +64,26 @@ internal sealed class FakeAudioOutput : IAudioOutput
     }
 }
 
-/// <summary>Stands in for Kokoro: each sentence gives one sample a letter, and is kept with what happened, in order.</summary>
-internal sealed class FakeSynthesis(Lexicon words, List<string> events) : ISpeechSynthesis
+/// <summary>
+/// Stands in for a voice behind the seam: each sentence is kept with what happened, in order, and is said, or not when
+/// <see cref="Says"/> is false, as <see cref="SilentVoice"/> does.
+/// </summary>
+internal sealed class FakeVoice(List<string> events) : ISpeechSynthesis
 {
-    public int SampleRate => ClipFiles.SampleRate;
+    public bool Says { get; set; } = true;
 
-    public Lexicon Words { get; } = words;
+    /// <summary>Run as each sentence is said, so that a test can act part-way.</summary>
+    public Action<string>? Saying { get; set; }
 
-    public bool Disposed { get; private set; }
-
-    /// <summary>Run as each sentence is spoken, before its samples, so that a test can act part-way.</summary>
-    public Action<string>? Speaking { get; set; }
-
-    public void Speak(string sentence, SampleSink samples)
+    public bool Say(string sentence, CancellationToken cancellation)
     {
         lock (events)
         {
             events.Add($"say {sentence}");
         }
 
-        Speaking?.Invoke(sentence);
-        samples(new float[sentence.Length]);
-    }
-
-    public void Dispose() => Disposed = true;
-}
-
-/// <summary>Stands in for the voice's files and its load.</summary>
-internal sealed class FakeSynthesisLoader(Lexicon words, List<string> events) : ISynthesisLoader
-{
-    public bool Present { get; set; } = true;
-
-    public int Loads { get; private set; }
-
-    public FakeSynthesis? Voice { get; private set; }
-
-    /// <summary>Run on each loaded voice, so that a test sets its hook.</summary>
-    public Action<FakeSynthesis>? Loaded { get; set; }
-
-    /// <summary>Thrown by each load, so that a test can make the load fail other than by a missing file.</summary>
-    public Exception? Throws { get; set; }
-
-    public bool FilesPresent() => Present;
-
-    public ISpeechSynthesis Load()
-    {
-        if (Throws is { } thrown)
-        {
-            throw thrown;
-        }
-
-        if (!Present)
-        {
-            throw new SpeechLoadException(new SpeechModelMissing(), "model.onnx is missing");
-        }
-
-        Loads++;
-        Voice = new FakeSynthesis(words, events);
-        Loaded?.Invoke(Voice);
-        return Voice;
+        Saying?.Invoke(sentence);
+        cancellation.ThrowIfCancellationRequested();
+        return Says;
     }
 }

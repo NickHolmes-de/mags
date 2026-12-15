@@ -91,10 +91,10 @@ public closed record VoiceCondition
 
     /// <summary>
     /// Voice is loaded and listens for a press, with its notes: why the answers are off, or null when they are on;
-    /// clips missing; no speaking voice; and the microphone picked missing, so that push-to-talk listens on Windows'
-    /// default; and the silent mode on, so that nothing plays.
+    /// clips missing; and the microphone picked missing, so that push-to-talk listens on Windows' default; and the
+    /// silent mode on, so that nothing plays.
     /// </summary>
-    public sealed record Ready(AnswersOff? AnswersOff, bool ClipsMissing, bool VoiceMissing, bool MicrophoneMissing, bool Silent = false) : VoiceCondition;
+    public sealed record Ready(AnswersOff? AnswersOff, bool ClipsMissing, bool MicrophoneMissing, bool Silent = false) : VoiceCondition;
 
     /// <summary>No push-to-talk button is picked.</summary>
     public sealed record NoButtonPicked : VoiceCondition;

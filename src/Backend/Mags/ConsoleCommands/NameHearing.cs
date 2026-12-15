@@ -9,7 +9,7 @@ using Mags.Voice.Speaking;
 namespace Mags.ConsoleCommands;
 
 /// <summary>
-/// The names <c>voice measure-names</c> offers its candidate prompts and says in its clips, by source, each in the
+/// The names <c>voice measure-names</c> offers its candidate prompts, by source, each in the
 /// order a candidate's cut keeps them (docs/voice-listening.md "Measuring the Names Heard"). The player's ships and
 /// stops are held in memory only, and never printed (DATA-19).
 /// </summary>
@@ -94,14 +94,8 @@ internal sealed record HearingClip(string Source, string? Name, string? Phrase, 
 /// (docs/voice-listening.md "Measuring the Names Heard", DATA-19).
 /// </summary>
 /// <param name="speech">Loads the speech model with its prompt given at each clip.</param>
-internal sealed class NameHearing(Func<ISpeechTrial> speech, ISynthesisLoader voice, TimeProvider time, TextWriter output)
+internal sealed class NameHearing(Func<ISpeechTrial> speech, TimeProvider time, TextWriter output)
 {
-    /// <summary>The source of the app's own names, <see cref="PhraseTable.GameNames"/>.</summary>
-    public const string ListSource = "the app's names";
-
-    /// <summary>The source of every command clip the voice makes.</summary>
-    public const string CommandSource = "synthesised";
-
     /// <summary>The source of every clip read from the developer's folder.</summary>
     public const string OwnSource = "your clips";
 
@@ -112,28 +106,13 @@ internal sealed class NameHearing(Func<ISpeechTrial> speech, ISynthesisLoader vo
     public const int LongestClip = 15 * VoiceMeasure.SpeechRate;
 
     /// <summary>
-    /// A question a player would ask about a name of each source, so that a name is heard inside a sentence, as in play.
+    /// Measures the developer's own clips, and prints the candidates, the clips and one line a candidate. Exits 0 when
+    /// it measured, and 1 when the speech model can't be loaded or there is no clip.
     /// </summary>
-    private static readonly (string Source, string Question)[] Questions =
-    [
-        (ListSource, "Tell me about {0}."),
-        ("makers", "Which ships does {0} build?"),
-        ("ships", "How much did the {0} make this week?"),
-        ("places", "How far is it to {0}?"),
-        ("your ships", "How much did the {0} make this week?"),
-        ("your stops", "How far is it to {0}?"),
-    ];
-
-    /// <summary>
-    /// Measures, and prints the candidates, the clips and one line a candidate. <paramref name="perSource"/> is the most
-    /// names of a source said in clips, picked spread over its order. Exits 0 when it measured, and 1 when the speech
-    /// model can't be loaded or there is no clip, as when the voice is missing and no folder was given.
-    /// </summary>
-    public int Run(NameSets names, IReadOnlyList<HearingClip> ownClips, int perSource, CancellationToken cancellation = default)
+    public int Run(NameSets names, IReadOnlyList<HearingClip> ownClips, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(ownClips);
-        ArgumentOutOfRangeException.ThrowIfLessThan(perSource, 1);
 
         ISpeechTrial trial;
         try
@@ -157,16 +136,15 @@ internal sealed class NameHearing(Func<ISpeechTrial> speech, ISynthesisLoader vo
                 PromptCandidate.Cut("yours", names.Yours, trial.Tokens, limit),
             ];
 
-            var (clips, spelled) = Synthesise(names, perSource, cancellation);
-            clips.AddRange(ownClips);
+            var clips = ownClips.ToList();
             if (clips.Count == 0)
             {
-                output.WriteLine("There is no clip to hear: place the voice's files, or give a folder of your own with --clips.");
+                output.WriteLine("There is no clip to hear: give a folder of your own with --clips.");
                 return 1;
             }
 
             PrintCandidates(candidates, limit);
-            PrintClips(clips, spelled);
+            PrintClips(clips);
             foreach (var candidate in candidates)
             {
                 Hear(trial, candidate, clips, cancellation);
@@ -174,101 +152,6 @@ internal sealed class NameHearing(Func<ISpeechTrial> speech, ISynthesisLoader vo
 
             return 0;
         }
-    }
-
-    /// <summary>The clips the voice makes: each phrase of the table, then each source's names in its question; and how many it would spell a word of out, which are left out.</summary>
-    private (List<HearingClip> Clips, int Spelled) Synthesise(NameSets names, int perSource, CancellationToken cancellation)
-    {
-        ISpeechSynthesis synthesis;
-        try
-        {
-            synthesis = voice.Load();
-        }
-        catch (SpeechLoadException e)
-        {
-            output.WriteLine($"The voice can't be loaded, so only your own clips are heard: {e.Message}.");
-            return ([], 0);
-        }
-
-        using (synthesis)
-        {
-            var clips = new List<HearingClip>();
-            var spelled = 0;
-            var phrases = PhraseTable.Commands.Select(c => c.Phrase)
-                .Concat(PhraseTable.Confirmations.Select(c => c.Phrase))
-                .Concat(PhraseTable.AppPhrases.Select(c => c.Phrase));
-            foreach (var phrase in phrases)
-            {
-                cancellation.ThrowIfCancellationRequested();
-                if (Say(synthesis, string.Concat(char.ToUpperInvariant(phrase[0]).ToString(), phrase.AsSpan(1), ".")) is { } samples)
-                {
-                    clips.Add(new HearingClip(CommandSource, null, phrase, samples));
-                }
-                else
-                {
-                    spelled++;
-                }
-            }
-
-            var sources = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-            {
-                [ListSource] = PhraseTable.GameNames,
-                ["makers"] = names.Makers,
-                ["ships"] = names.Ships,
-                ["places"] = names.Places,
-                ["your ships"] = names.YourShips,
-                ["your stops"] = names.YourStops,
-            };
-            foreach (var (source, question) in Questions)
-            {
-                foreach (var name in Spread(sources[source], perSource))
-                {
-                    cancellation.ThrowIfCancellationRequested();
-                    if (Say(synthesis, string.Format(CultureInfo.InvariantCulture, question, name)) is { } samples)
-                    {
-                        clips.Add(new HearingClip(source, name, null, samples));
-                    }
-                    else
-                    {
-                        spelled++;
-                    }
-                }
-            }
-
-            return (clips, spelled);
-        }
-    }
-
-    /// <summary>
-    /// The voice's samples of a text at the speech-to-text's rate, made ready as the app makes it ready; null when a
-    /// word of it would be spelled out, since a name said letter by letter can't be heard as itself.
-    /// </summary>
-    private static float[]? Say(ISpeechSynthesis synthesis, string text)
-    {
-        var sentence = synthesis.Words.Prepare(SpokenText.ForVoice(text), out var spelled);
-        if (spelled > 0)
-        {
-            return null;
-        }
-
-        var samples = new List<float>();
-        synthesis.Speak(sentence, chunk =>
-        {
-            samples.AddRange(chunk);
-            return true;
-        });
-        return VoiceMeasure.Resample(samples, synthesis.SampleRate, VoiceMeasure.SpeechRate);
-    }
-
-    /// <summary>At most <paramref name="most"/> of <paramref name="names"/>, spread evenly over their order.</summary>
-    internal static IEnumerable<string> Spread(IReadOnlyList<string> names, int most)
-    {
-        if (names.Count <= most)
-        {
-            return names;
-        }
-
-        return Enumerable.Range(0, most).Select(i => names[(int)((long)i * names.Count / most)]);
     }
 
     private void Hear(ISpeechTrial trial, PromptCandidate candidate, List<HearingClip> clips, CancellationToken cancellation)
@@ -329,11 +212,11 @@ internal sealed class NameHearing(Func<ISpeechTrial> speech, ISynthesisLoader vo
         }
     }
 
-    private void PrintClips(IReadOnlyList<HearingClip> clips, int spelled)
+    private void PrintClips(IReadOnlyList<HearingClip> clips)
     {
         var bySource = clips.GroupBy(c => (c.Source, IsName: c.Name is not null))
             .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key.Source} {g.Count()} {(g.Key.IsName ? "names" : "commands")}"));
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Clips: {string.Join(", ", bySource)}; {spelled} with a word the voice would spell out, left out."));
+        output.WriteLine($"Clips: {string.Join(", ", bySource)}.");
     }
 
     /// <summary>

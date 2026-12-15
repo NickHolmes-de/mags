@@ -177,7 +177,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private readonly MuteKeySetup _muteKeySetup;
     private readonly DeviceSetting _playbackChoice;
     private readonly DeviceSetting _microphoneChoice;
-    private readonly SpeakingActions _speakingActions;
     private readonly GameDataUpdate _gameDataUpdate;
     private readonly PhraseList _phraseList;
     private readonly OverlayHotkeySetup _overlayHotkey;
@@ -518,12 +517,10 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             new ClipFiles(Path.Combine(folder, ClipFiles.FolderName)),
             clip => voice.Sound(SystemSounds.StandIn(clip)),
             TimeProvider.System,
-            log,
-            new SpelledWords(Path.Combine(folder, SpelledWords.FileName), log));
+            log);
         _speaker.NotesChanged += PostTooltip;
         _speaker.Started += line => PostUnlessStopped(() => Spoken(line));
         _speaker.Finished += () => PostUnlessStopped(SpeakerQuiet);
-        _speaker.Loaded += () => PostUnlessStopped(SpeakingVoiceLoaded);
 
         var bindings = new BindingStore(Install, DefaultActions.All, log);
         _mute = new SettingsChatMute(voice.Keyboard, () => bindings.Current);
@@ -624,7 +621,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             DebriefBusy: _debriefs.Busy || _speaker.Busy(SpeechPriority.Debrief),
             CalloutBusy: _speaker.Busy(SpeechPriority.Callout),
             Silent: _settings.SilentMode,
-            VoiceLoaded: _speaker.VoiceLoaded,
+            HasVoice: _speaker.HasVoice,
             KeySet: _llm.HasKey(),
             Wanted: RemarksWanted));
         _momentNow = at =>
@@ -710,7 +707,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _windowActions = new ActionRunner(PostUnlessStopped, message => _pipe?.Send(message), TimeProvider.System, log);
         _modelDownloader = new ModelDownloader(voice.Downloads ?? ModelDownloader.Handler());
         _downloadOffers = new DownloadOffers(
-            new VoiceDownloads(SetupFiles.Pinned, folder, _modelDownloader, new TarExtractor()),
+            new VoiceDownloads(SetupFiles.Pinned, folder, _modelDownloader),
             _windowActions,
             PostUnlessStopped,
             message => _pipe?.Send(message),
@@ -755,7 +752,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             ShowState();
             SendDevices(_microphoneChoice);
         });
-        _speakingActions = new SpeakingActions(_speaker, _windowActions, message => _pipe?.Send(message), log);
         _gameDataUpdate = new GameDataUpdate(launcher, _windowActions, GameFolder, message => _pipe?.Send(message), log);
         _telemetrySwitch = new TelemetrySwitch(_telemetrySetup, _windowActions, PostUnlessStopped, message => _pipe?.Send(message), log);
 
@@ -801,11 +797,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
                     SendSetupState();
                     TryVoiceNow();
                     break;
-                case ActionKind.MakeClips:
-                    SendSetupState();
-                    CheckSpeakerAgain();
-                    break;
-
                 // The file is read again as the watcher would, so that a watcher that missed the write, or none, misses
                 // nothing. An update of another channel than the one loaded, as LIVE's with no game running after PTU
                 // was played, loads that channel, as a start would, so that the page shows the file just written.
@@ -894,7 +885,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     public bool VoiceReady => _pushToTalk.Status.IsReady;
 
     /// <inheritdoc/>
-    public bool OffersVoiceAgain => !_voiceLoading && !_buttonPicks.Picking && (!_pushToTalk.Status.IsReady || _speaker.ClipsMissing || _speaker.VoiceMissing);
+    public bool OffersVoiceAgain => !_voiceLoading && !_buttonPicks.Picking && !_pushToTalk.Status.IsReady;
 
     /// <summary>
     /// The executable's background app: takes the one-instance guard, moves what was kept under the app's old name,
@@ -978,7 +969,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
                     NativeMethods.Play,
                     new CredentialKeyStore(),
                     new WasapiSpeakers(log),
-                    new SherpaLoader(AppContext.BaseDirectory, Path.Combine(AppFolder.Path, SynthesisFiles.FolderName)),
+                    SilentVoice.Instance,
                     new MessagesClient()),
                 Contract.PipeName,
                 events,
@@ -1116,7 +1107,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
     /// <summary>
     /// On the dispatcher: tries voice again, as "Try voice again" and the end of the Voice Files page's downloads ask:
-    /// the speaker checks its clips and its voice's files again, off the dispatcher, and push-to-talk is loaded again
+    /// the speaker checks its clips again, off the dispatcher, and push-to-talk is loaded again
     /// with the settings read again (docs/voice.md "Loading Voice").
     /// </summary>
     private void TryVoiceNow()
@@ -1125,7 +1116,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         LoadVoice();
     }
 
-    /// <summary>The speaker checks its clips and its voice's files again, off the dispatcher.</summary>
+    /// <summary>The speaker checks its clips again, off the dispatcher.</summary>
     private void CheckSpeakerAgain() =>
         _ = Task.Run(() =>
         {
@@ -1242,7 +1233,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             return;
         }
 
-        var state = StatusShown.Voice(_pushToTalk.Status, _settings.SilentMode, _answerKeySet, _llm.KeyRefused, _speaker.ClipsMissing, _speaker.VoiceMissing, _microphone.PickedMissing, OffersVoiceAgain);
+        var state = StatusShown.Voice(_pushToTalk.Status, _settings.SilentMode, _answerKeySet, _llm.KeyRefused, _speaker.ClipsMissing, _microphone.PickedMissing, OffersVoiceAgain);
         if (state == _voiceSent)
         {
             return;
@@ -1379,7 +1370,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private AppMessage.SettingsState SettingsShown()
     {
         var (privateButton, sharedButton) = _buttonPicks.Names(_settings.Buttons);
-        return new(_settings.Callouts, _settings.Debriefs, _startsWithWindows, _settings.GameFolder, _gameFolderProblem, privateButton, sharedButton, _overlayOn, _settings.SilentMode, _settings.SilentMode && _speaker.VoiceLoaded, _settings.Remarks);
+        return new(_settings.Callouts, _settings.Debriefs, _startsWithWindows, _settings.GameFolder, _gameFolderProblem, privateButton, sharedButton, _overlayOn, _settings.SilentMode, _settings.Remarks);
     }
 
     /// <summary>
@@ -1583,18 +1574,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         }
 
         _pipe?.Send(OverlayPanels.Message(_settings));
-    }
-
-    /// <summary>
-    /// On the dispatcher: the speaking voice loaded, so that a window is told it is held when the silent mode was
-    /// switched on while it loaded.
-    /// </summary>
-    private void SpeakingVoiceLoaded()
-    {
-        if (_settings.SilentMode)
-        {
-            _pipe?.Send(SettingsShown());
-        }
     }
 
     /// <inheritdoc/>
@@ -1967,8 +1946,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             UiMessage.SetSilentMode { On: var on } => () => SetSilentMode(on),
             UiMessage.SetPlaybackDevice { Id: var id } => () => SetPlaybackDevice(id),
             UiMessage.SetMicrophone { Id: var id } => () => SetMicrophone(id),
-            UiMessage.MakeClips => _speakingActions.MakeClips,
-            UiMessage.TestSpeech => _speakingActions.TestSpeech,
             UiMessage.KeyChanged { Service: var service } => () => KeyChanged(service),
             UiMessage.UpdateGameData => _gameDataUpdate.Start,
             UiMessage.ListPhrases => _phraseList.Asked,
@@ -2584,7 +2561,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     /// </summary>
     private string Tooltip()
     {
-        var line = _pushToTalk.Status.Line(_settings.SilentMode, _answerKeySet, _llm.KeyRefused, _speaker.ClipsMissing, _speaker.VoiceMissing, _microphone.PickedMissing);
+        var line = _pushToTalk.Status.Line(_settings.SilentMode, _answerKeySet, _llm.KeyRefused, _speaker.ClipsMissing, _microphone.PickedMissing);
         var text = $"{Status().Tooltip}\n{line}";
 
         // A problem the player can act on, before the notes, so that Windows' cut of a long tooltip takes it last.

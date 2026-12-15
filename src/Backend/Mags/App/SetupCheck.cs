@@ -12,7 +12,7 @@ namespace Mags.App;
 /// hotkey, which the settings hold only once it is registered. Each check reads the disk, so it is made only for a
 /// connected UI.
 /// </summary>
-/// <param name="folder">The app's folder, which holds the speech model, the speaking voice's folder and the clips.</param>
+/// <param name="folder">The app's folder, which holds the speech model and the clips.</param>
 /// <param name="keys">Where the API keys are kept; asked only whether one is.</param>
 internal sealed class SetupCheck(string folder, IKeyStore keys)
 {
@@ -31,15 +31,10 @@ internal sealed class SetupCheck(string folder, IKeyStore keys)
         Overlay: settings.OverlayHotkey is not null);
 
     /// <summary>
-    /// Whether the files the downloads place are there: the speech model, and each of the speaking voice's model files.
-    /// Their pins are checked as voice loads, not here, so that the check reads no file whole.
+    /// Whether the file the downloads place is there: the speech model. Its pin is checked as voice loads, not here, so
+    /// that the check reads no file whole.
     /// </summary>
-    private bool VoiceFilesInPlace()
-    {
-        var voiceFolder = Path.Combine(folder, SynthesisFiles.FolderName);
-        return File.Exists(Path.Combine(folder, SpeechFiles.Model.Name))
-            && SynthesisFiles.ModelFiles.All(file => File.Exists(Path.Combine(voiceFolder, file.Name)));
-    }
+    private bool VoiceFilesInPlace() => File.Exists(Path.Combine(folder, SpeechFiles.Model.Name));
 
     /// <summary>Whether no clip is missing, or stale for its words or the voice; a list that can't be read counts as none.</summary>
     private bool ClipsMade()

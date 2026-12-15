@@ -11,8 +11,8 @@ namespace Mags.App;
 
 /// <summary>
 /// The devices voice reads and sends to, the speech-to-text, the voice that speaks and the downloads' network, so that
-/// a test stands in for Raw Input, the microphone, <c>SendInput</c>, <c>whisper.cpp</c>, the playback, sherpa-onnx
-/// and the hosts (docs/voice.md "Where the Code Lives").
+/// a test stands in for Raw Input, the microphone, <c>SendInput</c>, <c>whisper.cpp</c>, the playback, the voice and
+/// the hosts (docs/voice.md "Where the Code Lives").
 /// </summary>
 /// <param name="Reader">Reads the picked push-to-talk buttons while push-to-talk runs.</param>
 /// <param name="Picker">Picks a push-to-talk button for the settings window, and names a button picked.</param>
@@ -21,7 +21,7 @@ namespace Mags.App;
 /// <param name="Sound">Plays a Windows system sound, standing in for a clip that is missing.</param>
 /// <param name="Keys">The cloud services' API keys, in Windows' Credential Manager.</param>
 /// <param name="Output">The default playback device.</param>
-/// <param name="Voice">Checks and loads the voice that speaks dynamic text.</param>
+/// <param name="Voice">The voice that says dynamic text: <see cref="SilentVoice"/> while the app has none.</param>
 /// <param name="Llm">Anthropic's Messages API.</param>
 /// <param name="Downloads">The network the Voice Files page's downloads go through; null for the real one.</param>
 /// <param name="InFront">
@@ -40,7 +40,7 @@ internal sealed record VoiceParts(
     Action<SystemSound> Sound,
     IKeyStore Keys,
     IAudioOutput Output,
-    ISynthesisLoader Voice,
+    ISpeechSynthesis Voice,
     ILlmClient Llm,
     HttpMessageHandler? Downloads = null,
     Func<int, bool>? InFront = null,

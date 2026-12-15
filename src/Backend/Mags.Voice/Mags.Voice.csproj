@@ -5,7 +5,7 @@
   <PropertyGroup>
     <!-- The AOT and trim analysers run on it, as PublishAot runs them on the executable. -->
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Raw Input, the HID parser, WASAPI and sherpa-onnx are called through LibraryImport and source-generated COM, whose
+    <!-- Raw Input, the HID parser, WASAPI and whisper.cpp are called through LibraryImport and source-generated COM, whose
          generated code is unsafe. The project's own code has no unsafe block. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -21,11 +21,6 @@
     <ProjectReference Include="..\Mags.Store\Mags.Store.csproj" />
     <!-- The API keys' store, which the settings window shares (DATA-25). -->
     <ProjectReference Include="..\..\Shared\Mags.Keys\Mags.Keys.csproj" />
-  </ItemGroup>
-
-  <!-- The game's own lexicon, in Kokoro's symbols, ships beside the executable (docs/voice-speaking.md "The Speaking Voice"). -->
-  <ItemGroup>
-    <None Update="Speaking\game-lexicon.txt" Link="game-lexicon.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

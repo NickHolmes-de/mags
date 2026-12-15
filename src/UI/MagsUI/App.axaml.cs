@@ -179,8 +179,6 @@ internal sealed partial class App : Application
             _settings.VoiceChat.TestRequested += () => _ = link.SendAsync(new UiMessage.TestMuteKey(), _token);
             link.PlaybackDevicesChanged += devices => Dispatcher.UIThread.Post(() => _settings.Audio.Playback.Show(devices.Devices, devices.Picked));
             link.MicrophonesChanged += devices => Dispatcher.UIThread.Post(() => _settings.Audio.Microphone.Show(devices.Devices, devices.Picked));
-            _settings.Audio.MakeClipsRequested += () => _ = link.SendAsync(new UiMessage.MakeClips(), _token);
-            _settings.Audio.TestSpeechRequested += () => _ = link.SendAsync(new UiMessage.TestSpeech(), _token);
             _settings.AnthropicKey.KeyChanged += service => _ = TellKeyChangedAsync(service);
             link.GameDataChanged += state => Dispatcher.UIThread.Post(() => _settings.GameData.Show(state));
             _settings.GameData.UpdateRequested += () => _ = link.SendAsync(new UiMessage.UpdateGameData(), _token);

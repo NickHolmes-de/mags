@@ -38,20 +38,20 @@ The built-in phrases cover the everyday commands. If you'd like to talk naturall
 
 - **It's entirely optional.** Without it you keep everything else: the ledger, the reports, the built-in commands, the callouts and the debriefs.
 - **You pay Anthropic directly.** You'll need your own Anthropic API key, and Anthropic bills you for what you use. Mags doesn't sell, bundle or mark up access. A typical question costs well under a tenth of a cent, the app limits how many requests it can make in an hour, and it reminds you to set a monthly spending cap in your Anthropic account.
-- **Claude doesn't do the maths.** It asks the ledger, and the app's own code does the calculating. Claude is told to say each figure as the app gave it; its answer is not checked before you hear it.
+- **Claude doesn't do the maths.** It asks the ledger, and the app's own code does the calculating. Claude is told to say each figure as the app gave it; its answer is not checked before you see it.
 
 ## Privacy and Security
 
 Mags runs alongside your game, hears your voice and sees your earnings. That calls for trust, so here is how it keeps it:
 
 - **Your data stays on your PC.** Your ledger lives in `%LOCALAPPDATA%\Mags` and nowhere else. No account, no cloud, no analytics.
-- **Your voice stays on your PC.** Speech recognition (whisper.cpp) and the speaking voice (Kokoro) both run locally, on the CPU, leaving your GPU to the game.
+- **Your voice stays on your PC.** Speech recognition (whisper.cpp) runs locally, on the CPU, leaving your GPU to the game. For now Mags answers in writing, in the overlay, and speaks no answer aloud.
 - **Claude sees only what it needs**, and only if you switch it on: your words, today's date, and rounded figures such as the activity, the ship and the route. Never your balance, your handle, your account or character IDs, or your server.
 - **Your API key is locked away** in Windows Credential Manager, never in a plain file, a log or the command line.
 - **The game is left alone.** No injecting code and no reading its memory, so Easy Anti-Cheat has nothing to object to. Mags never writes into the game's folders, and only ever reads the game's files.
 - **You're always in control.** It acts only when you tell it to, and one command is one action, never a macro. It's a voice-command tool, not a bot.
 - **Claude can't go rogue.** It can only pick from a fixed set of game actions and ledger questions, and each pick is checked before it runs. A misheard word or a strange line of in-game text can't do anything a spoken command couldn't.
-- **Downloads are verified.** The voice models are only downloaded once you agree, straight from their official source, and checked against known fingerprints.
+- **Downloads are verified.** The speech model is only downloaded once you agree, straight from its official source, and checked against known fingerprints.
 - **The code is scanned** for leaked secrets and personal details before every commit.
 
 The full threat model is in [docs/security/](docs/security/README.md). Found a security problem? Please open an issue, but leave out anything that would help someone exploit it.

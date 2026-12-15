@@ -150,7 +150,7 @@ public sealed class SettingsModelTests
         _model.Opening(null);
         _model.ShowSetup(null);
 
-        _model.ShowSetup(AllDone with { Speaking = false });
+        _model.ShowSetup(AllDone with { GameData = false });
 
         Assert.Same(_model.SettingUp, _model.Current);
     }
@@ -159,7 +159,7 @@ public sealed class SettingsModelTests
     [InlineData(true, true, true, true, true, true, 0)]
     [InlineData(false, true, true, true, true, true, 1)]
     [InlineData(true, false, true, true, true, true, 1)]
-    [InlineData(false, false, false, false, false, false, 6)]
+    [InlineData(false, false, false, false, false, false, 5)]
     public void StepsLeft_CountsOnlyTheStepsThatCount(bool telemetry, bool voiceFiles, bool pushToTalk, bool speaking, bool key, bool gameData, int left)
     {
         var state = new AppMessage.SetupState(Seen: true, telemetry, voiceFiles, pushToTalk, speaking, key, gameData, Overlay: false);
@@ -327,7 +327,7 @@ public sealed class SettingsModelTests
 
         var steps = _model.SettingUp.Steps.ToDictionary(step => step.Title);
         Assert.Equal(
-            ["Game Telemetry", "Voice Files", "Push-to-Talk", "Chat Mute Key", "Overlay Hotkey", "Audio", "Anthropic Key", "Game Data"],
+            ["Game Telemetry", "Voice Files", "Push-to-Talk", "Chat Mute Key", "Overlay Hotkey", "Anthropic Key", "Game Data"],
             _model.SettingUp.Steps.Select(step => step.Title));
         Assert.Equal(("Not done", true), (steps["Game Telemetry"].State, steps["Game Telemetry"].ShowsWithout));
         Assert.Equal(("Done", false), (steps["Voice Files"].State, steps["Voice Files"].ShowsWithout));

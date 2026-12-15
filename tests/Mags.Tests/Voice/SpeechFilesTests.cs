@@ -4,7 +4,6 @@ using System.Text;
 using Mags.Voice;
 using Mags.Voice.Native;
 using Mags.Voice.Recognition;
-using Mags.Voice.Speaking;
 
 namespace Mags.Tests.Voice;
 
@@ -46,38 +45,6 @@ public sealed class SpeechFilesTests : IDisposable
 
         Assert.IsType<SpeechFileFailedCheck>(e.Problem.Value);
         Assert.Equal("whisper.dll is not the file pinned", e.Message);
-        Assert.DoesNotContain(_folder, e.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void SynthesisPins_AreEachASha256AndNameEachFileOnce()
-    {
-        var pins = SynthesisFiles.Libraries.Concat(SynthesisFiles.ModelFiles).ToList();
-
-        Assert.All(pins, p => Assert.Matches("^[0-9a-f]{64}$", p.Sha256));
-        Assert.Equal(pins.Count, pins.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-    }
-
-    [Fact]
-    public void SynthesisCheck_AFileMissingOrNotThePinnedOne_IsRefused()
-    {
-        var libraries = Directory.CreateDirectory(Path.Combine(_folder, "libraries")).FullName;
-        var models = Directory.CreateDirectory(Path.Combine(_folder, "models")).FullName;
-        foreach (var file in SynthesisFiles.ModelFiles)
-        {
-            File.WriteAllText(Path.Combine(models, file.Name), "not the pinned file");
-        }
-
-        var e = Assert.Throws<SpeechLoadException>(() => SynthesisFiles.Check(libraries, models));
-
-        Assert.IsType<SpeechLibraryMissing>(e.Problem.Value);
-        foreach (var library in SynthesisFiles.Libraries)
-        {
-            File.WriteAllBytes(Path.Combine(libraries, library.Name), []);
-        }
-
-        e = Assert.Throws<SpeechLoadException>(() => SynthesisFiles.Check(libraries, models));
-        Assert.IsType<SpeechFileFailedCheck>(e.Problem.Value);
         Assert.DoesNotContain(_folder, e.Message, StringComparison.OrdinalIgnoreCase);
     }
 

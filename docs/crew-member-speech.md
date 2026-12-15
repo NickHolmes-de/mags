@@ -118,7 +118,7 @@ What Mags says in his own words at a moment the code opens is the LLM's, and is 
 | Any other reminder | "Reminder: the XYZ power plant." |
 
 - **One sentence each, with no wry clause**: the same form is heard every time, and a joke heard twice wears thin.
-- **The names are the store's**, cleaned as all spoken text is (CLOUD-11), and spoken by the speaking voice as text, not a prerecorded clip, since they vary (`docs/voice-speaking.md` "The Speaking Voice").
+- **The names are the store's**, cleaned as all spoken text is (CLOUD-11), and said as text, not a prerecorded clip, since they vary (`docs/voice-speaking.md` "The Speaking Voice").
 - **No LLM**, so it speaks offline and costs nothing, and needs no situation.
 - **The rules are "When the App Speaks Unasked"'s**: one voice at a time, nothing while a button is held, only while the game runs and the player is in the universe. It plays after a callout and before a debrief, and counts towards the 30 seconds between callouts.
 - **It waits while `under fire`, or while the note holds a major item**, and plays once that has passed: a goal is never urgent, and a line mid-fight is noise.

@@ -37,14 +37,13 @@ internal sealed class DownloadOffers(VoiceDownloads downloads, ActionRunner runn
 
                 // An offer of the same downloads keeps its ID, so that a consent to the one shown first is not refused
                 // because the window asked twice.
-                var (offered, kokoroByHand) = missing.Result;
+                var offered = missing.Result;
                 var id = _offer is { } shown && Same(offered, shown.Downloads) ? shown.Id : ++_lastOfferId;
                 _offer = (id, offered);
                 send(new AppMessage.DownloadOffer(
                     id,
                     [.. offered.Select(d => new OfferedDownload(d.File.Name, d.Size, d.Address.Host))],
-                    offered.Sum(d => d.Size),
-                    kokoroByHand));
+                    offered.Sum(d => d.Size)));
             }),
             TaskScheduler.Default);
     }
@@ -72,7 +71,7 @@ internal sealed class DownloadOffers(VoiceDownloads downloads, ActionRunner runn
                     return;
                 }
 
-                if (!missing.IsCompletedSuccessfully || !Same(missing.Result.Downloads, offer.Downloads))
+                if (!missing.IsCompletedSuccessfully || !Same(missing.Result, offer.Downloads))
                 {
                     Refuse();
                     return;
@@ -118,11 +117,6 @@ internal sealed class DownloadOffers(VoiceDownloads downloads, ActionRunner runn
             before += download.Size;
             switch (result.Outcome)
             {
-                case DownloadOutcome.Checked when download == downloads.Files.Archive:
-                    var unpacked = downloads.UnpackKokoro(result.Path!);
-                    checkFailed |= unpacked.Files.Any(f => f.Outcome is UnpackedFile.NotPinned or UnpackedFile.NotInArchive);
-                    failed |= unpacked.Failure is not null || unpacked.Files.Any(f => f.Outcome == UnpackedFile.NotPlaced);
-                    break;
                 case DownloadOutcome.Checked:
                     failed |= downloads.KeepModel(result.Path!) is not null;
                     break;

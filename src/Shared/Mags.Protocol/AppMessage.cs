@@ -228,10 +228,9 @@ public closed record AppMessage
     /// <summary>
     /// The downloads voice's files need, answering <see cref="UiMessage.OfferDownloads"/> (docs/voice.md "Setting Voice Up", CLOUD-12): each
     /// missing file's name, size and host, and the <paramref name="TotalBytes"/>, with the <paramref name="OfferId"/>
-    /// the player's consent names. With none, every file is in place, unless <paramref name="KokoroByHand"/> says that
-    /// Kokoro's files are missing on a PC that can't unpack them, so that they must be placed by hand.
+    /// the player's consent names. With none, every file is in place.
     /// </summary>
-    public sealed record DownloadOffer(int OfferId, IReadOnlyList<OfferedDownload> Downloads, long TotalBytes, bool KokoroByHand) : AppMessage;
+    public sealed record DownloadOffer(int OfferId, IReadOnlyList<OfferedDownload> Downloads, long TotalBytes) : AppMessage;
 
     /// <summary>The app's answer to the UI's hello: the protocol's version it speaks.</summary>
     public sealed record Hello(int Version) : AppMessage;
@@ -255,10 +254,6 @@ public closed record AppMessage
     /// <param name="SharedButton">The shared push-to-talk button's name; null when none is picked.</param>
     /// <param name="Overlay">Whether the overlay's switch is on, as the tray's check mark shows it.</param>
     /// <param name="SilentMode">Whether the silent mode is on, so that nothing plays and what voice says is shown in the overlay.</param>
-    /// <param name="VoiceHeld">
-    /// Whether the speaking voice stays loaded though the silent mode is on, as after it was switched on while the app
-    /// ran, so that the switch says its memory is freed at the next start.
-    /// </param>
     /// <param name="Remarks">Whether Mags's remarks are switched on.</param>
     public sealed record SettingsState(
         bool Callouts,
@@ -270,7 +265,6 @@ public closed record AppMessage
         string? SharedButton,
         bool Overlay,
         bool SilentMode = false,
-        bool VoiceHeld = false,
         bool Remarks = true) : AppMessage;
 
     /// <summary>
@@ -355,7 +349,7 @@ public closed record AppMessage
     /// once a client connects and again when one of its parts changes.
     /// </summary>
     /// <param name="GameTelemetry">Whether the setup check finds nothing missing, the actions' line included, even while the service answers.</param>
-    /// <param name="VoiceFiles">Whether the speech model's and the speaking voice's files are in place.</param>
+    /// <param name="VoiceFiles">Whether the speech model is in place.</param>
     /// <param name="PushToTalk">Whether a push-to-talk button is picked.</param>
     /// <param name="Speaking">Whether every clip is made for the table and the voice.</param>
     /// <param name="AnthropicKey">Whether a key is set, as <c>key status</c> says it, without reading it.</param>

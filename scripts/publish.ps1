@@ -9,14 +9,13 @@ executable, into artifacts/publish/ (or -Output), which it empties first so that
 The version is the one Directory.Build.props stamps on both: <Version> and the commit, with .transcript after it for
 a build with the transcript (-Transcript) and .dirty after that for uncommitted changes to tracked files. The documentation files stay out of the output (Directory.Build.props), and so
 do the symbols, so that the output is the two executables, Avalonia's native DLLs (Skia, HarfBuzz and ANGLE), the
-speech-to-text's, the voice's and SQLite's DLLs, the game's lexicon, and THIRD-PARTY-NOTICES.txt, the one
+speech-to-text's and SQLite's DLLs, and THIRD-PARTY-NOTICES.txt, the one
 documentation file shipped, which MagsUI.csproj publishes and the script checks is there
 (docs/app-ui.md). Fails on any warning, the AOT and trim ones
 included, since a warning there means an executable may not run. Copies whisper.cpp's DLLs beside the executable (ADR
 0013): whisper.dll, ggml.dll, ggml-base.dll and the ggml-cpu-*.dll variants of the release pinned below,
 downloaded into artifacts/tools/ if absent and verified by the zip's SHA-256 (DEV-10); the app checks each DLL
-against its own pin before it loads one (DEV-13). Copies sherpa-onnx's sherpa-onnx-c-api.dll and onnxruntime.dll
-the same way (docs/voice-speaking.md "The Speaking Voice"), from the release's win-x64-shared-MT-Release archive, verified by its SHA-256. Copies
+against its own pin before it loads one (DEV-13). Copies
 SQLite's sqlite3.dll (ADR 0031), which get-sqlite.ps1 downloads and checks by the zip's and the DLL's SHA-256. Then scans
 each executable with check-privacy.ps1 -Path, and fails when the scan finds a detail of the developer's or can't run,
 so that a published executable is one that passed it (DEV-6). Prints one summary line when it passes. Changes only
@@ -64,11 +63,6 @@ $folder = [IO.Path]::GetFullPath($Output, $root)
 $whisperRelease = 'b5907'
 $whisperSha256 = 'ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b'
 
-# sherpa-onnx's release, as src/Backend/Mags.Voice/Speaking/SynthesisFiles.cs pins it (docs/voice-speaking.md "The Speaking Voice").
-# To move to a newer one, take its win-x64-shared-MT-Release archive's SHA-256 and each DLL's into that file too.
-$sherpaRelease = '2.0.3'
-$sherpaSha256 = '1d2414ac8921f718ba3188782f80475f525a3d82eeb59cef75ceb9360fbf8182'
-
 function Shorten([string] $line) {
     $line.Replace($rootPrefix, '') -replace '\s+\[[^\]]+\.csproj[^\]]*\]$', ''
 }
@@ -92,26 +86,6 @@ function Get-WhisperFolder {
     Remove-Item $extracted -Recurse -Force
     Remove-Item $zip
     return $bin
-}
-
-# The release's lib folder, downloaded and extracted once into artifacts/tools/, and never committed.
-function Get-SherpaFolder {
-    $tools = Join-Path $root "artifacts/tools/sherpa-onnx-$sherpaRelease"
-    $name = "sherpa-onnx-v$sherpaRelease-win-x64-shared-MT-Release"
-    $lib = Join-Path $tools "$name/lib"
-    if (Test-Path (Join-Path $lib 'sherpa-onnx-c-api.dll')) { return $lib }
-    New-Item -ItemType Directory -Force $tools | Out-Null
-    $archive = Join-Path $tools "$name.tar.bz2"
-    Invoke-WebRequest "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaRelease/$name.tar.bz2" -OutFile $archive
-    $actual = (Get-FileHash $archive -Algorithm SHA256).Hash
-    if ($actual -ne $sherpaSha256.ToUpperInvariant()) {
-        Remove-Item $archive
-        throw "sherpa-onnx $sherpaRelease's download has SHA-256 $actual, not the pinned $sherpaSha256"
-    }
-    tar -xjf $archive -C $tools
-    if ($LASTEXITCODE -ne 0) { throw "sherpa-onnx $sherpaRelease's archive can't be extracted" }
-    Remove-Item $archive
-    return $lib
 }
 
 Push-Location $root
@@ -164,17 +138,6 @@ try {
         exit 1
     }
     Get-ChildItem $whisper -File | Where-Object { $_.Name -in 'whisper.dll', 'ggml.dll', 'ggml-base.dll' -or $_.Name -like 'ggml-cpu-*.dll' } |
-        Copy-Item -Destination $folder
-
-    # The voice's DLLs, and none of the release's others (its tools, the C++ API, the providers' DLL).
-    try {
-        $sherpa = Get-SherpaFolder
-    }
-    catch {
-        Write-Host "publish FAILED: sherpa-onnx's DLLs can't be fetched: $($_.Exception.Message)" -ForegroundColor Red
-        exit 1
-    }
-    Get-ChildItem $sherpa -File | Where-Object { $_.Name -in 'sherpa-onnx-c-api.dll', 'onnxruntime.dll' } |
         Copy-Item -Destination $folder
 
     # SQLite's DLL (ADR 0031), fetched and checked by get-sqlite.ps1 as check.ps1 fetches it for the build.

@@ -103,11 +103,6 @@ internal static class StatusWords
             notes.Add("clips missing");
         }
 
-        if (ready.VoiceMissing)
-        {
-            notes.Add("no speaking voice");
-        }
-
         if (ready.MicrophoneMissing)
         {
             notes.Add("the microphone picked is missing, so push-to-talk listens on Windows' default");

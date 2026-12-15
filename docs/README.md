@@ -40,7 +40,7 @@ Read only what a task names or needs.
 - [Listening](voice-listening.md): push-to-talk with its private and shared modes, muting the voice chat, reading and picking the button, the audio, and the speech model, its pinned files and the measure of the names it hears.
 - [Voice Commands](voice-commands.md): the fixed phrases and how they are matched, carrying out a command, and confirming a destructive one.
 - [What the App Says](voice-callouts.md): what the player hears back, when the app speaks unasked and what silences it, the app's own phrases, Mags's moments (when he may speak unasked, the exchange that says something or nothing, its bounds and when he never speaks), and the callouts and the readings they speak.
-- [Speaking](voice-speaking.md): the prerecorded clips, where the app speaks, and the speaking voice and the game's lexicon.
+- [Speaking](voice-speaking.md): the prerecorded clips, where the app speaks, and the seam a speaking voice stands behind.
 - [The Debriefs and Text From the Game](voice-debriefs.md): the debriefs and their fallback, and text from the game spoken.
 - [The Crew Member](crew-member.md): what the crew member is for, the aim the milestone Interactions and Knowledge designs from. It covers the purpose and why it is designed afresh, where its parts are, the five kinds of knowledge, the three abilities, what it does when it doesn't know, and the scenarios.
 - [The Store and Its Queries](crew-member-store.md): the decisions the store rests on, its tables, the typed actions, the goals' watch, what is kept, and Mags's notes on the player.

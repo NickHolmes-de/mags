@@ -94,7 +94,7 @@ public static class Figures
     }
 
     /// <summary>
-    /// A temperature in °C, to <paramref name="decimals"/> places, in words the speaking voice reads:
+    /// A temperature in °C, to <paramref name="decimals"/> places, as the player reads it:
     /// <c>36.6 degrees</c>, <c>-12 degrees</c>.
     /// </summary>
     public static string Degrees(double celsius, int decimals) => Decimals.Fixed(celsius, decimals) + " degrees";

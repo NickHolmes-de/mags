@@ -28,8 +28,6 @@ namespace Mags.Protocol;
 [JsonDerivedType(typeof(SetSilentMode), "setSilentMode")]
 [JsonDerivedType(typeof(SetPlaybackDevice), "setPlaybackDevice")]
 [JsonDerivedType(typeof(SetMicrophone), "setMicrophone")]
-[JsonDerivedType(typeof(MakeClips), "makeClips")]
-[JsonDerivedType(typeof(TestSpeech), "testSpeech")]
 [JsonDerivedType(typeof(KeyChanged), "keyChanged")]
 [JsonDerivedType(typeof(UpdateGameData), "updateGameData")]
 [JsonDerivedType(typeof(ListPhrases), "listPhrases")]
@@ -167,18 +165,6 @@ public closed record UiMessage
     /// one is set stays the app's to say.
     /// </summary>
     public sealed record KeyChanged(string Service) : UiMessage;
-
-    /// <summary>
-    /// The player asked the app to make the clips with the speaking voice it holds: an action that runs to its end when
-    /// the window goes, refused while the voice is not loaded.
-    /// </summary>
-    public sealed record MakeClips : UiMessage;
-
-    /// <summary>
-    /// The player asked the app to play a clip and speak a made-up answer: an action cancelled when the window goes,
-    /// refused while the voice is not loaded.
-    /// </summary>
-    public sealed record TestSpeech : UiMessage;
 
     /// <summary>
     /// The player switched the debriefs <paramref name="On"/> or off, as <see cref="SetCallouts"/> does the callouts.

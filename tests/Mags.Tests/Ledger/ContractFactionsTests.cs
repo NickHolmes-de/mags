@@ -64,12 +64,4 @@ public class ContractFactionsTests
     {
         Assert.Null(Stores.Of("LIVE", "4f5a6b7c-8d9e-4f0a-1b2c-3d4e5f6a7b8c", null));
     }
-
-    [Fact]
-    public void Names_AreEveryFactionOnce()
-    {
-        Assert.Equal(
-            ["Example Haulers", "Example Security", "Example Security Renamed", "New Faction", "Other Haulers"],
-            Stores.Names.Order(StringComparer.Ordinal));
-    }
 }

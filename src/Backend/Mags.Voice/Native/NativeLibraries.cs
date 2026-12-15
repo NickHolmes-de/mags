@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 namespace Mags.Voice.Native;
 
 /// <summary>
-/// The native libraries voice calls, <c>whisper.cpp</c>'s and sherpa-onnx's, loaded by their full paths once their pins
-/// are checked, with this assembly's <c>LibraryImport</c> calls bound to those handles, so that no other copy on the
-/// search path is ever called (ADR 0013, docs/voice-speaking.md "The Speaking Voice"). One resolver serves both, since an assembly has one.
+/// The native libraries voice calls, <c>whisper.cpp</c>'s, loaded by their full paths once their pins are checked, with
+/// this assembly's <c>LibraryImport</c> calls bound to those handles, so that no other copy on the search path is ever
+/// called (ADR 0013). One resolver serves them all, since an assembly has one.
 /// </summary>
 internal static class NativeLibraries
 {

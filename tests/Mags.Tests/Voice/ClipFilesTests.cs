@@ -5,7 +5,6 @@ namespace Mags.Tests.Voice;
 public sealed class ClipFilesTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-    private readonly List<string> _events = [];
 
     public void Dispose()
     {
@@ -15,76 +14,49 @@ public sealed class ClipFilesTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Writes every clip of the table into <paramref name="folder"/>, each a short made-up wave, with its line in
+    /// <c>clips.txt</c>, as a player's folder holds them from before the clips stopped being made.
+    /// </summary>
+    internal static void PlaceAll(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var clip in ClipTable.All)
+        {
+            ClipFiles.WriteWave(Path.Combine(folder, clip.Name + ".wav"), [0.1f, 0.2f, 0.1f]);
+        }
+
+        File.WriteAllLines(Path.Combine(folder, ClipFiles.ListName), ClipTable.All.Select(ClipFiles.Line));
+    }
+
     [Fact]
-    public void Make_MakesEveryClip_ThenKeepsThem()
+    public void Stale_EveryClipPlaced_IsEmpty()
     {
         var files = new ClipFiles(_folder);
-        using var voice = Voice();
-
         Assert.Equal(ClipTable.All.Count, files.Stale().Count);
-        Assert.Equal(ClipTable.All.Count, files.Make(voice));
-        Assert.Empty(files.Stale());
-        Assert.Equal(0, files.Make(voice));
-        Assert.True(File.Exists(Path.Combine(_folder, "say_again.wav")));
-    }
 
-    [Fact]
-    public void Begin_StoppedAfterOneClip_KeepsItAndLeavesTheRestStale()
-    {
-        var files = new ClipFiles(_folder);
-        using var voice = Voice();
-        files.Make(voice);
-        var list = Path.Combine(_folder, ClipFiles.ListName);
-        File.WriteAllLines(list, File.ReadAllLines(list).Where(l => !l.StartsWith("too_long\t", StringComparison.Ordinal) && !l.StartsWith("say_again\t", StringComparison.Ordinal)));
-        var stale = files.Stale().Select(c => c.Name).ToList();
+        PlaceAll(_folder);
 
-        var making = files.Begin();
-        var made = making.MakeNext(voice);
-
-        Assert.Equal(2, making.Count);
-        Assert.Equal(1, making.Made);
-        Assert.Equal(stale[0], made);
-        Assert.Equal([stale[1]], files.Stale().Select(c => c.Name));
-    }
-
-    [Fact]
-    public void Begin_NothingStale_MakesNoneAndKeepsTheList()
-    {
-        var files = new ClipFiles(_folder);
-        using var voice = Voice();
-        files.Make(voice);
-        _events.Clear();
-
-        var making = files.Begin();
-
-        Assert.Equal(0, making.Count);
-        Assert.Null(making.MakeNext(voice));
-        Assert.Empty(_events);
         Assert.Empty(files.Stale());
     }
 
     [Fact]
-    public void Make_SpeaksTheWordsWithFiguresAndSignsReady()
+    public void Stale_AClipWhoseLineDiffers_IsStale()
     {
-        using var voice = Voice();
-
-        new ClipFiles(_folder).Make(voice);
-
-        Assert.Contains("say Say again.", _events);
-        Assert.Contains("say Eject?", _events);
-        Assert.Contains("say Say confirm.", _events);
-    }
-
-    [Fact]
-    public void Stale_AClipWhoseLineDiffers_IsMadeAgain()
-    {
-        var files = new ClipFiles(_folder);
-        using var voice = Voice();
-        files.Make(voice);
+        PlaceAll(_folder);
         var list = Path.Combine(_folder, ClipFiles.ListName);
         File.WriteAllLines(list, File.ReadAllLines(list).Select(l => l.StartsWith("too_long\t", StringComparison.Ordinal) ? "too_long\tchanged\tvoice\tmodel" : l));
 
-        Assert.Equal(["too_long"], files.Stale().Select(c => c.Name));
+        Assert.Equal(["too_long"], new ClipFiles(_folder).Stale().Select(c => c.Name));
+    }
+
+    [Fact]
+    public void Stale_AClipWhoseFileIsMissing_IsStale()
+    {
+        PlaceAll(_folder);
+        File.Delete(Path.Combine(_folder, "say_again.wav"));
+
+        Assert.Equal(["say_again"], new ClipFiles(_folder).Stale().Select(c => c.Name));
     }
 
     [Fact]
@@ -113,7 +85,4 @@ public sealed class ClipFilesTests : IDisposable
         Assert.Null(ClipFiles.ReadWave(bytes));
         Assert.Null(ClipFiles.ReadWave("not a wave"u8));
     }
-
-    private FakeSynthesis Voice() =>
-        new(new Lexicon(ClipTable.All.SelectMany(c => c.Words.Split(' ', '.', '?', ',', '\'')).Where(w => w.Length > 0).Append("couldn't").Append("isn't").Append("can't")), _events);
 }

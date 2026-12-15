@@ -101,7 +101,7 @@ public sealed class AppEnd : IDisposable
             UiMessage.SetCallouts or UiMessage.SetupSeen or UiMessage.SetStartWithWindows or UiMessage.SetOverlay or UiMessage.SetGameFolder
                 or UiMessage.CancelAction or UiMessage.WindowClosed or UiMessage.OfferDownloads or UiMessage.StartDownloads or UiMessage.PickButton or UiMessage.ClearButton
                 or UiMessage.SetMuteKey or UiMessage.SendMuteKey or UiMessage.TestMuteKey or UiMessage.SetDebriefs or UiMessage.SetRemarks or UiMessage.SetSilentMode
-                or UiMessage.SetPlaybackDevice or UiMessage.SetMicrophone or UiMessage.MakeClips or UiMessage.TestSpeech or UiMessage.KeyChanged
+                or UiMessage.SetPlaybackDevice or UiMessage.SetMicrophone or UiMessage.KeyChanged
                 or UiMessage.UpdateGameData or UiMessage.ListPhrases or UiMessage.SetOverlayHotkey or UiMessage.TryVoiceAgain or UiMessage.SwitchOnTelemetry
                 or UiMessage.ListConversation or UiMessage.AskTyped or UiMessage.SetPanel or UiMessage.AskReport or UiMessage.ListUnplaced or UiMessage.SetLabel
                 or UiMessage.HotkeyOutcome or UiMessage.ListNotes or UiMessage.EraseNote or UiMessage.EraseAllNotes => null,

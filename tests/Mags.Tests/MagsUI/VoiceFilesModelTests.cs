@@ -9,8 +9,7 @@ public sealed class VoiceFilesModelTests
     private static readonly AppMessage.DownloadOffer Offer = new(
         7,
         [new OfferedDownload("ggml-base.en.bin", 147_951_465, "huggingface.co")],
-        147_951_465,
-        KokoroByHand: false);
+        147_951_465);
 
     private readonly ActionModel _actions = new();
     private readonly VoiceFilesModel _model;
@@ -34,14 +33,6 @@ public sealed class VoiceFilesModelTests
 
         Assert.False(_model.CanDownload);
         Assert.Equal("Every one of voice's files is in place.", _model.Summary);
-    }
-
-    [Fact]
-    public void Show_KokoroByHand_SaysToPlaceThemByHand()
-    {
-        _model.Show(Offer with { Downloads = [], TotalBytes = 0, KokoroByHand = true });
-
-        Assert.Contains("by hand", _model.ByHandNote, StringComparison.Ordinal);
     }
 
     [Fact]

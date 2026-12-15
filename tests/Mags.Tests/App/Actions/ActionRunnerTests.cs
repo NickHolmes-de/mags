@@ -45,17 +45,17 @@ public sealed class ActionRunnerTests : IDisposable
     [Fact]
     public async Task Start_ActionDone_SendsItsStartAndItsEnd()
     {
-        var id = _runner.Start(new AppAction(ActionKind.TestSpeech, WhenWindowGoes.Cancel, (_, _) => Task.FromResult(ActionOutcome.Done)));
+        var id = _runner.Start(new AppAction(ActionKind.UpdateGameData, WhenWindowGoes.Cancel, (_, _) => Task.FromResult(ActionOutcome.Done)));
         await RunNextPostedAsync();
 
         Assert.Equal(1, id);
         Assert.Equal(
-            [new AppMessage.ActionStarted(1, ActionKind.TestSpeech), new AppMessage.ActionEnded(1, ActionKind.TestSpeech, ActionOutcome.Done)],
+            [new AppMessage.ActionStarted(1, ActionKind.UpdateGameData), new AppMessage.ActionEnded(1, ActionKind.UpdateGameData, ActionOutcome.Done)],
             _sent);
-        Assert.Equal([(ActionKind.TestSpeech, ActionOutcome.Done)], _ended);
+        Assert.Equal([(ActionKind.UpdateGameData, ActionOutcome.Done)], _ended);
         Assert.False(_runner.IsRunning);
-        Assert.Contains("The action TestSpeech started", _logText.ToString(), StringComparison.Ordinal);
-        Assert.Contains("The action TestSpeech ended: Done", _logText.ToString(), StringComparison.Ordinal);
+        Assert.Contains("The action UpdateGameData started", _logText.ToString(), StringComparison.Ordinal);
+        Assert.Contains("The action UpdateGameData ended: Done", _logText.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

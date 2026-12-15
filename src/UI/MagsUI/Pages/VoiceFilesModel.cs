@@ -9,8 +9,7 @@ namespace MagsUI.Pages;
 /// Voice Files: voice's downloads (docs/voice.md "Setting Voice Up"). The page shows the app's offer, each
 /// missing file's name, size and host and the total, and "Download" sends the player's consent to that offer by its ID.
 /// While the downloads run it shows their share and "Cancel"; their end is said; and the offer is asked for again, so
-/// that the page shows what is now in place. With nothing to fetch, it says every file is in place, or that Kokoro's
-/// files must be placed by hand.
+/// that the page shows what is now in place. With nothing to fetch, it says every file is in place.
 /// </summary>
 internal sealed class VoiceFilesModel : PageModel, INotifyPropertyChanged
 {
@@ -73,14 +72,8 @@ internal sealed class VoiceFilesModel : PageModel, INotifyPropertyChanged
     {
         null => "Checking voice's files…",
         { Downloads.Count: > 0 } offer => string.Create(CultureInfo.InvariantCulture, $"Voice needs these downloads, {Megabytes(offer.TotalBytes)} in all. Each is checked against the SHA-256 the app pins before it is kept."),
-        { KokoroByHand: true } => "",
         _ => "Every one of voice's files is in place.",
     };
-
-    /// <summary>Why Kokoro's files can't be fetched here; empty when they can.</summary>
-    public string ByHandNote => _offer is { KokoroByHand: true }
-        ? "Windows' tar.exe is not on this PC, so the speaking voice's files can't be unpacked: place them by hand in the kokoro folder in the app's folder."
-        : "";
 
     /// <summary>Whether "Download" can be pressed: an offer holds a download, and no action runs.</summary>
     public bool CanDownload => HasDownloads && Actions.CanStart;
@@ -116,7 +109,6 @@ internal sealed class VoiceFilesModel : PageModel, INotifyPropertyChanged
         Raise(nameof(Downloads));
         Raise(nameof(HasDownloads));
         Raise(nameof(Summary));
-        Raise(nameof(ByHandNote));
         Raise(nameof(CanDownload));
     }
 

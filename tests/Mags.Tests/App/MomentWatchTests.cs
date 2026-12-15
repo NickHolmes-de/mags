@@ -232,7 +232,7 @@ public sealed class MomentWatchTests
     [InlineData(nameof(MomentGate.DebriefBusy), nameof(MomentRule.Debrief))]
     [InlineData(nameof(MomentGate.CalloutBusy), nameof(MomentRule.Callout))]
     [InlineData(nameof(MomentGate.Silent), nameof(MomentRule.Silent))]
-    [InlineData(nameof(MomentGate.VoiceLoaded), nameof(MomentRule.NoVoice))]
+    [InlineData(nameof(MomentGate.HasVoice), nameof(MomentRule.NoVoice))]
     [InlineData(nameof(MomentGate.KeySet), nameof(MomentRule.NoKey))]
     [InlineData(nameof(MomentGate.Wanted), nameof(MomentRule.Switch))]
     public void AMomentDue_IsDroppedByEachRuleOfTheGate_AndNotCountedInTheBounds(string failing, string dropping)
@@ -245,7 +245,7 @@ public sealed class MomentWatchTests
             nameof(MomentGate.DebriefBusy) => new MomentGate(DebriefBusy: true),
             nameof(MomentGate.CalloutBusy) => new MomentGate(CalloutBusy: true),
             nameof(MomentGate.Silent) => new MomentGate(Silent: true),
-            nameof(MomentGate.VoiceLoaded) => new MomentGate(VoiceLoaded: false),
+            nameof(MomentGate.HasVoice) => new MomentGate(HasVoice: false),
             nameof(MomentGate.KeySet) => new MomentGate(KeySet: false),
             _ => new MomentGate(Wanted: false),
         };

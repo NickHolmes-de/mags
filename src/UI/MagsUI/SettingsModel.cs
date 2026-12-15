@@ -37,7 +37,7 @@ internal sealed class SettingsModel : INotifyPropertyChanged
         PushToTalk = new PushToTalkModel(status, Actions);
         VoiceChat = new VoiceChatModel(Actions);
         KeyBindings = new KeyBindingsModel(PushToTalk, VoiceChat, Overlay);
-        Audio = new AudioModel(status, Actions);
+        Audio = new AudioModel(status);
         AnthropicKey = new AnthropicKeyModel(keys);
         GameData = new GameDataModel(Actions);
         About = new AboutModel(BuildVersion.Informational, NoticesFile.Read);

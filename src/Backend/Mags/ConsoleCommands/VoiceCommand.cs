@@ -1,7 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
 using Mags.App;
-using Mags.App.Native;
 using Mags.Game.Bindings;
 using Mags.Game.Input;
 using Mags.Keys;
@@ -21,11 +20,9 @@ namespace Mags.ConsoleCommands;
 /// <c>Mags.exe voice pick|clear private|shared [--keep-open]</c>: picks a push-to-talk button with one
 /// press, or forgets it (docs/voice-listening.md "Picking a Button"). The button's name is shown only here, never
 /// logged. The choice takes effect at once in the running app, which sees the settings change. <c>voice mute-key</c>
-/// sets up the chat's mute key (<see cref="MuteKeyCommand"/>). <c>voice clips</c> makes the prerecorded clips, <c>voice
-/// test-speech</c> plays one and speaks a made-up answer (docs/voice-speaking.md "The Clips"), <c>voice measure</c>
-/// measures the models (<see cref="VoiceMeasure"/>), <c>voice measure-names</c> the names the speech model hears
-/// (<see cref="NameHearing"/>), and <c>voice lexicon-gaps</c> counts the words neither lexicon
-/// holds (<see cref="LexiconGaps"/>).
+/// sets up the chat's mute key (<see cref="MuteKeyCommand"/>). <c>voice measure</c> measures the speech model
+/// (<see cref="VoiceMeasure"/>), and <c>voice measure-names</c> the names the speech model hears
+/// (<see cref="NameHearing"/>).
 /// </summary>
 internal static class VoiceCommand
 {
@@ -80,63 +77,34 @@ internal static class VoiceCommand
             return Task.FromResult(Check(PhraseTable.Commands, bindings(), players, Console.Out));
         }));
 
-        var clips = new Command("clips", "Make the prerecorded clips with the voice, in the app's folder.")
-        {
-            session.KeepOpen,
-        };
-        clips.SetAction((parse, _) => session.RunAsync(parse, () => Task.FromResult(MakeClipsNow())));
-
-        var textOption = new Option<string?>("--text") { HelpName = "text", Description = "The text to speak in place of the made-up answer, such as names to hear said." };
-        var testSpeech = new Command("test-speech", "Play a clip, then speak a made-up answer, as the background app would.")
-        {
-            textOption,
-            session.KeepOpen,
-        };
-        testSpeech.SetAction((parse, _) => session.RunAsync(parse, () => Task.FromResult(TestSpeechNow(parse.GetValue(textOption)))));
-
-        var clipOption = new Option<string?>("--clip") { HelpName = "file", Description = "A 16 kHz mono 16-bit WAV file of a command to recognise; without one, the voice speaks \"Deploy landing gear.\"" };
+        var clipOption = new Option<string>("--clip") { HelpName = "file", Description = "A 16 kHz mono 16-bit WAV file of a command to recognise, such as \"Deploy landing gear.\"", Required = true };
         var modelOption = new Option<string?>("--speech-model") { HelpName = "file", Description = "The speech model, when it is not in the app's folder; it is checked against its pin all the same." };
-        var voiceOption = new Option<string?>("--voice-folder") { HelpName = "folder", Description = "The folder of Kokoro's files, when they are not in the app's folder; they are checked against their pins all the same." };
         var idleOption = new Option<int>("--idle-seconds") { Description = "How long each idle period is measured.", DefaultValueFactory = _ => 10 };
-        var repeatsOption = new Option<int>("--repeats") { Description = "How many times the clip is recognised and the sentence spoken.", DefaultValueFactory = _ => 5 };
-        var measure = new Command("measure", "Load voice's models in this process, and measure their working set, CPU and times (docs/app-measuring.md \"Measuring\").")
+        var repeatsOption = new Option<int>("--repeats") { Description = "How many times the clip is recognised.", DefaultValueFactory = _ => 5 };
+        var measure = new Command("measure", "Load voice's speech model in this process, and measure its working set, CPU and times (docs/app-measuring.md \"Measuring\").")
         {
             clipOption,
             modelOption,
-            voiceOption,
             idleOption,
             repeatsOption,
             session.KeepOpen,
         };
         measure.SetAction((parse, _) => session.RunAsync(parse, () => Task.FromResult(Measure(
-            parse.GetValue(clipOption),
+            parse.GetValue(clipOption)!,
             parse.GetValue(modelOption),
-            parse.GetValue(voiceOption),
             TimeSpan.FromSeconds(Math.Clamp(parse.GetValue(idleOption), 1, 600)),
             Math.Clamp(parse.GetValue(repeatsOption), 1, 50)))));
 
-        var clipsOption = new Option<string?>("--clips") { HelpName = "folder", Description = "A folder of your own clips, outside any git working copy: each a 16 kHz mono 16-bit WAV file with a .txt beside it of the words said, the name in square brackets, or a phrase." };
-        var namesOption = new Option<int>("--names") { Description = "The most names of each source said in the voice's clips, from 1 to 100.", DefaultValueFactory = _ => 15 };
-        namesOption.Validators.Add(result =>
-        {
-            if (result.GetValueOrDefault<int>() is < 1 or > 100)
-            {
-                result.AddError("--names must be from 1 to 100.");
-            }
-        });
+        var clipsOption = new Option<string>("--clips") { HelpName = "folder", Description = "A folder of your own clips, outside any git working copy: each a 16 kHz mono 16-bit WAV file with a .txt beside it of the words said, the name in square brackets, or a phrase.", Required = true };
         var measureNames = new Command("measure-names", "Hear the same clips under each candidate prompt of names, and count the names heard as spelt and the commands still matched (docs/voice-listening.md \"Measuring the Names Heard\").")
         {
             clipsOption,
-            namesOption,
             modelOption,
-            voiceOption,
             session.KeepOpen,
         };
         measureNames.SetAction((parse, cancellation) => session.RunAsync(parse, () => MeasureNamesAsync(
-            parse.GetValue(clipsOption),
-            parse.GetValue(namesOption),
+            parse.GetValue(clipsOption)!,
             parse.GetValue(modelOption),
-            parse.GetValue(voiceOption),
             cancellation)));
 
         var sendOption = new Option<bool>("--send") { Description = "Send the mute key once, 5 seconds from now, so that the voice chat can record it." };
@@ -205,15 +173,7 @@ internal static class VoiceCommand
             return Task.FromResult(Output(devices, parse.GetValue(deviceArgument), ConsoleSession.Settings(log), Console.Out));
         }));
 
-        var listOption = new Option<bool>("--list") { Description = "Print the words too, one a line, by source. They are shown here only, never written to a file or the log." };
-        var lexiconGaps = new Command("lexicon-gaps", "Count the words of the names the app can speak that neither lexicon holds, by source.")
-        {
-            listOption,
-            session.KeepOpen,
-        };
-        lexiconGaps.SetAction((parse, cancellation) => session.RunAsync(parse, () => LexiconGaps.RunNowAsync(parse.GetValue(listOption), cancellation)));
-
-        return new Command(Name, "Pick or forget the push-to-talk buttons, set up the chat's mute key, pick where the app speaks, and make, test and measure what the app hears and says.") { pick, clear, check, muteKey, playback, clips, testSpeech, measure, measureNames, measureLlm, lexiconGaps };
+        return new Command(Name, "Pick or forget the push-to-talk buttons, set up the chat's mute key, pick where the app plays, and measure what the app hears and answers.") { pick, clear, check, muteKey, playback, measure, measureNames, measureLlm };
     }
 
     /// <summary>
@@ -277,7 +237,7 @@ internal static class VoiceCommand
             return 1;
         }
 
-        output.WriteLine($"The app speaks on {name}. It takes effect at once, in the app and in \"voice test-speech\".");
+        output.WriteLine($"The app plays on {name}. It takes effect at once.");
         return 0;
     }
 
@@ -370,31 +330,27 @@ internal static class VoiceCommand
     }
 
     /// <summary>Runs <see cref="VoiceMeasure"/> on the published DLLs and the player's models. Exits as it does, or 1 for a clip it can't read.</summary>
-    private static int Measure(string? clipFile, string? model, string? voiceFolder, TimeSpan idle, int repeats)
+    private static int Measure(string clipFile, string? model, TimeSpan idle, int repeats)
     {
-        float[]? clip = null;
-        if (clipFile is not null)
+        float[]? clip;
+        try
         {
-            try
-            {
-                clip = ClipFiles.ReadWave(File.ReadAllBytes(Path.GetFullPath(clipFile)), VoiceMeasure.SpeechRate);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                Console.Out.WriteLine($"The clip can't be read: {e.GetType().Name}.");
-                return 1;
-            }
+            clip = ClipFiles.ReadWave(File.ReadAllBytes(Path.GetFullPath(clipFile)), VoiceMeasure.SpeechRate);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Out.WriteLine($"The clip can't be read: {e.GetType().Name}.");
+            return 1;
+        }
 
-            if (clip is null)
-            {
-                Console.Out.WriteLine("The clip is not a 16 kHz mono 16-bit WAV file.");
-                return 1;
-            }
+        if (clip is null)
+        {
+            Console.Out.WriteLine("The clip is not a 16 kHz mono 16-bit WAV file.");
+            return 1;
         }
 
         var speech = new WhisperLoader(AppContext.BaseDirectory, model is null ? Path.Combine(AppFolder.Path, SpeechFiles.Model.Name) : Path.GetFullPath(model));
-        var voice = voiceFolder is null ? Voice() : new SherpaLoader(AppContext.BaseDirectory, Path.GetFullPath(voiceFolder));
-        return new VoiceMeasure(speech, voice, new CurrentProcessGauge(), TimeProvider.System, Thread.Sleep, Console.Out).Run(clip, idle, repeats);
+        return new VoiceMeasure(speech, new CurrentProcessGauge(), TimeProvider.System, Thread.Sleep, Console.Out).Run(clip, idle, repeats);
     }
 
     /// <summary>
@@ -402,17 +358,11 @@ internal static class VoiceCommand
     /// A universe's file or a ledger that can't be read offers no names, with a note. Exits as it does, or 1 for a
     /// folder of clips it refuses.
     /// </summary>
-    private static async Task<int> MeasureNamesAsync(string? clipsFolder, int perSource, string? model, string? voiceFolder, CancellationToken cancellation)
+    private static async Task<int> MeasureNamesAsync(string clipsFolder, string? model, CancellationToken cancellation)
     {
-        IReadOnlyList<HearingClip> own = [];
-        if (clipsFolder is not null)
+        if (NameHearing.ReadOwn(clipsFolder, Console.Out) is not { } own)
         {
-            if (NameHearing.ReadOwn(clipsFolder, Console.Out) is not { } read)
-            {
-                return 1;
-            }
-
-            own = read;
+            return 1;
         }
 
         // Read as the app reads them for its prompt (PromptNameFiles), so that the measure builds the same prompt.
@@ -438,92 +388,8 @@ internal static class VoiceCommand
         }
 
         var speech = new WhisperLoader(AppContext.BaseDirectory, model is null ? Path.Combine(AppFolder.Path, SpeechFiles.Model.Name) : Path.GetFullPath(model));
-        var voice = voiceFolder is null ? Voice() : new SherpaLoader(AppContext.BaseDirectory, Path.GetFullPath(voiceFolder));
-        return new NameHearing(speech.LoadTrial, voice, TimeProvider.System, Console.Out).Run(NameSets.Gather(ships, stores, records), own, perSource, cancellation);
+        return new NameHearing(speech.LoadTrial, TimeProvider.System, Console.Out).Run(NameSets.Gather(ships, stores, records), own, cancellation);
     }
-
-    /// <summary>The made-up answer <c>test-speech</c> speaks: figures, a ship, a stop and the game's own words.</summary>
-    internal const string TestAnswer = "Mining made 41,000 aUEC this month in 2.5 hours, 16,400 an hour, your 3rd best month. The Cutlass Black used 12% of its hydrogen from Everus Harbor to Lorville.";
-
-    /// <summary>
-    /// Makes every clip whose file is missing or whose words or voice changed, and keeps the rest. Exits 0 when the
-    /// clips are made, and 1 when the voice can't be loaded or a file can't be written.
-    /// </summary>
-    internal static int MakeClips(ISynthesisLoader loader, ClipFiles files, TextWriter output)
-    {
-        ISpeechSynthesis voice;
-        try
-        {
-            voice = loader.Load();
-        }
-        catch (SpeechLoadException e)
-        {
-            output.WriteLine($"The voice can't be loaded: {e.Message}.");
-            return 1;
-        }
-
-        using (voice)
-        {
-            try
-            {
-                var made = files.Make(voice);
-                output.WriteLine($"{made} clips made, {ClipTable.All.Count - made} kept.");
-                return 0;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                output.WriteLine($"The clips can't be written: {e.GetType().Name}.");
-                return 1;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Plays the clip "Say again.", then speaks <paramref name="text"/>, or <see cref="TestAnswer"/> without one,
-    /// through the speaker as the background app does, and says which parts are missing. Exits 0 when both could play,
-    /// and 1 when one could not.
-    /// </summary>
-    internal static int TestSpeech(Speaker speaker, TextWriter output, string? text = null)
-    {
-        speaker.Start();
-        speaker.Say(new ClipSaying(ClipTable.SayAgain));
-        speaker.Say(new TextSaying(string.IsNullOrWhiteSpace(text) ? TestAnswer : text));
-        var quiet = speaker.WaitUntilQuiet(TimeSpan.FromSeconds(60));
-        speaker.Dispose();
-        if (speaker.ClipsMissing)
-        {
-            output.WriteLine("Clips are missing, so a system sound stood in: make them with \"mags voice clips\".");
-        }
-
-        if (speaker.VoiceMissing)
-        {
-            output.WriteLine($"The voice is missing, so the answer was not spoken: place Kokoro's files in \"{SynthesisFiles.FolderName}\" in the app's folder.");
-        }
-
-        if (!quiet)
-        {
-            output.WriteLine("The speech did not end within 60 seconds.");
-        }
-
-        return speaker.ClipsMissing || speaker.VoiceMissing || !quiet ? 1 : 0;
-    }
-
-    /// <summary>Makes the clips in the app's folder with the player's voice, as <c>voice clips</c> does.</summary>
-    internal static int MakeClipsNow() => MakeClips(Voice(), Clips(), Console.Out);
-
-    /// <summary>Plays the test speech on the PC's speakers, as <c>voice test-speech</c> does, with the text given or the made-up answer.</summary>
-    internal static int TestSpeechNow(string? text = null)
-    {
-        using var log = ConsoleSession.Log(Console.Error);
-        var speakers = new WasapiSpeakers(log);
-        speakers.Use(ConsoleSession.Settings(log).Load().PlaybackDevice);
-        using var speaker = new Speaker(speakers, Voice(), Clips(), _ => NativeMethods.Play(SystemSound.Warning), TimeProvider.System, log);
-        return TestSpeech(speaker, Console.Out, text);
-    }
-
-    private static SherpaLoader Voice() => new(AppContext.BaseDirectory, Path.Combine(AppFolder.Path, SynthesisFiles.FolderName));
-
-    private static ClipFiles Clips() => new(Path.Combine(AppFolder.Path, ClipFiles.FolderName));
 
     /// <summary>
     /// Waits for one press and keeps it as the mode's button. Refuses the other mode's button and the chat's mute key,

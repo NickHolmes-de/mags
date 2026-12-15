@@ -29,7 +29,7 @@
       <TextBlock Classes="section" Text="WHERE MAGS SPEAKS" />
       <TextBlock TextWrapping="Wrap"
                  Classes="muted"
-                 Text="The clips and the speaking voice play on this device. Pick a virtual mixer's input, such as VoiceMeeter's, to let your voice chat hear Mags too." />
+                 Text="The clips play on this device. Pick a virtual mixer's input, such as VoiceMeeter's, to let your voice chat hear Mags too." />
       <ComboBox MinWidth="320"
                 ItemsSource="{Binding Playback.Devices}"
                 SelectedItem="{Binding Playback.Selected, Mode=TwoWay}"
@@ -49,26 +49,10 @@
       <TextBlock Classes="section" Text="THE CLIPS" />
       <TextBlock TextWrapping="Wrap"
                  Classes="muted"
-                 Text="Everything Mags says the same way each time, such as a callout, is a clip made once with the speaking voice, so that it plays at once." />
+                 Text="Everything Mags says the same way each time, such as a callout, is a clip, so that it plays at once. Everything else is shown in the overlay." />
       <TextBlock TextWrapping="Wrap"
                  IsVisible="{Binding ClipsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                  Text="{Binding ClipsText}" />
-      <!-- Neither button is a default button, so that a key meant for the game presses neither (GAME-20). -->
-      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !MakingClips}">
-        <Button Content="Make clips" Command="{Binding MakeClips}" IsEnabled="{Binding CanAct}" />
-        <Button Content="Test speech" Command="{Binding TestSpeech}" IsEnabled="{Binding CanAct}" IsVisible="{Binding !TestingSpeech}" />
-        <Button Content="Cancel" Command="{Binding Actions.Cancel}" IsVisible="{Binding TestingSpeech}" />
-      </StackPanel>
-      <StackPanel Spacing="8" IsVisible="{Binding MakingClips}">
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent}" />
-        <StackPanel Orientation="Horizontal">
-          <Button Content="Cancel" Command="{Binding Actions.Cancel}" />
-        </StackPanel>
-      </StackPanel>
-      <TextBlock TextWrapping="Wrap"
-                 Classes="muted"
-                 IsVisible="{Binding EndText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                 Text="{Binding EndText}" />
     </StackPanel>
     <!-- A setting's row: label on the left, switch on the right, a divider below. -->
     <StackPanel Spacing="16">

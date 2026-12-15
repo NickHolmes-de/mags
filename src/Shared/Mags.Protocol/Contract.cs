@@ -12,7 +12,7 @@ public static class Contract
     /// It is raised by each change to what crosses the pipe. It is here and not in the messages' hierarchies, since
     /// each hello's own <c>Version</c> would hide it there.
     /// </summary>
-    public const int ProtocolVersion = 39;
+    public const int ProtocolVersion = 40;
 
     /// <summary>
     /// The pipe's name, which the background app serves and the UI opens: the same in every Windows session

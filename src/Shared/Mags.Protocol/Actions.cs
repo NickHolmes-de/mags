@@ -22,12 +22,6 @@ public enum ActionKind
     /// <summary>The mute key held, so that the player hears whether the chat mutes.</summary>
     TestMuteKey,
 
-    /// <summary>The clips made with the speaking voice.</summary>
-    MakeClips,
-
-    /// <summary>The test speech spoken.</summary>
-    TestSpeech,
-
     /// <summary>The store of places updated, in a child process.</summary>
     UpdateGameData,
 
@@ -102,18 +96,6 @@ public enum ActionRefusal
     /// send, as the window's list of keys says.
     /// </summary>
     MuteKeyUnusable,
-
-    /// <summary>
-    /// The speaking voice is not loaded, so that the clips can't be made nor the test speech spoken with it: its files
-    /// are missing, it failed to load, or it is loading.
-    /// </summary>
-    VoiceNotLoaded,
-
-    /// <summary>
-    /// The silent mode is on: the test speech would make a sound, and the clips can't be made while it loads no speaking
-    /// voice (docs/voice.md "The Silent Mode").
-    /// </summary>
-    SilentMode,
 
     /// <summary>
     /// No game folder is found for the store of places' update: the game is not running, no folder is set in General or

@@ -32,10 +32,6 @@ public sealed class ContractFactions
         }
     }
 
-    /// <summary>The names of every faction the stores give, each once, for the voice's list of words (docs/voice-speaking.md "The Speaking Voice").</summary>
-    public IEnumerable<string> Names =>
-        _stores.SelectMany(store => store.Contracts.ById.Values).OfType<string>().Distinct(StringComparer.Ordinal);
-
     /// <summary>
     /// The faction of a contract: from the store of <paramref name="channel"/> first, then the others in their order, the
     /// first that knows the contract, by <paramref name="definitionId"/>, or without one by <paramref name="definition"/>

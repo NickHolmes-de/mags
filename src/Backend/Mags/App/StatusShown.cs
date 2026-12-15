@@ -54,12 +54,12 @@ internal static class StatusShown
     /// <param name="keyRefused">Whether the LLM refused the key at its last request.</param>
     /// <param name="offersTryAgain">Whether the tray offers "Try voice again".</param>
     /// <param name="silent">Whether the silent mode is on.</param>
-    public static AppMessage.VoiceState Voice(VoiceStatus status, bool silent, bool keySet, bool keyRefused, bool clipsMissing, bool voiceMissing, bool microphoneMissing, bool offersTryAgain)
+    public static AppMessage.VoiceState Voice(VoiceStatus status, bool silent, bool keySet, bool keyRefused, bool clipsMissing, bool microphoneMissing, bool offersTryAgain)
     {
         VoiceCondition condition = status switch
         {
             VoiceLoading => new VoiceCondition.Loading(),
-            VoiceReady => new VoiceCondition.Ready(!keySet ? AnswersOff.NoKey : keyRefused ? AnswersOff.KeyRefused : null, clipsMissing, voiceMissing, microphoneMissing, silent),
+            VoiceReady => new VoiceCondition.Ready(!keySet ? AnswersOff.NoKey : keyRefused ? AnswersOff.KeyRefused : null, clipsMissing, microphoneMissing, silent),
             NoButtonPicked => new VoiceCondition.NoButtonPicked(),
             ButtonsUnreadable => new VoiceCondition.ButtonsUnreadable(),
             ButtonDeviceMissing => new VoiceCondition.ButtonDeviceMissing(),

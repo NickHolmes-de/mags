@@ -27,10 +27,6 @@ internal sealed class AboutModel(string version, Func<string?> readNotices) : Pa
         new("Velopack", "The install and its updates", "MIT"),
         new("whisper.cpp and ggml", "Speech-to-text", "MIT"),
         new("OpenAI's Whisper model", "What speech-to-text knows of English", "MIT"),
-        new("sherpa-onnx", "The speaking voice's engine", "Apache-2.0"),
-        new("ONNX Runtime", "Running the voice's model", "MIT"),
-        new("Kokoro and its voices", "The speaking voice", "Apache-2.0"),
-        new("misaki's British lexicon", "How the voice says each word", "Apache-2.0"),
         new("SQLite", "The queries behind an answer", "Public domain"),
     ];
 
