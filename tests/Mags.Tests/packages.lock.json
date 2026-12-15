@@ -210,13 +210,13 @@
       "mags": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )",
-          "Mags.Game.GameLog": "[0.4.1, )",
-          "Mags.Game.Telemetry": "[0.4.1, )",
-          "Mags.GameData": "[0.4.1, )",
-          "Mags.Ledger": "[0.4.1, )",
-          "Mags.Places": "[0.4.1, )",
-          "Mags.Voice": "[0.4.1, )",
+          "Mags.Core": "[0.6.0, )",
+          "Mags.Game.GameLog": "[0.6.0, )",
+          "Mags.Game.Telemetry": "[0.6.0, )",
+          "Mags.GameData": "[0.6.0, )",
+          "Mags.Ledger": "[0.6.0, )",
+          "Mags.Places": "[0.6.0, )",
+          "Mags.Voice": "[0.6.0, )",
           "System.CommandLine": "[3.0.0, )",
           "Velopack": "[1.2.161, )"
         }
@@ -224,31 +224,31 @@
       "mags.core": {
         "type": "Project",
         "dependencies": {
-          "Mags.Protocol": "[0.4.1, )"
+          "Mags.Protocol": "[0.6.0, )"
         }
       },
       "mags.defaultbindings": {
         "type": "Project",
         "dependencies": {
-          "Mags.GameData": "[0.4.1, )"
+          "Mags.GameData": "[0.6.0, )"
         }
       },
       "mags.game.gamelog": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )"
+          "Mags.Core": "[0.6.0, )"
         }
       },
       "mags.game.telemetry": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )"
+          "Mags.Core": "[0.6.0, )"
         }
       },
       "mags.gamedata": {
         "type": "Project",
         "dependencies": {
-          "Mags.Places": "[0.4.1, )"
+          "Mags.Places": "[0.6.0, )"
         }
       },
       "mags.keys": {
@@ -257,13 +257,13 @@
       "mags.ledger": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )"
+          "Mags.Core": "[0.6.0, )"
         }
       },
       "mags.places": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )"
+          "Mags.Core": "[0.6.0, )"
         }
       },
       "mags.protocol": {
@@ -272,15 +272,15 @@
       "mags.store": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )"
+          "Mags.Core": "[0.6.0, )"
         }
       },
       "mags.voice": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.1, )",
-          "Mags.Keys": "[0.4.1, )",
-          "Mags.Store": "[0.4.1, )"
+          "Mags.Core": "[0.6.0, )",
+          "Mags.Keys": "[0.6.0, )",
+          "Mags.Store": "[0.6.0, )"
         }
       },
       "magsui": {
@@ -291,8 +291,8 @@
           "Avalonia.Skia": "[12.2.1, )",
           "Avalonia.Themes.Fluent": "[12.2.1, )",
           "Avalonia.Win32": "[12.2.1, )",
-          "Mags.Keys": "[0.4.1, )",
-          "Mags.Protocol": "[0.4.1, )"
+          "Mags.Keys": "[0.6.0, )",
+          "Mags.Protocol": "[0.6.0, )"
         }
       },
       "Avalonia": {

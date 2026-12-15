@@ -5,19 +5,19 @@
       "mags.core": {
         "type": "Project",
         "dependencies": {
-          "Mags.Protocol": "[0.4.0, )"
+          "Mags.Protocol": "[0.6.0, )"
         }
       },
       "mags.gamedata": {
         "type": "Project",
         "dependencies": {
-          "Mags.Places": "[0.4.0, )"
+          "Mags.Places": "[0.6.0, )"
         }
       },
       "mags.places": {
         "type": "Project",
         "dependencies": {
-          "Mags.Core": "[0.4.0, )"
+          "Mags.Core": "[0.6.0, )"
         }
       },
       "mags.protocol": {
