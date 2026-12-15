@@ -770,9 +770,8 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             },
             log);
 
-        // The overview's step follows what the downloads and the clips left in place. After the downloads voice is tried
-        // again, so that what they placed is taken up with no restart; after the clips the speaker checks them again, so
-        // that its note on the tray follows.
+        // The overview's step follows what the downloads left in place, and voice is tried again, so that what they placed
+        // is taken up with no restart.
         _windowActions.Ended += (kind, _) =>
         {
             switch (kind)
@@ -2066,10 +2065,10 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             _situation.Hydrogen(minutes.Time, minutes.Minutes);
         }
 
-        foreach (var clip in _callouts.Take(input))
+        foreach (var line in _callouts.Take(input))
         {
-            _log.Info($"The callout {clip} is due");
-            _speaker.Say(new LineSaying(clip, SpeechPriority.Callout, () => _callouts.StillDue(clip)));
+            _log.Info($"The callout {line} is due");
+            _speaker.Say(new LineSaying(line, SpeechPriority.Callout, () => _callouts.StillDue(line)));
         }
 
         // The overlay's readings follow the same input (docs/overlay.md "The Readings").
@@ -2253,7 +2252,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             line.Text);
 
         // Speaking is shown only where nothing more pressing is: a press listens over it, and a wait goes on through a
-        // clip spoken meanwhile, after which the speaking shows if it goes on.
+        // line spoken meanwhile, after which the speaking shows if it goes on.
         _speaking = true;
         if (_stage is VoicePanelStage.Idle)
         {

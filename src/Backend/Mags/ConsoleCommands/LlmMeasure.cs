@@ -678,7 +678,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         // dropped, so none is read.
         // The reasoning is read the same way, as the app reads the answer (Reasoning.At), with the label after it, but
         // from the last response whenever it called no tool, answered or not, since an answer that was all reasoning
-        // speaks nothing and ends with the "no answer" clip.
+        // speaks nothing and ends with the "no answer" line.
         // Both are read in what the markers held, as the app speaks only that, or in the whole text with none (SayMarks), so
         // that reasoning counted is reasoning inside a marker.
         var marked = responses.Count > 0 && responses[^1].StopReason != "tool_use" ? SayMarks.Read(responses[^1].Text()) : null;

@@ -20,7 +20,7 @@ namespace Mags.Voice.Llm;
 /// answer when its exchange ran no query, are the one exception, held by <c>followUps</c> and sent before the next
 /// question's words (DATA-31).
 /// </summary>
-/// <param name="say">Queues what the player hears: an answer's sentences and the clips.</param>
+/// <param name="say">Queues what the player hears: an answer's sentences and the fixed lines.</param>
 /// <param name="carryOut">
 /// Carries out the game's actions the LLM chose, as a matched utterance's commands are carried out: on the dispatcher,
 /// through <c>CommandRunner</c>, with its limit of three, the focus check and the confirmation of a destructive one.
@@ -306,8 +306,8 @@ public sealed class Answers(
         "Never break the fourth wall: never name the game, Star Citizen, an app, a tool, a patch, a model or being an AI, and never say a thing is or isn't in the game: say it is or isn't on your charts. ";
 
     /// <summary>
-    /// Runs one exchange for the player's words, speaking its answer or the clip that says why there is none, bounded by
-    /// 30 seconds from now, and returns how it ended.
+    /// Runs one exchange for the player's words, speaking its answer or the fixed line that says why there is none,
+    /// bounded by 30 seconds from now, and returns how it ended.
     /// </summary>
     public Task<ExchangeEnding> AskAsync(string words, CancellationToken cancellation = default) =>
         AskAsync(words, time.GetTimestamp(), cancellation);
@@ -542,7 +542,7 @@ public sealed class Answers(
                 results.Add(new ToolResultBlock(call.Checked.Id, json, refused));
             }
 
-            // The "command on its own" clip tells a speaker their command was not carried out with a question; a typed
+            // The "command on its own" line tells a speaker their command was not carried out with a question; a typed
             // question asked for none it could carry out, so it is not said.
             if (actions.Count > 0 && !onItsOwn && !typed)
             {
@@ -899,9 +899,9 @@ public sealed class Answers(
 
     /// <summary>
     /// The requests an exchange has sent so far, what it said and whether it ran a query, and, while the transcript is
-    /// written, what its line holds: the last request and its response, each request's counts and time, and the clips.
-    /// What it said is handed to the follow-ups alone, and only from an exchange that ran no query, so that nothing else of
-    /// the exchange outlives it (DATA-19, DATA-31).
+    /// written, what its line holds: the last request and its response, each request's counts and time, and the fixed
+    /// lines. What it said is handed to the follow-ups alone, and only from an exchange that ran no query, so that nothing
+    /// else of the exchange outlives it (DATA-19, DATA-31).
     /// </summary>
     private sealed class Sent
     {

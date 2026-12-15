@@ -17,13 +17,12 @@ internal interface IAppCommands
 
     /// <summary>
     /// Whether voice failed to load, is not being loaded now and no button is being picked, so that the menu offers "Try
-    /// voice again" (docs/voice.md "Loading Voice"). A clip missing is not offered it, since nothing in the app makes one.
+    /// voice again" (docs/voice.md "Loading Voice").
     /// </summary>
     bool OffersVoiceAgain { get; }
 
     /// <summary>
-    /// Loads voice again, with the settings read again, and has the speaker check its clips again,
-    /// after a failure the player has fixed or files placed meanwhile.
+    /// Loads voice again, with the settings read again, after a failure the player has fixed or files placed meanwhile.
     /// </summary>
     void TryVoiceAgain();
 

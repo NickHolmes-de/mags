@@ -33,7 +33,7 @@ namespace Mags.Voice.Commands;
 /// </param>
 public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Action<Action> post, TimeProvider time, AppLog log, Action<Unmatched, CancellationToken>? ask = null, Action<WholePhraseKind>? ownPhrase = null, Action<FixedPhrase>? commandSent = null, Action<string, CancellationToken>? askTyped = null) : IDisposable
 {
-    /// <summary>How long a destructive command waits for its confirmation, from the end of its question's clip.</summary>
+    /// <summary>How long a destructive command waits for its confirmation, from the end of its question's line.</summary>
     public static readonly TimeSpan ConfirmationTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
@@ -346,7 +346,7 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
 
     /// <summary>
     /// Asks for the confirmation of a destructive command, replacing one already waiting. Its time-out is set once the
-    /// question's clip is done with (<see cref="QuestionEnded"/>); until then only <see cref="QuestionWait"/> bounds it.
+    /// question's line is done with (<see cref="QuestionEnded"/>); until then only <see cref="QuestionWait"/> bounds it.
     /// </summary>
     private void Ask(FixedPhrase command)
     {
