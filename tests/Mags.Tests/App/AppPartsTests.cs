@@ -239,6 +239,24 @@ public sealed class AppPartsTests : IDisposable
         Assert.DoesNotContain("JsonException", _logText.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Load_AFileThatStillHoldsTheSilentModeAndThePlaybackDevice_ReadsTheRest_AndAnUpdateDropsThem()
+    {
+        Directory.CreateDirectory(_folder);
+        var path = Path.Combine(_folder, SettingsStore.FileName);
+        File.WriteAllText(path, """{ "startWithWindows": false, "silentMode": true, "playbackDevice": "{0.0.0.00000000}.{b}", "muteKey": "f14" }""");
+        var store = new SettingsStore(path, _log);
+
+        var settings = store.Load();
+        store.Update(current => current with { Debug = true });
+
+        Assert.False(settings.StartWithWindows);
+        Assert.Equal("f14", settings.MuteKey);
+        Assert.DoesNotContain("JsonException", _logText.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("silentMode", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.DoesNotContain("playbackDevice", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
     private sealed class RefusingRunKey : IRunKey
     {
         public string? Get(string name) => null;

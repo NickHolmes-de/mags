@@ -8,10 +8,10 @@ namespace Mags.Tests.MagsUI;
 public sealed class SettingsModelTests
 {
     private static readonly AppMessage.SetupState NotSeen = new(
-        Seen: false, GameTelemetry: false, VoiceFiles: true, PushToTalk: false, Speaking: false, AnthropicKey: true, GameData: false, Overlay: false);
+        Seen: false, GameTelemetry: false, VoiceFiles: true, PushToTalk: false, AnthropicKey: true, GameData: false, Overlay: false);
 
     private static readonly AppMessage.SetupState AllDone = new(
-        Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, Speaking: true, AnthropicKey: true, GameData: true, Overlay: true);
+        Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, AnthropicKey: true, GameData: true, Overlay: true);
 
     private readonly SettingsModel _model = new(new StatusModel(), new FakeKeyStore());
 
@@ -156,13 +156,13 @@ public sealed class SettingsModelTests
     }
 
     [Theory]
-    [InlineData(true, true, true, true, true, true, 0)]
-    [InlineData(false, true, true, true, true, true, 1)]
-    [InlineData(true, false, true, true, true, true, 1)]
-    [InlineData(false, false, false, false, false, false, 5)]
-    public void StepsLeft_CountsOnlyTheStepsThatCount(bool telemetry, bool voiceFiles, bool pushToTalk, bool speaking, bool key, bool gameData, int left)
+    [InlineData(true, true, true, true, true, 0)]
+    [InlineData(false, true, true, true, true, 1)]
+    [InlineData(true, false, true, true, true, 1)]
+    [InlineData(false, false, false, false, false, 5)]
+    public void StepsLeft_CountsOnlyTheStepsThatCount(bool telemetry, bool voiceFiles, bool pushToTalk, bool key, bool gameData, int left)
     {
-        var state = new AppMessage.SetupState(Seen: true, telemetry, voiceFiles, pushToTalk, speaking, key, gameData, Overlay: false);
+        var state = new AppMessage.SetupState(Seen: true, telemetry, voiceFiles, pushToTalk, key, gameData, Overlay: false);
 
         Assert.Equal(left, SettingUpModel.StepsLeft(state));
     }

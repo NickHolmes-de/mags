@@ -162,7 +162,7 @@ public sealed class TranscriptTests : IDisposable
         Assert.Null(line.Messages);
         Assert.Null(line.Model);
         Assert.Empty(line.Requests);
-        Assert.Equal([ClipTable.NoKey], line.Clips);
+        Assert.Equal([FixedLines.NoKey], line.Clips);
         Assert.Equal(ending.Text, line.Ending);
         Assert.DoesNotContain("\"messages\"", System.Text.Encoding.UTF8.GetString(TranscriptFile.Line(line)), StringComparison.Ordinal);
     }
@@ -192,7 +192,7 @@ public sealed class TranscriptTests : IDisposable
         var line = Assert.Single(_lines);
         Assert.Single(line.Requests);
         Assert.Equal(3, line.Messages!.Value.GetArrayLength());
-        Assert.Equal([ClipTable.NoAnswer], line.Clips);
+        Assert.Equal([FixedLines.NoAnswer], line.Clips);
         Assert.StartsWith("The exchange ended: a request failed", line.Ending, StringComparison.Ordinal);
     }
 

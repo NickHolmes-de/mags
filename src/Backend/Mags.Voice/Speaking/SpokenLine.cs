@@ -3,10 +3,10 @@ namespace Mags.Voice.Speaking;
 /// <summary>What a line the speaker starts is (docs/overlay.md "The Voice Panel").</summary>
 public enum SpokenKind
 {
-    /// <summary>A clip that answers the player, or one of the app's own phrases.</summary>
-    Clip,
+    /// <summary>A fixed line that answers the player, or one of the app's own phrases.</summary>
+    Fixed,
 
-    /// <summary>A callout's clip.</summary>
+    /// <summary>A callout's fixed line.</summary>
     Callout,
 
     /// <summary>A sentence of an answer.</summary>
@@ -17,7 +17,7 @@ public enum SpokenKind
 }
 
 /// <summary>
-/// A line as the speaker starts it: a clip's words, or a sentence of dynamic text as written. It is held in memory
+/// A line as the speaker starts it: a fixed line's words, or a sentence of dynamic text as written. It is held in memory
 /// only, and never logged (DATA-19).
 /// </summary>
 public sealed record SpokenLine(SpokenKind Kind, string Text)

@@ -23,7 +23,7 @@ public closed record VoicePanelStage
     /// </summary>
     public sealed record WaitingForAnswer : VoicePanelStage;
 
-    /// <summary>The speaker plays what it started, with no button held and no answer waited on.</summary>
+    /// <summary>The speaker shows what it started, with no button held and no answer waited on.</summary>
     public sealed record Speaking : VoicePanelStage;
 
     /// <summary>None of these: nothing is held, waited on or spoken.</summary>
@@ -57,16 +57,16 @@ public enum ConversationKind
     /// <summary>A command sent to the game, by its phrase.</summary>
     Sent,
 
-    /// <summary>A sentence of an answer, as it is spoken.</summary>
+    /// <summary>A sentence of an answer, as it is shown.</summary>
     Answer,
 
-    /// <summary>A clip's words, as it plays.</summary>
-    Clip,
+    /// <summary>A fixed line's words, as it is shown.</summary>
+    Fixed,
 
-    /// <summary>A callout's words, as it plays.</summary>
+    /// <summary>A callout's words, as it is shown.</summary>
     Callout,
 
-    /// <summary>A sentence of a debrief, as it is spoken.</summary>
+    /// <summary>A sentence of a debrief, as it is shown.</summary>
     Debrief,
 }
 

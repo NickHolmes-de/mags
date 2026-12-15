@@ -100,7 +100,7 @@ internal sealed class SettingsModel : INotifyPropertyChanged
     /// <summary>Key Bindings' Chat Mute Key, whose mute key the player picks, sends and tests.</summary>
     public VoiceChatModel VoiceChat { get; }
 
-    /// <summary>Audio, whose microphone, playback device and switches the player sets.</summary>
+    /// <summary>Audio, whose microphone and switches the player sets.</summary>
     public AudioModel Audio { get; }
 
     /// <summary>Anthropic Key, whose key the player keeps or removes in Credential Manager.</summary>
@@ -277,7 +277,6 @@ internal sealed class SettingsModel : INotifyPropertyChanged
 
         _settingUp.Show(state);
         StatusPage.ShowSetup(state);
-        Audio.ShowSetup(state);
         AnthropicKey.ShowSetup(state);
         if (state is { Seen: false })
         {

@@ -44,7 +44,7 @@ public enum MomentOutcome
 /// carrying the briefing an answer carries and the moment's fixed line, whose answer is a remark of Mags's or silence.
 /// The remark is spoken last in the speaker's queue with the exchange's token, and held as his last answer, unasked,
 /// once its first sentence is heard (DATA-31, #719). Silence is the fallback: with no key, past the bound, on a failure, a timeout, <c>[quiet]</c>, an
-/// empty answer or one too long, nothing is said and no clip plays, since nobody asked. The log names how it ended,
+/// empty answer or one too long, nothing is said and no fixed line is shown, since nobody asked. The log names how it ended,
 /// never the moment or a word (DATA-19).
 /// </summary>
 /// <param name="answers">Reads the briefing of the moment, as an answer's exchange reads it.</param>
@@ -113,7 +113,7 @@ public sealed class Moments(
     /// Runs the exchange of <paramref name="moment"/>, bounded by 30 seconds and ended by <paramref name="exchange"/>
     /// as a player's is, and queues its remark, if any. Returns how it ended, which it has logged.
     /// </summary>
-    /// <param name="stillDue">Asked by the speaker just before the remark plays, which is dropped when it says no; none plays it.</param>
+    /// <param name="stillDue">Asked by the speaker just before the remark is shown, which is dropped when it says no; none shows it.</param>
     public async Task<MomentOutcome> OpenAsync(Moment moment, Func<bool>? stillDue = null, CancellationToken exchange = default)
     {
         log.Info(OpenedLine);

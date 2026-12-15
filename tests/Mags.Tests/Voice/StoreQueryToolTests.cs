@@ -874,7 +874,7 @@ public sealed class StoreQueryToolTests : IDisposable
         await answers.AskAsync("what did I make, and eject", TestContext.Current.CancellationToken);
 
         Assert.Empty(carried);
-        Assert.Equal("command_on_its_own", Assert.IsType<ClipSaying>(said[0]).Clip);
+        Assert.Equal("command_on_its_own", Assert.IsType<LineSaying>(said[0]).Name);
         Assert.Equal("You made 50,000.", Assert.IsType<TextSaying>(said[^1]).Text);
         var result = llm.Requests[1].Messages[^1].Content.Select(b => b.Value).OfType<ToolResultBlock>().First();
         Assert.False(result.IsError);

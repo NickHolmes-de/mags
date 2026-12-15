@@ -195,7 +195,7 @@ public sealed class AnswersTests : IDisposable
 
         var ending = await _answers.AskAsync("what's your favourite ship to fly", TestContext.Current.CancellationToken);
 
-        Assert.Equal(ClipTable.NoAnswer, Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal(FixedLines.NoAnswer, Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Equal(ExchangeOutcome.NoText, ending.Outcome);
     }
 
@@ -222,7 +222,7 @@ public sealed class AnswersTests : IDisposable
         var ending = await _answers.AskAsync("what's your favourite ship to fly", TestContext.Current.CancellationToken);
 
         Assert.Empty(Texts());
-        Assert.Equal(ClipTable.NoAnswer, Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal(FixedLines.NoAnswer, Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Equal(ExchangeOutcome.NoText, ending.Outcome);
     }
 
@@ -235,7 +235,7 @@ public sealed class AnswersTests : IDisposable
         var ending = await _answers.AskAsync("what did mining make", TestContext.Current.CancellationToken);
 
         Assert.Empty(Texts());
-        Assert.Equal(ClipTable.NoAnswer, Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal(FixedLines.NoAnswer, Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Equal(ExchangeOutcome.NoText, ending.Outcome);
     }
 
@@ -306,7 +306,7 @@ public sealed class AnswersTests : IDisposable
 
         Assert.Single(_store.Calls);
         Assert.Equal(["Lorville is a city on Hurston, about 1,700 km away.", "It is 45 km from the pad."], Texts());
-        Assert.Empty(_said.OfType<ClipSaying>());
+        Assert.Empty(_said.OfType<LineSaying>());
     }
 
     [Fact]
@@ -343,7 +343,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("did I make 50,000 this month", TestContext.Current.CancellationToken);
 
         Assert.Equal(["Yes, you made 50,000 aUEC."], Texts());
-        Assert.Empty(_said.OfType<ClipSaying>());
+        Assert.Empty(_said.OfType<LineSaying>());
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public sealed class AnswersTests : IDisposable
         var ending = await _answers.AskAsync("what did mining make", TestContext.Current.CancellationToken);
 
         Assert.Equal(["Mining made 41,000 aUEC.", "That is about 25,000 an hour.", "Well done."], Texts());
-        Assert.Empty(_said.OfType<ClipSaying>());
+        Assert.Empty(_said.OfType<LineSaying>());
         Assert.Equal(new ExchangeEnding(ExchangeOutcome.Answered, 2, 3), ending);
         Assert.DoesNotContain("number check", _logText.ToString(), StringComparison.Ordinal);
     }
@@ -404,7 +404,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("how is my ledger", TestContext.Current.CancellationToken);
 
         Assert.Empty(Texts());
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Contains("The exchange ended: no text in the answer", _logText.ToString(), StringComparison.Ordinal);
     }
 
@@ -416,7 +416,7 @@ public sealed class AnswersTests : IDisposable
 
         await _answers.AskAsync("how is my ledger", TestContext.Current.CancellationToken);
 
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]
@@ -1095,7 +1095,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("what did I make", TestContext.Current.CancellationToken);
 
         Assert.Single(_llm.Requests);
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]
@@ -1105,7 +1105,7 @@ public sealed class AnswersTests : IDisposable
 
         await _answers.AskAsync("what did I make", TestContext.Current.CancellationToken);
 
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Contains("The exchange ended: it failed: FormatException", _logText.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("MARKER", _logText.ToString(), StringComparison.Ordinal);
     }
@@ -1133,7 +1133,7 @@ public sealed class AnswersTests : IDisposable
         _time.FireAll();
         await ask.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Contains("timed out", _logText.ToString(), StringComparison.Ordinal);
     }
 
@@ -1190,7 +1190,7 @@ public sealed class AnswersTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(26), _time.Dues[0]);
         _time.FireAll();
         await ask.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]
@@ -1202,7 +1202,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("what did I make", released, TestContext.Current.CancellationToken);
 
         Assert.Empty(_llm.Requests);
-        Assert.Equal("no_answer", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_answer", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Contains("No exchange was started, since its 30 seconds had passed", _logText.ToString(), StringComparison.Ordinal);
     }
 
@@ -1214,7 +1214,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("what did I make", TestContext.Current.CancellationToken);
 
         Assert.Empty(_llm.Requests);
-        Assert.Equal("no_key", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("no_key", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]
@@ -1231,7 +1231,7 @@ public sealed class AnswersTests : IDisposable
         await answers.AskAsync("what did I make", TestContext.Current.CancellationToken);
 
         Assert.Empty(_llm.Requests);
-        Assert.Equal("answers_paused", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("answers_paused", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]
@@ -1297,7 +1297,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("shoot everything", TestContext.Current.CancellationToken);
 
         Assert.Empty(_carried);
-        Assert.Equal("say_again", Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal("say_again", Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
         Assert.Contains("An action was refused: not one of the game's actions", _logText.ToString(), StringComparison.Ordinal);
     }
 
@@ -1310,7 +1310,7 @@ public sealed class AnswersTests : IDisposable
         await _answers.AskAsync("how is my ledger and eject", TestContext.Current.CancellationToken);
 
         Assert.Empty(_carried);
-        Assert.Equal("command_on_its_own", Assert.IsType<ClipSaying>(_said[0]).Clip);
+        Assert.Equal("command_on_its_own", Assert.IsType<LineSaying>(_said[0]).Name);
         Assert.Equal(["Mining made 41,000 aUEC."], Texts());
         var results = _llm.Requests[1].Messages[^1].Content.Select(b => b.Value).OfType<ToolResultBlock>().ToList();
         Assert.Contains(results, r => r.IsError && r.Text().Contains("not carried out", StringComparison.Ordinal));
@@ -1360,7 +1360,7 @@ public sealed class AnswersTests : IDisposable
         Assert.Equal(2, _llm.Requests[0].Messages[0].Content.Count);
         Assert.Empty(_carried);
         Assert.Equal(ExchangeOutcome.Answered, ending.Outcome);
-        Assert.Equal("command_on_its_own", Assert.IsType<ClipSaying>(_said[0]).Clip);
+        Assert.Equal("command_on_its_own", Assert.IsType<LineSaying>(_said[0]).Name);
         Assert.Contains("The action launch_decoys was not carried out, since the exchange called a query", _logText.ToString(), StringComparison.Ordinal);
     }
 
@@ -1399,7 +1399,7 @@ public sealed class AnswersTests : IDisposable
 
         Assert.Empty(_carried);
         Assert.Equal(ExchangeOutcome.Answered, ending.Outcome);
-        Assert.DoesNotContain(_said, said => said is ClipSaying { Clip: ClipTable.CommandOnItsOwn });
+        Assert.DoesNotContain(_said, said => said is LineSaying { Name: FixedLines.CommandOnItsOwn });
         var result = Assert.IsType<ToolResultBlock>(Assert.Single(_llm.Requests[1].Messages[^1].Content).Value);
         Assert.True(result.IsError);
         Assert.Contains(Answers.NotCarriedOutTyped, result.Text(), StringComparison.Ordinal);
@@ -1412,7 +1412,7 @@ public sealed class AnswersTests : IDisposable
 
         await _answers.AskTypedAsync("what did I make", TestContext.Current.CancellationToken);
 
-        Assert.Equal(ClipTable.NoKey, Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal(FixedLines.NoKey, Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]
@@ -1428,7 +1428,7 @@ public sealed class AnswersTests : IDisposable
         await answers.AskTypedAsync("what did I make", TestContext.Current.CancellationToken);
 
         Assert.Empty(_llm.Requests);
-        Assert.Equal(ClipTable.AnswersPaused, Assert.IsType<ClipSaying>(Assert.Single(_said)).Clip);
+        Assert.Equal(FixedLines.AnswersPaused, Assert.IsType<LineSaying>(Assert.Single(_said)).Name);
     }
 
     [Fact]

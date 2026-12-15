@@ -53,14 +53,6 @@ internal sealed record Settings
     public string MuteKey { get; init; } = "f13";
 
     /// <summary>
-    /// The ID of the playback device the app speaks on, as Windows gives it, picked with <c>voice output</c>
-    /// (docs/voice-speaking.md "Where the App Speaks"); null for Windows' default, and then not written, so that a file
-    /// from before the setting writes back unchanged.
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? PlaybackDevice { get; init; }
-
-    /// <summary>
     /// The ID of the microphone push-to-talk opens, as Windows gives it, picked on the Audio page
     /// (docs/voice-listening.md "The Audio"); null for Windows' communications default, and then not written.
     /// </summary>
@@ -113,13 +105,6 @@ internal sealed record Settings
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Overlay { get; init; }
-
-    /// <summary>
-    /// Whether the silent mode is on (docs/voice.md "The Silent Mode"): nothing plays, and what voice would say is shown
-    /// in the overlay. False, the default, is not written, so that a file from before the setting writes back unchanged.
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool SilentMode { get; init; }
 
     /// <summary>
     /// The overlay panels the player moved or switched off (docs/overlay.md "Placing a Panel"), one entry for each. Null,

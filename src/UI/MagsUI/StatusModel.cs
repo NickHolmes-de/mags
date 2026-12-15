@@ -6,8 +6,8 @@ namespace MagsUI;
 
 /// <summary>
 /// What the window shows, which it binds to with compiled bindings: the link's sentence, and the settings as the
-/// background app last sent them: the Callouts, Debriefs, Remarks, Silent Mode, Start with Windows and Overlay switches, and the game's folder with a note on
-/// why it is not used. The settings can be changed only while the app's state is known.
+/// background app last sent them: the Callouts, Debriefs, Remarks, Start with Windows and Overlay switches, and the game's
+/// folder with a note on why it is not used. The settings can be changed only while the app's state is known.
 /// </summary>
 internal sealed class StatusModel : INotifyPropertyChanged
 {
@@ -20,8 +20,8 @@ internal sealed class StatusModel : INotifyPropertyChanged
     /// <summary>What the note says when the folder dialog failed.</summary>
     public const string PickFailed = "The folder dialog could not be opened, so the folder was not changed.";
 
-    /// <summary>What the Silent Mode switch says while the overlay's switch is off.</summary>
-    public const string OverlayOffNote = "The overlay is off, so nothing Mags says is seen or heard. Switch it on in General.";
+    /// <summary>What the Audio page says while the overlay's switch is off.</summary>
+    public const string OverlayOffNote = "The overlay is off, so nothing Mags says is seen. Switch it on in General.";
 
     private string _status = new LinkState(new Reaching()).Text;
     private bool _linkDown;
@@ -31,7 +31,6 @@ internal sealed class StatusModel : INotifyPropertyChanged
     private bool _remarksOn;
     private bool _startWithWindows;
     private bool _overlay;
-    private bool _silentMode;
     private string? _gameFolder;
     private string _gameFolderNote = "";
     private string? _privateButton;
@@ -50,9 +49,6 @@ internal sealed class StatusModel : INotifyPropertyChanged
 
     /// <summary>Raised when the player flips the Remarks switch, with the state they asked for.</summary>
     public event Action<bool>? RemarksRequested;
-
-    /// <summary>Raised when the player flips the Silent Mode switch, with the state they asked for.</summary>
-    public event Action<bool>? SilentModeRequested;
 
     /// <summary>Raised when the player flips the Start with Windows switch, with the state they asked for.</summary>
     public event Action<bool>? StartWithWindowsRequested;
@@ -85,7 +81,13 @@ internal sealed class StatusModel : INotifyPropertyChanged
     public bool Known
     {
         get => _known;
-        private set => Set(ref _known, value, nameof(Known));
+        private set
+        {
+            if (Set(ref _known, value, nameof(Known)))
+            {
+                Raise(nameof(OverlayNote));
+            }
+        }
     }
 
     /// <summary>
@@ -130,25 +132,12 @@ internal sealed class StatusModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>The Silent Mode switch, as <see cref="CalloutsOn"/> is (docs/voice.md "The Silent Mode").</summary>
-    public bool SilentMode
-    {
-        get => _silentMode;
-        set
-        {
-            if (Set(ref _silentMode, value, nameof(SilentMode)))
-            {
-                Raise(nameof(SilentModeNote));
-                SilentModeRequested?.Invoke(value);
-            }
-        }
-    }
-
     /// <summary>
-    /// What the Silent Mode switch says while it is on: that nothing is seen either while the overlay is off; empty when
-    /// there is nothing to say.
+    /// What the Audio page says while the app's state is known and the overlay's switch is off: that nothing Mags says
+    /// is seen, since the overlay alone shows it (docs/voice.md "Shown in Place of Speech"); empty when there is nothing
+    /// to say.
     /// </summary>
-    public string SilentModeNote => _silentMode && !_overlay ? OverlayOffNote : "";
+    public string OverlayNote => _known && !_overlay ? OverlayOffNote : "";
 
     /// <summary>The Start with Windows switch, as <see cref="CalloutsOn"/> is.</summary>
     public bool StartWithWindows
@@ -171,7 +160,7 @@ internal sealed class StatusModel : INotifyPropertyChanged
         {
             if (Set(ref _overlay, value, nameof(Overlay)))
             {
-                Raise(nameof(SilentModeNote));
+                Raise(nameof(OverlayNote));
                 OverlayRequested?.Invoke(value);
             }
         }
@@ -230,7 +219,6 @@ internal sealed class StatusModel : INotifyPropertyChanged
         PutRemarksBack(state.Remarks);
         PutStartWithWindowsBack(state.StartWithWindows);
         PutOverlayBack(state.Overlay);
-        PutSilentModeBack(state.SilentMode);
 
         if (state.GameFolder != _gameFolder)
         {
@@ -272,16 +260,7 @@ internal sealed class StatusModel : INotifyPropertyChanged
     {
         if (Set(ref _overlay, on, nameof(Overlay)))
         {
-            Raise(nameof(SilentModeNote));
-        }
-    }
-
-    /// <summary>Puts the Silent Mode switch back, as <see cref="PutCalloutsBack"/> does.</summary>
-    public void PutSilentModeBack(bool on)
-    {
-        if (Set(ref _silentMode, on, nameof(SilentMode)))
-        {
-            Raise(nameof(SilentModeNote));
+            Raise(nameof(OverlayNote));
         }
     }
 

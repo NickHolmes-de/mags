@@ -657,7 +657,7 @@ internal sealed partial class LlmMeasure(ILlmClient client, IKeyStore keys, Time
         // A question is right with exactly its line's tools, so that ship_build beside a query, which may name a part, is wrong.
         var right = tools.Order(StringComparer.Ordinal).SequenceEqual(utterance.Expected.Distinct().Order(StringComparer.Ordinal), StringComparer.Ordinal);
         var answered = heard.Any(s => s is TextSaying);
-        var cut = heard.Any(s => s is ClipSaying { Clip: ClipTable.NoAnswer });
+        var cut = heard.Any(s => s is LineSaying { Name: FixedLines.NoAnswer });
         var texts = heard.Select(s => s.Value).OfType<TextSaying>().ToList();
 
         // The whole answer is checked once it is spoken, against what every query the store ran gave (docs/voice-llm-checking.md "Checking the Answer"), with

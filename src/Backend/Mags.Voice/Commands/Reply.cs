@@ -3,7 +3,7 @@ using Mags.Voice.Speaking;
 
 namespace Mags.Voice.Commands;
 
-/// <summary>Every command of the utterance was sent: the acknowledgement tone.</summary>
+/// <summary>Every command of the utterance was sent: nothing is shown, since the game's own response shows it.</summary>
 public sealed record Sent;
 
 /// <summary>Not understood, or a confirmation with nothing waiting: "Say again."</summary>
@@ -26,8 +26,8 @@ public sealed record OnlyFirstThree;
 
 /// <summary>A destructive command waits for its confirmation: its question, such as "Eject? Say confirm."</summary>
 /// <param name="Ended">
-/// Told once the question's clip is done with, as <see cref="ClipSaying.Ended"/> is, so that the confirmation's
-/// time-out runs from the clip's end; null when nothing waits on it.
+/// Told once the question's line is done with, as <see cref="LineSaying.Ended"/> is, so that the confirmation's
+/// time-out runs from the end of its line's reading time; null when nothing waits on it.
 /// </param>
 public sealed record Question(FixedPhrase Command, Action<bool>? Ended = null);
 
@@ -35,25 +35,25 @@ public sealed record Question(FixedPhrase Command, Action<bool>? Ended = null);
 public sealed record Cancelled;
 
 /// <summary>
-/// What the player hears back for an utterance (docs/voice-callouts.md "What the Player Hears"): a case of its own for
-/// each reply, so that a new one is a compile error until it has a clip, and only a question names a command.
+/// What the player is shown back for an utterance (docs/voice-callouts.md "What the Player Is Shown"): a case of its own
+/// for each reply, so that a new one is a compile error until it has a line, and only a question names a command.
 /// </summary>
 public union Reply(Sent, SayAgain, NoFocus, NotBound, GameRefused, NoGame, OnlyFirstThree, Question, Cancelled)
 {
     /// <summary>
-    /// The name of the clip it plays (docs/voice-speaking.md "The Clips"), which the log may name: <c>say_again</c>, or
-    /// a question's <c>confirm_eject</c>; the tone for a command sent.
+    /// The name of the fixed line it shows (docs/voice.md "The Fixed Lines"), which the log may name: <c>say_again</c>,
+    /// or a question's <c>confirm_eject</c>; null for a command sent, which shows nothing.
     /// </summary>
-    public string Clip => this switch
+    public string? Line => this switch
     {
-        Sent => ClipTable.ToneName,
-        SayAgain => ClipTable.SayAgain,
-        NoFocus => ClipTable.NoFocus,
-        NotBound => ClipTable.NotBound,
-        GameRefused => ClipTable.Refused,
-        NoGame => ClipTable.NoGame,
-        OnlyFirstThree => ClipTable.OnlyFirstThree,
-        Question question => ClipTable.Question(question.Command),
-        Cancelled => ClipTable.Cancelled,
+        Sent => null,
+        SayAgain => FixedLines.SayAgain,
+        NoFocus => FixedLines.NoFocus,
+        NotBound => FixedLines.NotBound,
+        GameRefused => FixedLines.Refused,
+        NoGame => FixedLines.NoGame,
+        OnlyFirstThree => FixedLines.OnlyFirstThree,
+        Question question => FixedLines.Question(question.Command),
+        Cancelled => FixedLines.Cancelled,
     };
 }

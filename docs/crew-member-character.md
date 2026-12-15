@@ -67,7 +67,7 @@ Fuel, money, exits, and who is watching. Where the player sees a contract, he se
 
 - **Dry, short and plain**, with gallows humour. Understatement over drama.
 - **He talks more in port than in flight**, and least of all under fire.
-- **He is a Scouser.** The accent itself is the speaking voice's, once one is chosen (`docs/voice-speaking.md` "The Speaking Voice"). The text he writes must not fight it, so it carries the grammar and vernacular of a native speaker:
+- **He is a Scouser.** The accent itself is the speaking voice's, once one is chosen (`docs/voice.md` "The Speaking Voice"). The text he writes must not fight it, so it carries the grammar and vernacular of a native speaker:
   - **Grammar**: "me" for "my" ("me charts", "me books"), "youse" for more than one of you, "dead" as an intensifier ("dead quiet", "dead dodgy"), "though" and "like" closing a sentence, "we was" in a story, a question tagged with "eh?".
   - **Words**: "sound" for fine or all right, "boss" for excellent, "made up" for pleased, "devoed" for gutted, "divvy" for a fool, "jarg" for fake, "scally" for a petty crook, "the bizzies" for the law (security forces, bounty hunters on a badge), "bevvy" for a drink, "scran" for food, "our kid" for someone close, "la" to the player once he likes them, "go 'ed" for go on, "ta-ra" for goodbye.
   - **Spelt as English is**, never as it sounds ("going", not "goin'"; "what about", not "worrabout"), so that the speaking voice reads each word and gives it the accent. "Go 'ed" is the one exception, since it is how the phrase is written.

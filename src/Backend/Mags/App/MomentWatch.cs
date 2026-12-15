@@ -36,10 +36,9 @@ internal sealed record MomentNow(
 /// Never Speaks").
 /// </summary>
 /// <param name="Held">A push-to-talk button held.</param>
-/// <param name="AnswerBusy">An answer, a clip or the tone queued or playing.</param>
-/// <param name="DebriefBusy">A debrief due, waiting or playing.</param>
-/// <param name="CalloutBusy">A callout waiting or playing.</param>
-/// <param name="Silent">The silent mode on.</param>
+/// <param name="AnswerBusy">An answer or a fixed line queued or shown.</param>
+/// <param name="DebriefBusy">A debrief due, waiting or shown.</param>
+/// <param name="CalloutBusy">A callout waiting or shown.</param>
 /// <param name="HasVoice">A voice that speaks stands behind the speaker's seam.</param>
 /// <param name="KeySet">The LLM's key set.</param>
 /// <param name="Wanted">The Remarks switch on and no mute (<see cref="RemarkSwitch.Wanted"/>).</param>
@@ -48,7 +47,6 @@ internal sealed record MomentGate(
     bool AnswerBusy = false,
     bool DebriefBusy = false,
     bool CalloutBusy = false,
-    bool Silent = false,
     bool HasVoice = true,
     bool KeySet = true,
     bool Wanted = true);
@@ -86,17 +84,14 @@ internal enum MomentRule
     /// <summary>A push-to-talk button held.</summary>
     Held,
 
-    /// <summary>An exchange of the player's in flight, its answer queued or playing, or one ended in the last 2 minutes.</summary>
+    /// <summary>An exchange of the player's in flight, its answer queued or shown, or one ended in the last 2 minutes.</summary>
     Exchange,
 
-    /// <summary>A debrief due, waiting or playing.</summary>
+    /// <summary>A debrief due, waiting or shown.</summary>
     Debrief,
 
-    /// <summary>A callout waiting or playing.</summary>
+    /// <summary>A callout waiting or shown.</summary>
     Callout,
-
-    /// <summary>The silent mode.</summary>
-    Silent,
 
     /// <summary>No voice that speaks.</summary>
     NoVoice,
@@ -376,7 +371,6 @@ internal sealed class MomentWatch(Func<MomentGate> gate)
             _ when _exchangesInFlight > 0 || held.AnswerBusy || now - _exchangeEnded < AfterExchange => MomentRule.Exchange,
             { DebriefBusy: true } => MomentRule.Debrief,
             { CalloutBusy: true } => MomentRule.Callout,
-            { Silent: true } => MomentRule.Silent,
             { HasVoice: false } => MomentRule.NoVoice,
             { KeySet: false } => MomentRule.NoKey,
             { Wanted: false } => MomentRule.Switch,
@@ -413,7 +407,6 @@ internal sealed class MomentWatch(Func<MomentGate> gate)
         MomentRule.Exchange => "an exchange of the player's is under way or just ended",
         MomentRule.Debrief => "a debrief is due",
         MomentRule.Callout => "a callout waits",
-        MomentRule.Silent => "the silent mode is on",
         MomentRule.NoVoice => "no voice speaks",
         MomentRule.NoKey => "no key is set",
         MomentRule.Switch => "the remarks are off or muted",

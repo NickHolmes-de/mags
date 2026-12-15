@@ -178,7 +178,7 @@ public sealed class BackgroundLinkTests : IDisposable
     [Fact]
     public async Task RunAsync_AppSendsTheSetupAndAPage_RaisesEach()
     {
-        var state = new AppMessage.SetupState(Seen: false, GameTelemetry: false, VoiceFiles: true, PushToTalk: false, Speaking: false, AnthropicKey: false, GameData: false, Overlay: false);
+        var state = new AppMessage.SetupState(Seen: false, GameTelemetry: false, VoiceFiles: true, PushToTalk: false, AnthropicKey: false, GameData: false, Overlay: false);
         var stream = new MemoryStream();
         await PipeFraming.WriteAsync(stream, state, TestContext.Current.CancellationToken);
         await PipeFraming.WriteAsync(stream, new AppMessage.ShowPage(SettingsPage.KeyBindings, KeySection.PushToTalk), TestContext.Current.CancellationToken);

@@ -86,10 +86,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private readonly PushToTalk _pushToTalk;
     private readonly SettingsChatMute _mute;
 
-    // The playback device, told the settings' each time voice loads, as the mute key is.
-    private readonly IAudioOutput _output;
-
-    // The microphone push-to-talk opens, told the settings' pick as the playback device is.
+    // The microphone push-to-talk opens, told the settings' pick each time voice loads, as the mute key is.
     private readonly IMicrophone _microphone;
     private readonly TelemetryActions _actions;
 
@@ -175,7 +172,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private readonly ActionRunner _windowActions;
     private readonly ButtonPicks _buttonPicks;
     private readonly MuteKeySetup _muteKeySetup;
-    private readonly DeviceSetting _playbackChoice;
     private readonly DeviceSetting _microphoneChoice;
     private readonly GameDataUpdate _gameDataUpdate;
     private readonly PhraseList _phraseList;
@@ -232,7 +228,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     // it is not idle, so that a wait or a press already under way shows.
     private VoicePanelStage _stage = new VoicePanelStage.Idle();
 
-    // On the dispatcher: whether the speaker plays what it started, from a line it started until it says it finished.
+    // On the dispatcher: whether the speaker shows what it started, from a line it started until it says it finished.
     private bool _speaking;
 
     // The setup's state as last sent to the UI, on the dispatcher, so that it is sent once at each change, and what it
@@ -507,18 +503,9 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
         // Voice: the mute key and the commands are checked against the player's bindings, from the game's folder while
         // it runs and the defaults while it does not. What a clip said is carried out on the dispatcher; the unmatched
-        // text is not understood until #142 hands it to the LLM. What the player hears goes through the speaker's one
+        // text is not understood until #142 hands it to the LLM. What the player is shown goes through the speaker's one
         // queue, which a press silences.
-        _output = voice.Output;
-        _output.Use(settings.PlaybackDevice);
-        _speaker = new Speaker(
-            voice.Output,
-            voice.Voice,
-            new ClipFiles(Path.Combine(folder, ClipFiles.FolderName)),
-            clip => voice.Sound(SystemSounds.StandIn(clip)),
-            TimeProvider.System,
-            log);
-        _speaker.NotesChanged += PostTooltip;
+        _speaker = new Speaker(voice.Voice, TimeProvider.System, log);
         _speaker.Started += line => PostUnlessStopped(() => Spoken(line));
         _speaker.Finished += () => PostUnlessStopped(SpeakerQuiet);
 
@@ -620,7 +607,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             AnswerBusy: _speaker.Busy(SpeechPriority.Answer),
             DebriefBusy: _debriefs.Busy || _speaker.Busy(SpeechPriority.Debrief),
             CalloutBusy: _speaker.Busy(SpeechPriority.Callout),
-            Silent: _settings.SilentMode,
             HasVoice: _speaker.HasVoice,
             KeySet: _llm.HasKey(),
             Wanted: RemarksWanted));
@@ -744,7 +730,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             voice.Wait ?? ((time, token) => Task.Delay(time, token)),
             message => _pipe?.Send(message),
             log);
-        _playbackChoice = new DeviceSetting(DeviceKind.Playback, store, voice.Devices ?? AudioDevices.Playback, message => _pipe?.Send(message), log);
         _microphoneChoice = new DeviceSetting(DeviceKind.Microphone, store, voice.Microphones ?? AudioDevices.Microphones, message => _pipe?.Send(message), log);
         _microphone.PickedMissingChanged += () => PostUnlessStopped(() =>
         {
@@ -966,9 +951,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
                     new WasapiMicrophone(log),
                     new WindowsGameKeyboard(),
                     new WhisperLoader(AppContext.BaseDirectory, Path.Combine(AppFolder.Path, SpeechFiles.Model.Name)),
-                    NativeMethods.Play,
                     new CredentialKeyStore(),
-                    new WasapiSpeakers(log),
                     SilentVoice.Instance,
                     new MessagesClient()),
                 Contract.PipeName,
@@ -1107,35 +1090,9 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
     /// <summary>
     /// On the dispatcher: tries voice again, as "Try voice again" and the end of the Voice Files page's downloads ask:
-    /// the speaker checks its clips again, off the dispatcher, and push-to-talk is loaded again
-    /// with the settings read again (docs/voice.md "Loading Voice").
+    /// push-to-talk is loaded again with the settings read again (docs/voice.md "Loading Voice").
     /// </summary>
-    private void TryVoiceNow()
-    {
-        CheckSpeakerAgain();
-        LoadVoice();
-    }
-
-    /// <summary>The speaker checks its clips again, off the dispatcher.</summary>
-    private void CheckSpeakerAgain() =>
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                // Under the gate, so that a check the shutdown's release overtakes starts no load.
-                lock (_voiceGate)
-                {
-                    if (!_voiceReleased)
-                    {
-                        _speaker.CheckAgain();
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                _log.Error("Checking the speaker's files again failed", e);
-            }
-        }, CancellationToken.None);
+    private void TryVoiceNow() => LoadVoice();
 
     /// <inheritdoc/>
     public bool CalloutsOn => _settings.Callouts;
@@ -1233,7 +1190,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             return;
         }
 
-        var state = StatusShown.Voice(_pushToTalk.Status, _settings.SilentMode, _answerKeySet, _llm.KeyRefused, _speaker.ClipsMissing, _microphone.PickedMissing, OffersVoiceAgain);
+        var state = StatusShown.Voice(_pushToTalk.Status, _answerKeySet, _llm.KeyRefused, _microphone.PickedMissing, OffersVoiceAgain);
         if (state == _voiceSent)
         {
             return;
@@ -1312,8 +1269,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     });
 
     /// <summary>
-    /// On the dispatcher: sends a connected window the playback devices or the microphones, each with the one picked,
-    /// when they changed. Listing them asks Windows' audio service, so it is done only as a window connects and as the
+    /// On the dispatcher: sends a connected window the microphones, with the one picked, when they changed. Listing them asks Windows' audio service, so it is done only as a window connects and as the
     /// device picked changes, never at each send of the settings.
     /// </summary>
     private void SendDevices(DeviceSetting choice)
@@ -1321,19 +1277,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         if (_uiConnected)
         {
             choice.SendDevices(_settings);
-        }
-    }
-
-    /// <summary>
-    /// On the dispatcher: keeps the playback device the Audio page picked, when it is connected, or Windows' default
-    /// for null, and speaks on it from the next thing said.
-    /// </summary>
-    private void SetPlaybackDevice(string? id)
-    {
-        if (_playbackChoice.Set(id, _settings) is { } changed)
-        {
-            _settings = changed;
-            _output.Use(changed.PlaybackDevice);
         }
     }
 
@@ -1370,7 +1313,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private AppMessage.SettingsState SettingsShown()
     {
         var (privateButton, sharedButton) = _buttonPicks.Names(_settings.Buttons);
-        return new(_settings.Callouts, _settings.Debriefs, _startsWithWindows, _settings.GameFolder, _gameFolderProblem, privateButton, sharedButton, _overlayOn, _settings.SilentMode, _settings.Remarks);
+        return new(_settings.Callouts, _settings.Debriefs, _startsWithWindows, _settings.GameFolder, _gameFolderProblem, privateButton, sharedButton, _overlayOn, _settings.Remarks);
     }
 
     /// <summary>
@@ -1523,26 +1466,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         else
         {
             _log.Warning("The remarks' setting was not kept, since the settings can't be written");
-        }
-
-        SendSettings();
-    }
-
-    /// <summary>
-    /// On the dispatcher: switches the silent mode as the Audio page asks (docs/voice.md "The Silent Mode"), writes it,
-    /// and sends the window what was written, even when nothing was. The speaker takes it from the next saying.
-    /// </summary>
-    private void SetSilentMode(bool on)
-    {
-        if (_store.Update(settings => settings with { SilentMode = on }) is { } changed)
-        {
-            _settings = changed;
-            _speaker.SetSilent(on);
-            ShowTooltip();
-        }
-        else
-        {
-            _log.Warning("The silent mode's setting was not kept, since the settings can't be written");
         }
 
         SendSettings();
@@ -1821,12 +1744,10 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _telemetrySent = null;
         _voiceSent = null;
         _muteKeySetup.Connected();
-        _playbackChoice.Connected();
         _microphoneChoice.Connected();
         _phraseList.Connected();
         _overlayHotkey.Connected();
         SendSettings();
-        SendDevices(_playbackChoice);
         SendDevices(_microphoneChoice);
         SendAppState();
         SendSetupState();
@@ -1942,9 +1863,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             UiMessage.SetDebriefs { On: var on } => () => SetDebriefs(_ => on),
             UiMessage.SetRemarks { On: var on } when on == _settings.Remarks => SendSettings,
             UiMessage.SetRemarks { On: var on } => () => SetRemarks(_ => on),
-            UiMessage.SetSilentMode { On: var on } when on == _settings.SilentMode => SendSettings,
-            UiMessage.SetSilentMode { On: var on } => () => SetSilentMode(on),
-            UiMessage.SetPlaybackDevice { Id: var id } => () => SetPlaybackDevice(id),
             UiMessage.SetMicrophone { Id: var id } => () => SetMicrophone(id),
             UiMessage.KeyChanged { Service: var service } => () => KeyChanged(service),
             UiMessage.UpdateGameData => _gameDataUpdate.Start,
@@ -2057,20 +1975,24 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     private static string Version() => BuildVersion.Informational;
 
     /// <summary>
-    /// Plays what the player hears for an utterance (docs/voice-callouts.md "What the Player Hears"): the tone for a
-    /// command sent, and the reply's clip for the rest, through the speaker's queue, which stands a system sound in for
-    /// a clip that is missing.
+    /// Shows what the player is shown for an utterance (docs/voice-callouts.md "What the Player Is Shown"), through the
+    /// speaker's queue: the reply's line, and nothing for a command sent.
     /// </summary>
-    private void Reply(Reply reply) =>
-        _speaker.Say(reply.Value is Sent ? new ToneSaying() : new ClipSaying(reply.Clip, Ended: reply.Value is Question question ? question.Ended : null));
+    private void Reply(Reply reply)
+    {
+        if (reply.Line is { } line)
+        {
+            _speaker.Say(new LineSaying(line, Ended: reply.Value is Question question ? question.Ended : null));
+        }
+    }
 
     /// <summary>
-    /// A press that came to nothing: "Too long." for a clip cut at 15 seconds, and "Can't mute the chat." for a refused
-    /// mute (docs/voice-callouts.md "What the Player Hears"). The button is still held, so the speaker plays it at the
+    /// A press that came to nothing: "Too long." for a recording cut at 15 seconds, and "Can't mute the chat." for a refused
+    /// mute (docs/voice-callouts.md "What the Player Is Shown"). The button is still held, so the speaker shows it at the
     /// release.
     /// </summary>
     private void Dropped(PressDropped why) =>
-        _speaker.Say(new ClipSaying(why == PressDropped.TooLong ? ClipTable.TooLong : ClipTable.CantMute));
+        _speaker.Say(new LineSaying(why == PressDropped.TooLong ? FixedLines.TooLong : FixedLines.CantMute));
 
     /// <summary>
     /// One line of <c>Game.log</c>, on the dispatcher, matched once: the recorder's input goes to the recorder, the
@@ -2136,7 +2058,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         _moments.Take(input);
     }
 
-    /// <summary>Feeds the callouts' rules, and queues each callout due, checked again before it plays.</summary>
+    /// <summary>Feeds the callouts' rules, and queues each callout due, checked again before it is shown.</summary>
     private void Callout(CalloutInput input)
     {
         // The situation's fuel low follows the same minutes as the callouts.
@@ -2148,7 +2070,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         foreach (var clip in _callouts.Take(input))
         {
             _log.Info($"The callout {clip} is due");
-            _speaker.Say(new ClipSaying(clip, SpeechPriority.Callout, () => _callouts.StillDue(clip)));
+            _speaker.Say(new LineSaying(clip, SpeechPriority.Callout, () => _callouts.StillDue(clip)));
         }
 
         // The overlay's readings follow the same input (docs/overlay.md "The Readings").
@@ -2179,7 +2101,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
     /// <summary>
     /// On the dispatcher: one input to the moments' watch. A moment opened runs its exchange off the dispatcher, with a
-    /// token that ends as a player's exchange does, and is checked again before its remark plays; one dropped is logged
+    /// token that ends as a player's exchange does, and is checked again before its remark is shown; one dropped is logged
     /// with the rule that dropped it, never which (DATA-19).
     /// </summary>
     private void TakeMoment(MomentInput input)
@@ -2198,7 +2120,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     }
 
     /// <summary>
-    /// Whether a remark is still to be played, asked on the speaker's thread just before it plays: in the universe and
+    /// Whether a remark is still to be shown, asked on the speaker's thread just before it is shown: in the universe and
     /// not in trouble at the last tick, and the remarks switched on and not muted (docs/voice-callouts.md "When He Never
     /// Speaks"). The settings are volatile and the mute is read under the callouts' lock, so that the speaker's thread
     /// sees a change at once.
@@ -2294,7 +2216,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     }
 
     /// <summary>
-    /// The stage once nothing more pressing is shown: speaking while the speaker still plays what it started, so that
+    /// The stage once nothing more pressing is shown: speaking while the speaker still shows what it started, so that
     /// the panel fades only once the speech has ended, and idle otherwise.
     /// </summary>
     private VoicePanelStage RestStage() => _speaking ? new VoicePanelStage.Speaking() : new VoicePanelStage.Idle();
@@ -2327,7 +2249,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
                 SpokenKind.Callout => ConversationKind.Callout,
                 SpokenKind.Answer => ConversationKind.Answer,
                 SpokenKind.Debrief => ConversationKind.Debrief,
-                _ => ConversationKind.Clip,
+                _ => ConversationKind.Fixed,
             },
             line.Text);
 
@@ -2561,7 +2483,7 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
     /// </summary>
     private string Tooltip()
     {
-        var line = _pushToTalk.Status.Line(_settings.SilentMode, _answerKeySet, _llm.KeyRefused, _speaker.ClipsMissing, _microphone.PickedMissing);
+        var line = _pushToTalk.Status.Line(_answerKeySet, _llm.KeyRefused, _microphone.PickedMissing);
         var text = $"{Status().Tooltip}\n{line}";
 
         // A problem the player can act on, before the notes, so that Windows' cut of a long tooltip takes it last.
@@ -2732,8 +2654,8 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
 
     /// <summary>
     /// Loads voice, on the dispatcher, at the app's start, when the settings change and from "Try voice again"
-    /// (docs/voice.md "Loading Voice"). The settings are read again, so that a button picked, a mute key or a playback
-    /// device chosen meanwhile takes effect; a file that can't be read for now leaves the settings the app holds as they
+    /// (docs/voice.md "Loading Voice"). The settings are read again, so that a button picked, a mute key or a microphone
+    /// chosen meanwhile takes effect; a file that can't be read for now leaves the settings the app holds as they
     /// are. Voice already loaded with the same buttons stays as it is; with other buttons, push-to-talk is started again
     /// with them. The speaker and push-to-talk are started off the dispatcher, so that recording never waits for their
     /// models, and a call while they load is taken once that load ends.
@@ -2759,7 +2681,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             // A change made outside the app, as in an editor, reaches an open window too.
             var shown = SettingsShown();
             var panels = OverlayPanels.Kept(_settings);
-            var device = _settings.PlaybackDevice;
             var microphone = _settings.Microphone;
             _settings = read;
             _settingsRetries = 0;
@@ -2795,10 +2716,6 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
             }
 
             SendBindingLists();
-            if (read.PlaybackDevice != device)
-            {
-                SendDevices(_playbackChoice);
-            }
 
             if (read.Microphone != microphone)
             {
@@ -2816,10 +2733,8 @@ internal sealed class BackgroundApp : IAppCommands, IDisposable
         }
 
         _mute.Use(_settings.MuteKey);
-        _output.Use(_settings.PlaybackDevice);
         _microphone.Use(_settings.Microphone);
         _callouts.Enabled = _settings.Callouts;
-        _speaker.SetSilent(_settings.SilentMode);
         _answerKeySet = AnswerKeySet();
         var buttons = _settings.Buttons;
         if ((_pushToTalk.Status.IsReady || settingsChanged) && buttons == _voiceButtons)

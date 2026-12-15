@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Globalization;
 using Mags.App;
 using Mags.Game.Bindings;
 using Mags.Game.Input;
@@ -12,7 +11,6 @@ using Mags.Voice.Llm;
 using Mags.Voice.Native;
 using Mags.Voice.Phrases;
 using Mags.Voice.Recognition;
-using Mags.Voice.Speaking;
 
 namespace Mags.ConsoleCommands;
 
@@ -155,90 +153,7 @@ internal static class VoiceCommand
             parse.GetValue(llmModelOption) == "sonnet" ? LlmModels.Sonnet : LlmModels.Exchange,
             cancellation)));
 
-        var deviceArgument = new Argument<string?>("device") { Description = "The number of a device in the list, or \"default\" for Windows' default. Without one, the devices are listed.", Arity = ArgumentArity.ZeroOrOne };
-        var playback = new Command("output", "List the playback devices, or pick the one the app speaks on, such as a virtual mixer's input that feeds the voice chat.")
-        {
-            deviceArgument,
-            session.KeepOpen,
-        };
-        playback.SetAction((parse, _) => session.RunAsync(parse, () =>
-        {
-            using var log = ConsoleSession.Log(Console.Error);
-            if (AudioDevices.Playback() is not { } devices)
-            {
-                Console.Out.WriteLine("Windows' playback devices can't be listed.");
-                return Task.FromResult(1);
-            }
-
-            return Task.FromResult(Output(devices, parse.GetValue(deviceArgument), ConsoleSession.Settings(log), Console.Out));
-        }));
-
-        return new Command(Name, "Pick or forget the push-to-talk buttons, set up the chat's mute key, pick where the app plays, and measure what the app hears and answers.") { pick, clear, check, muteKey, playback, measure, measureNames, measureLlm };
-    }
-
-    /// <summary>
-    /// Without <paramref name="choice"/>, lists the devices, numbered, marking Windows' default and the one the app
-    /// speaks on. With a number, keeps that device's ID as the playback device; with <c>default</c>, forgets it
-    /// (docs/voice-speaking.md "Where the App Speaks"). The names are shown only here, never logged. Exits 0, or 1 for
-    /// a choice that is not in the list or settings that can't be written.
-    /// </summary>
-    internal static int Output(IReadOnlyList<AudioDevice> devices, string? choice, SettingsStore store, TextWriter output)
-    {
-        if (choice is null)
-        {
-            var picked = store.Load().PlaybackDevice;
-            output.WriteLine("The playback devices:");
-            for (var i = 0; i < devices.Count; i++)
-            {
-                var device = devices[i];
-                var notes = new List<string>(2);
-                if (device.IsDefault)
-                {
-                    notes.Add("Windows' default");
-                }
-
-                if (device.Id == picked)
-                {
-                    notes.Add("the app speaks here");
-                }
-
-                output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {i + 1}. {device.Name}{(notes.Count == 0 ? string.Empty : $" ({string.Join(", ", notes)})")}"));
-            }
-
-            output.WriteLine(picked is null
-                ? "The app speaks on Windows' default. Pick another with \"mags voice output <number>\"."
-                : devices.Any(device => device.Id == picked)
-                    ? "Go back to Windows' default with \"mags voice output default\"."
-                    : "The picked device is not connected, so the app speaks on Windows' default until it is.");
-            return 0;
-        }
-
-        string? id;
-        string name;
-        if (choice.Equals("default", StringComparison.OrdinalIgnoreCase))
-        {
-            id = null;
-            name = "Windows' default";
-        }
-        else if (int.TryParse(choice, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= devices.Count)
-        {
-            id = devices[number - 1].Id;
-            name = devices[number - 1].Name;
-        }
-        else
-        {
-            output.WriteLine($"\"{choice}\" is not a number in the list or \"default\". List them with \"mags voice output\".");
-            return 1;
-        }
-
-        if (store.Update(settings => settings with { PlaybackDevice = id }) is null)
-        {
-            output.WriteLine("The settings can't be written, so nothing changed.");
-            return 1;
-        }
-
-        output.WriteLine($"The app plays on {name}. It takes effect at once.");
-        return 0;
+        return new Command(Name, "Pick or forget the push-to-talk buttons, set up the chat's mute key, and measure what the app hears and answers.") { pick, clear, check, muteKey, measure, measureNames, measureLlm };
     }
 
     /// <summary>
@@ -335,7 +250,7 @@ internal static class VoiceCommand
         float[]? clip;
         try
         {
-            clip = ClipFiles.ReadWave(File.ReadAllBytes(Path.GetFullPath(clipFile)), VoiceMeasure.SpeechRate);
+            clip = WaveFile.Read(File.ReadAllBytes(Path.GetFullPath(clipFile)), VoiceMeasure.SpeechRate);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

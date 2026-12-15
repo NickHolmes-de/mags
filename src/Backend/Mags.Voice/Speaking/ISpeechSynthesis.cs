@@ -1,8 +1,8 @@
 namespace Mags.Voice.Speaking;
 
 /// <summary>
-/// The voice that says dynamic text, an answer, a debrief or a remark, a sentence at a time (docs/voice-speaking.md
-/// "The Speaking Voice"). The app has no speaking voice for now, so <see cref="SilentVoice"/> stands behind it, and a
+/// The voice that says dynamic text, an answer, a debrief or a remark, a sentence at a time (docs/voice.md "The Speaking
+/// Voice"). The app has no speaking voice for now, so <see cref="SilentVoice"/> stands behind it, and a
 /// voice chosen later takes its place, so that the speaker's queue and its pacing stay as they are.
 /// </summary>
 public interface ISpeechSynthesis

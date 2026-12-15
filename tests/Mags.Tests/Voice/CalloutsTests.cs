@@ -178,12 +178,12 @@ public sealed class CalloutsTests
     }
 
     [Fact]
-    public void TripClips_OfEveryKind_AreInTheClipTable() =>
-        Assert.All(FuelKinds.All.Select(Callouts.TripClips).SelectMany(c => new[] { c.NotEnough, c.Tight }), clip => Assert.Contains(ClipTable.All, c => c.Name == clip));
+    public void TripLines_OfEveryKind_AreInTheTable() =>
+        Assert.All(FuelKinds.All.Select(Callouts.TripLines).SelectMany(c => new[] { c.NotEnough, c.Tight }), clip => Assert.Contains(FixedLines.All, c => c.Name == clip));
 
     [Fact]
-    public void TripClips_TheQuantumFuel_HasItsOwn() =>
-        Assert.Equal((ClipTable.QuantumNotEnough, ClipTable.QuantumTight), Callouts.TripClips(FuelKind.Quantum));
+    public void TripLines_TheQuantumFuel_HasItsOwn() =>
+        Assert.Equal((FixedLines.QuantumNotEnough, FixedLines.QuantumTight), Callouts.TripLines(FuelKind.Quantum));
 
     private static TripFuel Trip(DateTimeOffset time, string destination, double afterMedian, double afterMost) =>
         new(time, destination, [new(FuelKind.Hydrogen, 3, 0.3, 0.4, afterMedian, afterMost)]);

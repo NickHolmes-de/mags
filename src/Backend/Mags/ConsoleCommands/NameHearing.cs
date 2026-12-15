@@ -2,6 +2,7 @@ using System.Globalization;
 using Mags.App;
 using Mags.Ledger;
 using Mags.Places;
+using Mags.Voice.Audio;
 using Mags.Voice.Phrases;
 using Mags.Voice.Recognition;
 using Mags.Voice.Speaking;
@@ -254,7 +255,7 @@ internal sealed class NameHearing(Func<ISpeechTrial> speech, TimeProvider time, 
         {
             try
             {
-                var samples = ClipFiles.ReadWave(File.ReadAllBytes(wave), VoiceMeasure.SpeechRate);
+                var samples = WaveFile.Read(File.ReadAllBytes(wave), VoiceMeasure.SpeechRate);
                 var said = File.ReadAllLines(Path.ChangeExtension(wave, ".txt")).FirstOrDefault() ?? string.Empty;
                 if (samples is { Length: > 0 and <= LongestClip } && OwnClip(said, samples) is { } clip)
                 {

@@ -324,8 +324,7 @@ public sealed class Answers(
     /// Runs one exchange for a question the player typed (docs/overlay.md "Typed Questions", LOCAL-17): offered
     /// <c>query</c> and <c>ship_build</c> but no <c>game_action</c>, so that it carries out no action even when the model
     /// asks for one, and bounded, counted and ended as a spoken one is. What it says goes to the speaker as a spoken
-    /// one's does, so that it is spoken and shown, or only shown in the silent mode. Returns how it ended, which
-    /// it has logged as it logs a spoken one.
+    /// one's does, so that it is shown. Returns how it ended, which it has logged as it logs a spoken one.
     /// </summary>
     public Task<ExchangeEnding> AskTypedAsync(string text, CancellationToken cancellation = default) =>
         ExchangeAsync(text, time.GetTimestamp(), typed: true, cancellation);
@@ -374,20 +373,20 @@ public sealed class Answers(
 
         if (!sender.HasKey())
         {
-            speak(new ClipSaying(ClipTable.NoKey));
+            speak(new LineSaying(FixedLines.NoKey));
             return Ended(new(ExchangeOutcome.NotStartedNoKey));
         }
 
         var left = ExchangeTimeout - time.GetElapsedTime(releasedAt);
         if (left <= TimeSpan.Zero)
         {
-            speak(new ClipSaying(ClipTable.NoAnswer));
+            speak(new LineSaying(FixedLines.NoAnswer));
             return Ended(new(ExchangeOutcome.NotStartedTimedOut));
         }
 
         if (!budget.TryStart())
         {
-            speak(new ClipSaying(ClipTable.AnswersPaused));
+            speak(new LineSaying(FixedLines.AnswersPaused));
             return Ended(new(ExchangeOutcome.NotStartedPaused));
         }
 
@@ -406,20 +405,20 @@ public sealed class Answers(
         }
         catch (OperationCanceledException)
         {
-            speak(new ClipSaying(ClipTable.NoAnswer));
+            speak(new LineSaying(FixedLines.NoAnswer));
             return Ended(new(ExchangeOutcome.TimedOut, sent.Requests));
         }
         catch (LlmException e)
         {
-            speak(new ClipSaying(ClipTable.NoAnswer));
+            speak(new LineSaying(FixedLines.NoAnswer));
             return Ended(new(ExchangeOutcome.RequestFailed, sent.Requests, Failure: e.Message));
         }
         catch (Exception e)
         {
             // Any other failure, such as a query's computation that throws, ends the exchange as a failed request does,
-            // so that the player always hears why there is no answer. The log names its type only (DATA-6).
+            // so that the player is always shown why there is no answer. The log names its type only (DATA-6).
             log.Error("The exchange ended: it failed", e);
-            speak(new ClipSaying(ClipTable.NoAnswer));
+            speak(new LineSaying(FixedLines.NoAnswer));
             return new(ExchangeOutcome.Failed, sent.Requests, Failure: e.GetType().Name);
         }
     }
@@ -496,7 +495,7 @@ public sealed class Answers(
                 // An answer with no sentence would leave the player in silence: they hear that none came, as for a timeout.
                 if (answer.Sentences == 0)
                 {
-                    speak(new ClipSaying(ClipTable.NoAnswer));
+                    speak(new LineSaying(FixedLines.NoAnswer));
                     return new(ExchangeOutcome.NoText, round);
                 }
 
@@ -548,13 +547,13 @@ public sealed class Answers(
             if (actions.Count > 0 && !onItsOwn && !typed)
             {
                 onItsOwn = true;
-                speak(new ClipSaying(ClipTable.CommandOnItsOwn));
+                speak(new LineSaying(FixedLines.CommandOnItsOwn));
             }
 
             messages.Add(new LlmMessage("user", results));
         }
 
-        speak(new ClipSaying(ClipTable.NoAnswer));
+        speak(new LineSaying(FixedLines.NoAnswer));
         return new(ExchangeOutcome.NoAnswerAfterLastRequest, MostRequests);
     }
 
@@ -789,7 +788,7 @@ public sealed class Answers(
 
         if (chosen.Count == 0)
         {
-            speak(new ClipSaying(ClipTable.SayAgain));
+            speak(new LineSaying(FixedLines.SayAgain));
             return 0;
         }
 
@@ -934,8 +933,8 @@ public sealed class Answers(
                         }
 
                         break;
-                    case ClipSaying clip:
-                        _clips?.Add(clip.Clip);
+                    case LineSaying line:
+                        _clips?.Add(line.Name);
                         break;
                 }
 

@@ -37,7 +37,7 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
     public static readonly TimeSpan ConfirmationTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// How long the question's clip may take to be done with, waiting in the speaker's queue and playing, before the
+    /// How long the question's line may take to be done with, waiting in the speaker's queue and shown, before the
     /// time-out runs out regardless, so that a confirmation is never open without end when the speaker never answers.
     /// </summary>
     public static readonly TimeSpan QuestionWait = TimeSpan.FromSeconds(30);
@@ -270,7 +270,8 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
 
     /// <summary>
     /// Carries out the first three commands, in order: a destructive one waits for its confirmation, and the rest are
-    /// sent. Once every send has answered, the player hears the tone, or the first reason one was not sent.
+    /// sent. Once every send has answered, the player is shown the first reason one was not sent, and nothing when all
+    /// were.
     /// </summary>
     private void Carry(IReadOnlyList<FixedPhrase> commands)
     {
@@ -358,9 +359,9 @@ public sealed class CommandRunner(IGameCommands game, Action<Reply> reply, Actio
     }
 
     /// <summary>
-    /// The question's clip is done with: the time-out runs from now when its own clip played, so that a clip that
-    /// waited in the queue doesn't shorten the player's time, and from the question when a system sound stood in, the
-    /// clip was dropped, or the speaker was off.
+    /// The question's line is done with: the time-out runs from now when it began to be shown, whether its reading
+    /// time ran out or a press cut it off, so that a line that waited in the queue doesn't shorten the player's time,
+    /// and from the question when the line was dropped or the speaker was off.
     /// </summary>
     private void QuestionEnded(int asked, bool began)
     {

@@ -34,7 +34,7 @@ Voice's model loads with the app and is held until it exits (`docs/voice.md` "Lo
 
 - **What it does**: it takes the working set and the private bytes, then loads the speech model, and takes the working set after it; it measures the CPU idle with it loaded; it recognises a clip five times (`--repeats`), timing the release to the text and to the command, as `Recogniser` times them in the app's log; then it frees the model, and takes the working set, the private bytes and the idle CPU again. Each idle period is 10 seconds (`--idle-seconds`).
 - **The clip** is `--clip`, a 16 kHz mono 16-bit WAV file of a command, which the command needs. **The model** is the player's in the app's folder, or `--speech-model`, checked against its pin all the same.
-- **The time to a reply** is the release to the command; a command's reply is a clip or the tone, which play at once. An answer adds the LLM's time to its first sentence ("The Models" in `docs/voice-llm-models.md`), shown as it comes, since no voice speaks it (`docs/voice-speaking.md` "The Speaking Voice").
+- **The time to a reply** is the release to the command; a command's reply is a fixed line or the command shown as sent, at once. An answer adds the LLM's time to its first sentence ("The Models" in `docs/voice-llm-models.md`), shown as it comes, since no voice speaks it (`docs/voice.md` "The Speaking Voice").
 - **The model's cost**: the speech model about 200 MB of working set (#146).
 - **After a recognition**, its threads spin for about 0.2 s of CPU before they sleep, so a short idle period just after one shows a share above 0, which does not recur.
 - **The app idle with voice loaded and the times in the running app** are seen with the developer's own button and microphone, as they use the app in play.

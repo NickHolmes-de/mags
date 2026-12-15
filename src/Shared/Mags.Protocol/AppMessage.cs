@@ -26,7 +26,6 @@ namespace Mags.Protocol;
 [JsonDerivedType(typeof(DownloadOffer), "downloadOffer")]
 [JsonDerivedType(typeof(ButtonHeard), "buttonHeard")]
 [JsonDerivedType(typeof(MuteKeys), "muteKeys")]
-[JsonDerivedType(typeof(PlaybackDevices), "playbackDevices")]
 [JsonDerivedType(typeof(Microphones), "microphones")]
 [JsonDerivedType(typeof(GameDataState), "gameDataState")]
 [JsonDerivedType(typeof(Phrases), "phrases")]
@@ -189,17 +188,6 @@ public closed record AppMessage
     public sealed record GameDataState(string? Channel, string? StoreBuild, string? GameBuild, bool NeedsUpdate) : AppMessage;
 
     /// <summary>
-    /// The connected playback devices, in Windows' order, and the one <paramref name="Picked"/> to speak on, as
-    /// <c>voice output</c> lists them. Sent once a client connects, and again when the list or the pick changes.
-    /// </summary>
-    /// <param name="Devices">The connected devices; null when Windows' devices can't be listed.</param>
-    /// <param name="Picked">
-    /// The ID of the device the settings name; null for Windows' default. One not in <paramref name="Devices"/> is
-    /// missing, and Windows' default plays in its place until it is back.
-    /// </param>
-    public sealed record PlaybackDevices(IReadOnlyList<DeviceOption>? Devices, string? Picked) : AppMessage;
-
-    /// <summary>
     /// The connected microphones, in Windows' order, and the one <paramref name="Picked"/> for push-to-talk. Sent once
     /// a client connects, and again when the list or the pick changes.
     /// </summary>
@@ -253,7 +241,6 @@ public closed record AppMessage
     /// <param name="PrivateButton">The private push-to-talk button's name, such as "Right Ctrl"; null when none is picked.</param>
     /// <param name="SharedButton">The shared push-to-talk button's name; null when none is picked.</param>
     /// <param name="Overlay">Whether the overlay's switch is on, as the tray's check mark shows it.</param>
-    /// <param name="SilentMode">Whether the silent mode is on, so that nothing plays and what voice says is shown in the overlay.</param>
     /// <param name="Remarks">Whether Mags's remarks are switched on.</param>
     public sealed record SettingsState(
         bool Callouts,
@@ -264,7 +251,6 @@ public closed record AppMessage
         string? PrivateButton,
         string? SharedButton,
         bool Overlay,
-        bool SilentMode = false,
         bool Remarks = true) : AppMessage;
 
     /// <summary>
@@ -351,11 +337,10 @@ public closed record AppMessage
     /// <param name="GameTelemetry">Whether the setup check finds nothing missing, the actions' line included, even while the service answers.</param>
     /// <param name="VoiceFiles">Whether the speech model is in place.</param>
     /// <param name="PushToTalk">Whether a push-to-talk button is picked.</param>
-    /// <param name="Speaking">Whether every clip is made for the table and the voice.</param>
     /// <param name="AnthropicKey">Whether a key is set, as <c>key status</c> says it, without reading it.</param>
     /// <param name="GameData">Whether the store of places is there and matches the game's build, as far as it is known.</param>
     /// <param name="Overlay">Whether the overlay's hotkey is set.</param>
-    public sealed record SetupState(bool Seen, bool GameTelemetry, bool VoiceFiles, bool PushToTalk, bool Speaking, bool AnthropicKey, bool GameData, bool Overlay) : AppMessage;
+    public sealed record SetupState(bool Seen, bool GameTelemetry, bool VoiceFiles, bool PushToTalk, bool AnthropicKey, bool GameData, bool Overlay) : AppMessage;
 
     /// <summary>
     /// The settings window is to show <paramref name="Page"/>, opened if it is not, at <paramref name="Section"/> when one

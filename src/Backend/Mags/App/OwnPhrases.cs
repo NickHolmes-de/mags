@@ -6,7 +6,7 @@ namespace Mags.App;
 
 /// <summary>
 /// The app's own phrases (docs/voice-callouts.md "The App's Own Phrases"), on the dispatcher: "mute callouts" silences
-/// the callouts, and with them the debriefs and Mags's remarks (<see cref="RemarkSwitch"/>), until "callouts on" or the game's stop, held in memory only, and each plays its clip; "debrief" and
+/// the callouts, and with them the debriefs and Mags's remarks (<see cref="RemarkSwitch"/>), until "callouts on" or the game's stop, held in memory only, and each shows its line; "debrief" and
 /// "debrief session" ask <see cref="DebriefTriggers"/> for one.
 /// </summary>
 /// <param name="say">Queues what the player hears: the speaker's queue.</param>
@@ -26,13 +26,13 @@ internal sealed class OwnPhrases(Callouts callouts, Action<Saying> say, Action<b
             {
                 callouts.Muted = true;
                 log.Info("The callouts were muted");
-                say(new ClipSaying(ClipTable.CalloutsMuted));
+                say(new LineSaying(FixedLines.CalloutsMuted));
             },
             WholePhraseKind.CalloutsOn => () =>
             {
                 callouts.Muted = false;
                 log.Info("The callouts' mute ended");
-                say(new ClipSaying(ClipTable.CalloutsOn));
+                say(new LineSaying(FixedLines.CalloutsOn));
             },
             WholePhraseKind.Debrief => () => requested(false),
             WholePhraseKind.DebriefSession => () => requested(true),

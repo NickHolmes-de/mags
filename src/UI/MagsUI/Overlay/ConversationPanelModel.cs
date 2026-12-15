@@ -135,7 +135,7 @@ internal sealed class ConversationPanelModel : INotifyPropertyChanged
     /// <summary>The link went: the panel clears, since what it shows is the app's to say.</summary>
     public void Clear() => Lines.Clear();
 
-    /// <summary>A line as the panel shows it: cleaned, a command with the tone's mark, and what the player said quoted.</summary>
+    /// <summary>A line as the panel shows it: cleaned, a command sent with a check mark, and what the player said quoted.</summary>
     public static ConversationPanelLine Shown(AppMessage.ConversationLine line)
     {
         ArgumentNullException.ThrowIfNull(line);

@@ -1,21 +1,16 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Mags.Voice.Audio;
-using Mags.Voice.Speaking;
 using static Mags.Voice.Native.WasapiMicrophone;
 
 namespace Mags.Voice.Native;
 
 /// <summary>
-/// The audio devices Windows has connected: the playback devices, for the player to pick the one the app speaks on
-/// (docs/voice-speaking.md "Where the App Speaks"), and the capture devices, for the microphone push-to-talk listens on
-/// (docs/voice-listening.md "The Audio"). Their names and IDs are shown only in the settings window and the console
-/// and kept only in the settings, never logged.
+/// The capture devices Windows has connected, for the microphone push-to-talk listens on (docs/voice-listening.md "The
+/// Audio"). Their names and IDs are shown only in the settings window and kept only in the settings, never logged.
 /// </summary>
 public static partial class AudioDevices
 {
-    internal const int Render = 0;
-    internal const int Console = 0;
     internal const int Capture = 1;
     internal const int Communications = 2;
     internal const uint Active = 0x1;
@@ -24,12 +19,6 @@ public static partial class AudioDevices
 
     /// <summary><c>PKEY_Device_FriendlyName</c>.</summary>
     private static readonly PropertyKey FriendlyName = new(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
-
-    /// <summary>
-    /// The connected playback devices, in Windows' order, with Windows' default marked; null when Windows' devices
-    /// can't be listed.
-    /// </summary>
-    public static IReadOnlyList<AudioDevice>? Playback() => Endpoints(Render, Console);
 
     /// <summary>
     /// The connected capture devices, in Windows' order, with Windows' default communications device marked; null when
@@ -78,7 +67,7 @@ public static partial class AudioDevices
 
             return devices;
         }
-        catch (Exception e) when (e is AudioOutputException or COMException)
+        catch (Exception e) when (e is AudioDeviceException or COMException)
         {
             return null;
         }
@@ -144,7 +133,7 @@ public static partial class AudioDevices
     {
         if (result < 0)
         {
-            throw new AudioOutputException(result);
+            throw new AudioDeviceException(result);
         }
     }
 
@@ -194,4 +183,25 @@ public static partial class AudioDevices
         [PreserveSig]
         int GetValue(in PropertyKey key, out PropVariant value);
     }
+}
+
+/// <summary>Windows' audio devices can't be listed; the error code alone says why.</summary>
+internal sealed class AudioDeviceException : Exception
+{
+    public AudioDeviceException()
+    {
+    }
+
+    public AudioDeviceException(string message)
+        : base(message)
+    {
+    }
+
+    public AudioDeviceException(string message, Exception inner)
+        : base(message, inner)
+    {
+    }
+
+    public AudioDeviceException(int error)
+        : base(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Listing the audio devices failed with 0x{error:X8}")) => HResult = error;
 }

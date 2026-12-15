@@ -36,7 +36,7 @@ public sealed class OwnPhrasesTests : IDisposable
         _phrases.Said(WholePhraseKind.CalloutsOn);
         Assert.False(_callouts.Muted);
 
-        Assert.Equal(["callouts_muted", "callouts_on"], _said.Select(s => Assert.IsType<ClipSaying>(s).Clip));
+        Assert.Equal(["callouts_muted", "callouts_on"], _said.Select(s => Assert.IsType<LineSaying>(s).Name));
         var log = _logText.ToString();
         Assert.Contains("The callouts were muted", log, StringComparison.Ordinal);
         Assert.Contains("The callouts' mute ended", log, StringComparison.Ordinal);

@@ -103,11 +103,10 @@ public sealed class StatusPageModelTests
     public static TheoryData<VoiceCondition, string> Conditions() => new()
     {
         { new VoiceCondition.Loading(), "Loading." },
-        { new VoiceCondition.Ready(null, ClipsMissing: false, MicrophoneMissing: false), "Ready." },
-        { new VoiceCondition.Ready(AnswersOff.NoKey, ClipsMissing: true, MicrophoneMissing: false), "Ready, answers off: no Anthropic key, clips missing." },
-        { new VoiceCondition.Ready(AnswersOff.KeyRefused, ClipsMissing: false, MicrophoneMissing: false), "Ready, answers off: the Anthropic key was refused." },
-        { new VoiceCondition.Ready(null, ClipsMissing: false, MicrophoneMissing: true), "Ready, the microphone picked is missing, so push-to-talk listens on Windows' default." },
-        { new VoiceCondition.Ready(AnswersOff.NoKey, ClipsMissing: true, MicrophoneMissing: false, Silent: true), "Ready, silent, answers off: no Anthropic key, clips missing." },
+        { new VoiceCondition.Ready(null, MicrophoneMissing: false), "Ready." },
+        { new VoiceCondition.Ready(AnswersOff.NoKey, MicrophoneMissing: false), "Ready, answers off: no Anthropic key." },
+        { new VoiceCondition.Ready(AnswersOff.KeyRefused, MicrophoneMissing: false), "Ready, answers off: the Anthropic key was refused." },
+        { new VoiceCondition.Ready(null, MicrophoneMissing: true), "Ready, the microphone picked is missing, so push-to-talk listens on Windows' default." },
         { new VoiceCondition.NoButtonPicked(), "No push-to-talk button is picked." },
         { new VoiceCondition.ButtonsUnreadable(), "The push-to-talk buttons can't be read." },
         { new VoiceCondition.ButtonDeviceMissing(), "A push-to-talk button's device is missing." },
@@ -161,7 +160,7 @@ public sealed class StatusPageModelTests
     [InlineData(false, false, "2 steps are not done.")]
     public void ShowSetup_SaysHowManyStepsAreLeft(bool voiceFiles, bool gameData, string text)
     {
-        _model.ShowSetup(new AppMessage.SetupState(Seen: true, GameTelemetry: true, voiceFiles, PushToTalk: true, Speaking: true, AnthropicKey: true, gameData, Overlay: false));
+        _model.ShowSetup(new AppMessage.SetupState(Seen: true, GameTelemetry: true, voiceFiles, PushToTalk: true, AnthropicKey: true, gameData, Overlay: false));
 
         Assert.Equal(text, _model.SetupText);
     }

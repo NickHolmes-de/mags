@@ -26,33 +26,14 @@
                  Text="{Binding Microphone.Note}" />
     </StackPanel>
     <StackPanel Spacing="8">
-      <TextBlock Classes="section" Text="WHERE MAGS SPEAKS" />
+      <TextBlock Classes="section" Text="WHAT MAGS SAYS" />
       <TextBlock TextWrapping="Wrap"
                  Classes="muted"
-                 Text="The clips play on this device. Pick a virtual mixer's input, such as VoiceMeeter's, to let your voice chat hear Mags too." />
-      <ComboBox MinWidth="320"
-                ItemsSource="{Binding Playback.Devices}"
-                SelectedItem="{Binding Playback.Selected, Mode=TwoWay}"
-                IsEnabled="{Binding Playback.Known}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="pages:DeviceChoice">
-            <TextBlock Text="{Binding Text}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
+                 Text="Everything Mags says is shown in the overlay's voice panel, for as long as it takes to read. Nothing is heard." />
       <TextBlock TextWrapping="Wrap"
                  Classes="error"
-                 IsVisible="{Binding Playback.Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                 Text="{Binding Playback.Note}" />
-    </StackPanel>
-    <StackPanel Spacing="8">
-      <TextBlock Classes="section" Text="THE CLIPS" />
-      <TextBlock TextWrapping="Wrap"
-                 Classes="muted"
-                 Text="Everything Mags says the same way each time, such as a callout, is a clip, so that it plays at once. Everything else is shown in the overlay." />
-      <TextBlock TextWrapping="Wrap"
-                 IsVisible="{Binding ClipsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                 Text="{Binding ClipsText}" />
+                 IsVisible="{Binding Settings.OverlayNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding Settings.OverlayNote}" />
     </StackPanel>
     <!-- A setting's row: label on the left, switch on the right, a divider below. -->
     <StackPanel Spacing="16">
@@ -95,23 +76,6 @@
         <StackPanel Spacing="4" VerticalAlignment="Center">
           <TextBlock x:Name="RemarksLabel" Classes="label" Text="Remarks" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="Lets Mags say a word of his own at a quiet moment, or keep quiet." />
-        </StackPanel>
-      </DockPanel>
-      <Border Classes="divider" />
-      <DockPanel>
-        <ToggleSwitch DockPanel.Dock="Right"
-                      OnContent=""
-                      OffContent=""
-                      MinWidth="0"
-                      AutomationProperties.LabeledBy="{Binding #SilentModeLabel}"
-                      IsEnabled="{Binding Settings.Known}"
-                      IsChecked="{Binding Settings.SilentMode, Mode=TwoWay}" />
-        <StackPanel Spacing="4" VerticalAlignment="Center">
-          <TextBlock x:Name="SilentModeLabel" Classes="label" Text="Silent mode" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Show what Mags would say in the overlay, and say nothing aloud." />
-          <TextBlock TextWrapping="Wrap"
-                     IsVisible="{Binding Settings.SilentModeNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                     Text="{Binding Settings.SilentModeNote}" />
         </StackPanel>
       </DockPanel>
       <Border Classes="divider" />

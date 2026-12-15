@@ -156,5 +156,5 @@ public sealed class AnthropicKeyModelTests
     }
 
     private static AppMessage.SetupState State(bool keySet) => new(
-        Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, Speaking: true, AnthropicKey: keySet, GameData: true, Overlay: false);
+        Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, AnthropicKey: keySet, GameData: true, Overlay: false);
 }

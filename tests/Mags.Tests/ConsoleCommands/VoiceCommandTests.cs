@@ -3,7 +3,6 @@ using Mags.ConsoleCommands;
 using Mags.Game.Bindings;
 using Mags.Logging;
 using Mags.Tests.Game.Bindings;
-using Mags.Voice.Audio;
 using Mags.Voice.Buttons;
 using Mags.Voice.Phrases;
 
@@ -187,77 +186,6 @@ public sealed class VoiceCommandTests : IDisposable
         var settings = _store.Load();
         Assert.Null(settings.PrivateButton);
         Assert.NotNull(settings.SharedButton);
-    }
-
-    // Made-up devices and IDs.
-    private static readonly AudioDevice[] Devices =
-    [
-        new("{0.0.0.00000000}.{a}", "Headphones", IsDefault: true),
-        new("{0.0.0.00000000}.{b}", "Mixer AUX Input", IsDefault: false),
-    ];
-
-    [Fact]
-    public void Output_ANumber_KeepsThatDevicesId()
-    {
-        Assert.Equal(0, VoiceCommand.Output(Devices, "2", _store, _output));
-
-        Assert.Equal("{0.0.0.00000000}.{b}", _store.Load().PlaybackDevice);
-        Assert.Contains("Mixer AUX Input", _output.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Output_Default_ForgetsTheDevice()
-    {
-        _store.Save(new Settings { PlaybackDevice = "{0.0.0.00000000}.{b}" });
-
-        Assert.Equal(0, VoiceCommand.Output(Devices, "default", _store, _output));
-
-        Assert.Null(_store.Load().PlaybackDevice);
-    }
-
-    [Theory]
-    [InlineData("0")]
-    [InlineData("3")]
-    [InlineData("aux")]
-    public void Output_AChoiceNotInTheList_ChangesNothing(string choice)
-    {
-        _store.Save(new Settings { PlaybackDevice = "{0.0.0.00000000}.{a}" });
-
-        Assert.Equal(1, VoiceCommand.Output(Devices, choice, _store, _output));
-
-        Assert.Equal("{0.0.0.00000000}.{a}", _store.Load().PlaybackDevice);
-    }
-
-    [Fact]
-    public void Output_NoChoice_ListsAndMarksTheDefaultAndThePicked()
-    {
-        _store.Save(new Settings { PlaybackDevice = "{0.0.0.00000000}.{b}" });
-
-        Assert.Equal(0, VoiceCommand.Output(Devices, null, _store, _output));
-
-        var text = _output.ToString();
-        Assert.Contains("1. Headphones (Windows' default)", text, StringComparison.Ordinal);
-        Assert.Contains("2. Mixer AUX Input (the app speaks here)", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Output_PickedDeviceMissing_SaysTheDefaultPlays()
-    {
-        _store.Save(new Settings { PlaybackDevice = "{0.0.0.00000000}.{gone}" });
-
-        Assert.Equal(0, VoiceCommand.Output(Devices, null, _store, _output));
-
-        Assert.Contains("not connected", _output.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Output_NeverLogsADevice()
-    {
-        VoiceCommand.Output(Devices, "2", _store, _output);
-        VoiceCommand.Output(Devices, null, _store, _output);
-
-        Assert.DoesNotContain("Mixer", _logText.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("{b}", _logText.ToString(), StringComparison.Ordinal);
     }
 
     private Task<int> Pick(PushToTalkMode mode, string input) =>

@@ -65,7 +65,7 @@ public sealed class PipeClient(string name, TimeSpan? connectWait = null, TimeSp
                 AppMessage.SettingsState or AppMessage.AppState or AppMessage.OverlayState or AppMessage.OverlayHotkeyPressed or AppMessage.CloseUi
                     or AppMessage.SetupState or AppMessage.ShowPage or AppMessage.ShowSettingsBehind or AppMessage.GameFolderRefused or AppMessage.ActionStarted
                     or AppMessage.ActionProgress or AppMessage.ActionEnded or AppMessage.ActionRefused or AppMessage.DownloadOffer or AppMessage.ButtonHeard
-                    or AppMessage.MuteKeys or AppMessage.PlaybackDevices or AppMessage.Microphones or AppMessage.GameDataState or AppMessage.Phrases
+                    or AppMessage.MuteKeys or AppMessage.Microphones or AppMessage.GameDataState or AppMessage.Phrases
                     or AppMessage.OverlayHotkeyState or AppMessage.TelemetryState or AppMessage.VoiceState or AppMessage.TelemetryAdded
                     or AppMessage.VoiceStage or AppMessage.ConversationLine or AppMessage.Conversation or AppMessage.PanelsState
                     or AppMessage.HydrogenReading or AppMessage.TripFuelReading or AppMessage.EarningsReading or AppMessage.ShowReport

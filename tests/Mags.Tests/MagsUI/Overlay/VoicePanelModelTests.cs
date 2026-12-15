@@ -113,7 +113,7 @@ public sealed class VoicePanelModelTests
     {
         var shown = new List<bool>();
         _model.ShowingChanged += () => shown.Add(_model.Showing);
-        Line(ConversationKind.Clip, "Say again.");
+        Line(ConversationKind.Fixed, "Say again.");
         Assert.Equal(VoicePanelModel.Linger, _time.LastDue);
 
         _time.FireAll();
@@ -133,7 +133,7 @@ public sealed class VoicePanelModelTests
     [InlineData("speaking")]
     public void Busy_StartsNoFade_AndANewLineShowsItClearAgain(string busy)
     {
-        Line(ConversationKind.Clip, "Say again.");
+        Line(ConversationKind.Fixed, "Say again.");
         _time.FireAll();
         Assert.True(_model.Fading);
 
@@ -154,9 +154,9 @@ public sealed class VoicePanelModelTests
     [Fact]
     public void ATimerOverOneSinceReplaced_DoesNothing()
     {
-        Line(ConversationKind.Clip, "Say again.");
+        Line(ConversationKind.Fixed, "Say again.");
         _time.FireAll();
-        Line(ConversationKind.Clip, "Cancelled.");
+        Line(ConversationKind.Fixed, "Cancelled.");
 
         // The fade's own timer was let go; only the new wait is pending.
         Assert.Equal(1, _time.Pending);

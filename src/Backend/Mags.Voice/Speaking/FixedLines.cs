@@ -4,16 +4,13 @@ using Mags.Voice.Phrases;
 namespace Mags.Voice.Speaking;
 
 /// <summary>
-/// Every fixed thing the app says, as a prerecorded clip, so that it plays at once (docs/voice-speaking.md "The
-/// Clips"): what the player hears back, the callouts and the app's own phrases. A number is part of a clip's words,
-/// written out, and a test checks that no clip holds a digit. The acknowledgement tone is no clip: the code makes it.
+/// Every fixed thing the app says, as a line of its own (docs/voice.md "The Fixed Lines"): what the player is shown
+/// back, the callouts and the app's own phrases. A number is part of a line's words, written out, and a test checks
+/// that no line holds a digit.
 /// </summary>
-public static class ClipTable
+public static class FixedLines
 {
-    /// <summary>The name of the acknowledgement tone, which <see cref="Tone"/> makes.</summary>
-    public const string ToneName = "tone";
-
-    // The clips' names, so that the code names a clip by a constant and never by a string of its own.
+    // The lines' names, so that the code names a line by a constant and never by a string of its own.
     public const string SayAgain = "say_again";
     public const string NoKey = "no_key";
     public const string NoAnswer = "no_answer";
@@ -40,9 +37,9 @@ public static class ClipTable
     /// <summary>The start of a destructive command's question's name, known only here.</summary>
     private const string QuestionPrefix = "confirm_";
 
-    public static IReadOnlyList<Clip> All { get; } =
+    public static IReadOnlyList<FixedLine> All { get; } =
     [
-        // What the player hears back (docs/voice-callouts.md "What the Player Hears").
+        // What the player is shown back (docs/voice-callouts.md "What the Player Is Shown").
         new(SayAgain, "Say again."),
         new(NoKey, "No key for answers."),
         new(NoAnswer, "No answer came."),
@@ -56,7 +53,7 @@ public static class ClipTable
         new(TooLong, "Too long."),
         new(CantMute, "Can't mute the chat."),
         new(Cancelled, "Cancelled."),
-        .. PhraseTable.Commands.Where(p => p.Destructive).Select(p => new Clip(Question(p), $"{Sentence.Capital(p.Phrase)}? Say confirm.")),
+        .. PhraseTable.Commands.Where(p => p.Destructive).Select(p => new FixedLine(Question(p), $"{Sentence.Capital(p.Phrase)}? Say confirm.")),
 
         // The callouts (docs/voice-callouts.md "The Callouts").
         new(HydrogenTenMinutes, "Hydrogen for ten minutes at this burn."),
@@ -72,8 +69,8 @@ public static class ClipTable
         new(CalloutsOn, "Callouts on."),
     ];
 
-    /// <summary>The clip of a name, or null when the table has none.</summary>
-    public static Clip? Find(string name) => All.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal));
+    /// <summary>The line of a name, or null when the table has none.</summary>
+    public static FixedLine? Find(string name) => All.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal));
 
     /// <summary>The name of a destructive command's question, such as <c>confirm_eject</c>.</summary>
     public static string Question(FixedPhrase command)
@@ -81,10 +78,4 @@ public static class ClipTable
         ArgumentNullException.ThrowIfNull(command);
         return QuestionPrefix + command.Name;
     }
-
-    /// <summary>
-    /// Whether the clip of a name is a destructive command's question, so that a system sound standing in for it, when
-    /// it is missing, is the question's and not the warning's.
-    /// </summary>
-    public static bool IsQuestion(string name) => name.StartsWith(QuestionPrefix, StringComparison.Ordinal);
 }

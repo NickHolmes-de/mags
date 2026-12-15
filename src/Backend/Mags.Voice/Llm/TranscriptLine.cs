@@ -19,8 +19,8 @@ namespace Mags.Voice.Llm;
 /// no request was sent.
 /// </param>
 /// <param name="Requests">Each request answered, in order.</param>
-/// <param name="Answer">The answer as spoken, sentence by sentence.</param>
-/// <param name="Clips">The clips said, by name, in order.</param>
+/// <param name="Answer">The answer as shown, sentence by sentence.</param>
+/// <param name="Clips">The fixed lines shown, by name, in order, named Clips so that the transcripts already on disk keep their shape.</param>
 /// <param name="Ending">How the exchange ended, in the log's words.</param>
 public sealed record TranscriptLine(
     DateTimeOffset Started,

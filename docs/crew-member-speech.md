@@ -18,7 +18,7 @@ The opening of both prompts, `Answers.Persona`, which the debriefs' prompt opens
   - his job aboard and his opinions; hard as nails and dry, with gallows humour and a wry clause now and then; and what he calls the player: nothing most of the time, "Captain" when dry about it, "la" once he likes them.
 - **His voice**:
   - more in port than in flight, and least under fire;
-  - a Scouser's grammar more than his slang, with the forms and words of "His Voice" named as examples, spelt as English writes them, never as they sound, so that the speaking voice reads each word and gives it the accent (`docs/voice-speaking.md` "The Speaking Voice");
+  - a Scouser's grammar more than his slang, with the forms and words of "His Voice" named as examples, spelt as English writes them, never as they sound, so that the speaking voice reads each word and gives it the accent (`docs/voice.md` "The Speaking Voice");
   - sparingly: a touch in an answer, less in flight, almost none under fire, more in port and in a story;
   - the accent never explained, and nothing named of the real world's places, teams or people, so that the fourth wall holds;
   - swearing as a film rated 12A by the BBFC would, named in the prompt, since the model swears less than asked when left to itself (`docs/crew-member-character.md` "The Runtime Model"); never language that demeans people for who they are; and never to wound the player.
@@ -83,7 +83,7 @@ The set guards the function half only. The character, his voice, his dialect and
 
 ## Never Listing What It Can Do
 
-**Lists come from the model's habit**: an assistant offers a menu when it can't help or a request is unclear ("I can help with…", "would you like me to…?"), and the tool descriptions give it the menu's items. No clip and no fallback lists anything.
+**Lists come from the model's habit**: an assistant offers a menu when it can't help or a request is unclear ("I can help with…", "would you like me to…?"), and the tool descriptions give it the menu's items. No fixed line and no fallback lists anything.
 
 **The rule**, in the prompt (`Answers.ListsRule`):
 
@@ -118,16 +118,16 @@ What Mags says in his own words at a moment the code opens is the LLM's, and is 
 | Any other reminder | "Reminder: the XYZ power plant." |
 
 - **One sentence each, with no wry clause**: the same form is heard every time, and a joke heard twice wears thin.
-- **The names are the store's**, cleaned as all spoken text is (CLOUD-11), and said as text, not a prerecorded clip, since they vary (`docs/voice-speaking.md` "The Speaking Voice").
+- **The names are the store's**, cleaned as all spoken text is (CLOUD-11), and shown as text, not a fixed line, since they vary (`docs/voice.md` "The Speaking Voice").
 - **No LLM**, so it speaks offline and costs nothing, and needs no situation.
-- **The rules are "When the App Speaks Unasked"'s**: one voice at a time, nothing while a button is held, only while the game runs and the player is in the universe. It plays after a callout and before a debrief, and counts towards the 30 seconds between callouts.
-- **It waits while `under fire`, or while the note holds a major item**, and plays once that has passed: a goal is never urgent, and a line mid-fight is noise.
+- **The rules are "When the App Speaks Unasked"'s**: one voice at a time, nothing while a button is held, only while the game runs and the player is in the universe. It is shown after a callout and before a debrief, and counts towards the 30 seconds between callouts.
+- **It waits while `under fire`, or while the note holds a major item**, and is shown once that has passed: a goal is never urgent, and a line mid-fight is noise.
 - **Several due together** are one saying of at most three sentences: two goals' sentences, and a third that counts the rest ("Two more goals are met."), so that a purchase that meets several goals doesn't fill a minute.
-- **Checked again just before it plays**, as a callout is: one no longer met (the material sold) is dropped, not marked spoken, and is due again once met again.
+- **Checked again just before it is shown**, as a callout is: one no longer met (the material sold) is dropped, not marked spoken, and is due again once met again.
 - **Silencing**:
   - **The tray's "Callouts" item** unchecked silences it. It follows "Callouts", since both are short sayings rules decide; it gets an item of its own only if play shows a player wants one without the other.
   - **"Mute callouts"** holds it for as long as the mute lasts (until "callouts on", the game's stop or the app's restart, `docs/voice-callouts.md` "Silencing"), and it is not marked spoken. Unlike a callout's moment, a goal met is still true when the mute ends.
-  - **A press** cuts it, and it is then marked spoken, as a callout cut short is not played again. The player can ask which goals are met.
+  - **A press** cuts it, and it is then marked spoken, as a callout cut short is not shown again. The player can ask which goals are met.
 
 ## The Measure
 

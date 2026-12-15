@@ -17,7 +17,7 @@ The pipe's protocol, which the background app and the UI executable share (ADR 0
 - `NoteBounds` and `NoteErasure` (`Notes.cs`): the bounds of Mags's notes as they cross the pipe, with the check of an erase (`Holds`), and what became of an erase, for `notes`, `eraseNote` and `eraseAllNotes` (`docs/app-pipe.md` "Mags's Notes").
 - `ActionKind`, `ActionOutcome`, `ActionRefusal`, `ActionStep` and `OfferedDownload`: an action's kind, how it ended and why one was not started, each a fixed set, so that no text crosses the pipe about an action; its progress; and one download of the Voice Files page's offer.
 - `ButtonMode`, `ButtonRefusal`, `MuteKeyRefusal` and `MuteKeyOption`: a push-to-talk mode, why a picked button or a mute key can't be used, each a fixed set, and one of the keys the mute key may be.
-- `DeviceOption`: a connected playback device in `playbackDevices`, or a microphone in `microphones`, with its ID, name and whether it is Windows' default.
+- `DeviceOption`: a connected microphone in `microphones`, with its ID, name and whether it is Windows' default.
 - `UnboundPhrase`: a fixed phrase whose action has no keyboard binding in `phrases`, with its variants, where the game's key-bindings screen shows its action, and the action's map and name.
 - `Hotkey` and `HotkeyRefusal`: a combination of a key, as the game names it, and Ctrl, Alt, Shift and Win, as the overlay's hotkey, with the rule for which may be one (`IsAllowed`) and its text for a player; and why one was not kept or was let go, a fixed set.
 - `GameFolderProblem`: why a game's folder set is not used, or one picked was not kept, a fixed set the window puts into words, so that no path crosses back in a reason.

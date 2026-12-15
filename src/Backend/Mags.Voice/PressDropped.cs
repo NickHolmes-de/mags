@@ -1,7 +1,7 @@
 namespace Mags.Voice;
 
 /// <summary>
-/// A press that came to nothing, of which the player is told (docs/voice-callouts.md "What the Player Hears").
+/// A press that came to nothing, of which the player is told (docs/voice-callouts.md "What the Player Is Shown").
 /// </summary>
 public enum PressDropped
 {

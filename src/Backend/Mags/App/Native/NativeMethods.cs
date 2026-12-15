@@ -9,13 +9,6 @@ namespace Mags.App.Native;
 /// </summary>
 internal static partial class NativeMethods
 {
-    /// <summary>Plays a system sound, asynchronously; a sound that can't play is skipped.</summary>
-    public static void Play(SystemSound sound) => MessageBeep((uint)sound);
-
-    [LibraryImport("user32.dll", EntryPoint = "MessageBeep")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool MessageBeep(uint type);
-
     /// <summary>
     /// Whether the foreground window is one of the process <paramref name="processId"/>'s, by the window's process ID,
     /// which opens no handle to any process (DATA-26).

@@ -7,12 +7,10 @@ public sealed class SpeakerTests : IDisposable
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
     private readonly List<string> _events = [];
     private readonly List<SpokenLine> _lines = [];
     private readonly StringWriter _logText = new();
     private readonly TimerTime _time = new();
-    private readonly FakeAudioOutput _output = new();
     private readonly FakeVoice _voice;
     private readonly Speaker _speaker;
 
@@ -26,18 +24,6 @@ public sealed class SpeakerTests : IDisposable
     {
         _speaker.Dispose();
         _logText.Dispose();
-        if (Directory.Exists(_folder))
-        {
-            Directory.Delete(_folder, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void Start_WithClipsMissing_SaysSo()
-    {
-        _speaker.Start();
-
-        Assert.True(_speaker.ClipsMissing);
     }
 
     [Fact]
@@ -50,75 +36,88 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void Say_AClipPlaced_PlaysIt()
-    {
-        PlaceClips();
-        _speaker.Start();
-
-        _speaker.Say(new ClipSaying("say_again"));
-        Quiet();
-
-        Assert.False(_speaker.ClipsMissing);
-        Assert.NotEmpty(_output.Samples);
-        Assert.Contains("The clip say_again played", Log(), StringComparison.Ordinal);
-        Assert.DoesNotContain(_events, e => e.StartsWith("clip", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Say_AClipMissing_HasASystemSoundStandIn()
+    public void Say_AFixedLine_ShowsItsWordsForTheirReadingTime_AndLogsOnlyItsName()
     {
         _speaker.Start();
 
-        _speaker.Say(new ClipSaying("no_focus"));
+        _speaker.Say(new LineSaying("no_focus"));
+        ReadThrough(1, checkBefore: () => Assert.Equal([new SpokenLine(SpokenKind.Fixed, "The game needs the focus.")], _lines));
         Quiet();
 
-        Assert.Equal(["clip no_focus"], _events);
-        Assert.Contains("A system sound stood in for the clip no_focus", Log(), StringComparison.Ordinal);
+        Assert.Equal([TimeSpan.FromSeconds(3)], _time.Dues);
+        Assert.Contains("The line no_focus was shown", Log(), StringComparison.Ordinal);
+        Assert.DoesNotContain("focus.", Log(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AClipsEnd_IsToldOnceItHasPlayed_AfterTheClipAheadOfIt()
+    public void Say_ACalloutARefusalAndAnAnswer_ShowsEachForItsReadingTime_WithNoSetting()
     {
-        PlaceClips();
+        using var speaker = NewSpeaker(SilentVoice.Instance);
+        speaker.Start();
+        speaker.Hold(true);
+        speaker.Say(new LineSaying(FixedLines.HydrogenTight, SpeechPriority.Callout));
+        speaker.Say(new LineSaying(FixedLines.Refused));
+        speaker.Say(new TextSaying("Mining made twelve."));
+
+        speaker.Hold(false);
+        ReadThrough(1, checkBefore: () => Assert.Single(_lines));
+        ReadThrough(2, checkBefore: () => Assert.Equal(2, _lines.Count));
+        ReadThrough(3, checkBefore: () => Assert.Equal(3, _lines.Count));
+        Assert.True(speaker.WaitUntilQuiet(Wait));
+
+        Assert.Equal(
+            [
+                new SpokenLine(SpokenKind.Fixed, "The game refused that."),
+                new SpokenLine(SpokenKind.Answer, "Mining made twelve."),
+                new SpokenLine(SpokenKind.Callout, "Hydrogen is tight for this trip."),
+            ],
+            _lines);
+        Assert.Equal([TimeSpan.FromSeconds(2.7), TimeSpan.FromSeconds(2.4), TimeSpan.FromSeconds(3.3)], _time.Dues);
+        Assert.Contains("Showed 1 sentences of Answer text, 0 of them said aloud", Log(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFixedLinesEnd_IsToldOnceItsReadingTimeRanOut_AfterTheLineAheadOfIt()
+    {
         _speaker.Start();
         _speaker.Hold(true);
 
-        _speaker.Say(new ClipSaying("say_again", Ended: began => _events.Add($"say_again ended {began}")));
-        _speaker.Say(new ClipSaying("confirm_eject", Ended: began => _events.Add($"confirm_eject ended {began}")));
-        Assert.Empty(_events);
+        _speaker.Say(new LineSaying("say_again", Ended: began => _events.Add($"say_again ended {began}")));
+        _speaker.Say(new LineSaying("confirm_eject", Ended: began => _events.Add($"confirm_eject ended {began}")));
         _speaker.Hold(false);
+        ReadThrough(1, checkBefore: () => Assert.Equal(["show Say again."], _events));
+        ReadThrough(2);
         Quiet();
 
-        Assert.Equal(["say_again ended True", "confirm_eject ended True"], _events);
-        Assert.True(Log().IndexOf("The clip confirm_eject played", StringComparison.Ordinal) > Log().IndexOf("The clip say_again played", StringComparison.Ordinal));
+        Assert.Equal(["show Say again.", "say_again ended True", "show Eject? Say confirm.", "confirm_eject ended True"], _events);
     }
 
     [Fact]
-    public void AClipsEnd_WithASystemSoundStandingIn_SaysItDidNotPlay()
+    public void AFixedLineNotInTheTable_IsNotShown_AndSaysItDidNotBegin()
     {
         _speaker.Start();
 
-        _speaker.Say(new ClipSaying("confirm_eject", Ended: began => _events.Add($"ended {began}")));
+        _speaker.Say(new LineSaying("not_a_line", Ended: began => _events.Add($"ended {began}")));
         Quiet();
 
-        Assert.Equal(["clip confirm_eject", "ended False"], _events);
+        Assert.Equal(["ended False"], _events);
+        Assert.Empty(_lines);
     }
 
     [Fact]
-    public void AClipsEnd_WithTheSpeakerOff_IsToldAtOnce()
+    public void AFixedLinesEnd_WithTheSpeakerOff_IsToldAtOnce()
     {
-        _speaker.Say(new ClipSaying("confirm_eject", Ended: began => _events.Add($"ended {began}")));
+        _speaker.Say(new LineSaying("confirm_eject", Ended: began => _events.Add($"ended {began}")));
 
         Assert.Equal(["ended False"], _events);
     }
 
     [Fact]
-    public void AClipsEnd_DroppedBySilence_SaysItDidNotPlay()
+    public void AFixedLinesEnd_DroppedBySilence_SaysItDidNotBegin()
     {
-        PlaceClips();
         _speaker.Start();
         _speaker.Hold(true);
-        _speaker.Say(new ClipSaying("confirm_eject", Ended: began => _events.Add($"ended {began}")));
+        _speaker.Say(new LineSaying("confirm_eject", Ended: began => _events.Add($"ended {began}")));
 
         _speaker.Silence();
 
@@ -174,61 +173,90 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void Say_TextThroughTheSilentVoice_IsShownSentenceBySentence_WhileTheClipsStillPlay()
+    public void Say_TextThroughTheSilentVoice_IsShownSentenceBySentence_AfterAFixedLine()
     {
-        PlaceClips();
         using var speaker = NewSpeaker(SilentVoice.Instance);
         speaker.Start();
         speaker.Hold(true);
 
-        speaker.Say(new ClipSaying("say_again"));
+        speaker.Say(new LineSaying("say_again"));
         speaker.Say(new TextSaying("First one. Second two."));
         speaker.Hold(false);
-        ReadThrough(1, checkBefore: () => Assert.Equal(2, _lines.Count));
-        ReadThrough(2, checkBefore: () => Assert.Equal(3, _lines.Count));
+        ReadThrough(1, checkBefore: () => Assert.Single(_lines));
+        ReadThrough(2, checkBefore: () => Assert.Equal(2, _lines.Count));
+        ReadThrough(3, checkBefore: () => Assert.Equal(3, _lines.Count));
         Assert.True(speaker.WaitUntilQuiet(Wait));
 
         Assert.Equal(
             [
-                new SpokenLine(SpokenKind.Clip, "Say again."),
+                new SpokenLine(SpokenKind.Fixed, "Say again."),
                 new SpokenLine(SpokenKind.Answer, "First one."),
                 new SpokenLine(SpokenKind.Answer, "Second two."),
             ],
             _lines);
-        Assert.NotEmpty(_output.Samples);
-        Assert.Equal([TimeSpan.FromSeconds(2.1), TimeSpan.FromSeconds(2.1)], _time.Dues);
-        Assert.Contains("The clip say_again played", Log(), StringComparison.Ordinal);
+        Assert.Equal([TimeSpan.FromSeconds(2.1), TimeSpan.FromSeconds(2.1), TimeSpan.FromSeconds(2.1)], _time.Dues);
         Assert.Contains("Showed 2 sentences of Answer text, 0 of them said aloud", Log(), StringComparison.Ordinal);
+        Assert.DoesNotContain("First", Log(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Queue_PlaysAnAnswerBeforeACalloutBeforeADebrief()
+    public void Say_APressDuringALinesReadingTime_DropsTheRest()
+    {
+        using var speaker = NewSpeaker(SilentVoice.Instance);
+        speaker.Start();
+
+        speaker.Say(new TextSaying("First one. Second two."));
+        Assert.True(SpinWait.SpinUntil(() => _time.Dues.Count == 1, Wait));
+        speaker.Hold(true);
+        speaker.Hold(false);
+        Assert.True(speaker.WaitUntilQuiet(Wait));
+
+        Assert.Single(_lines);
+        Assert.Contains("stopped by a press, and dropped", Log(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hold_StopsTheFixedLineShown_AndDropsIt()
+    {
+        _speaker.Start();
+
+        _speaker.Say(new LineSaying("say_again"));
+        Assert.True(SpinWait.SpinUntil(() => _time.Dues.Count == 1, Wait));
+        _speaker.Hold(true);
+        _speaker.Hold(false);
+        Quiet();
+
+        Assert.Contains("stopped by a press, and dropped: the line say_again", Log(), StringComparison.Ordinal);
+        Assert.DoesNotContain("The line say_again was shown", Log(), StringComparison.Ordinal);
+    }
+    [Fact]
+    public void Queue_ShowsAnAnswerBeforeACalloutBeforeADebrief()
     {
         _speaker.Start();
         _speaker.Hold(true);
 
         _speaker.Say(new TextSaying("Two.", SpeechPriority.Debrief));
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
-        _speaker.Say(new ClipSaying("no_focus"));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout));
+        _speaker.Say(new LineSaying("no_focus"));
         _speaker.Hold(false);
         Quiet();
 
-        Assert.Equal(["clip no_focus", "clip hydrogen_tight", "say Two."], _events);
+        Assert.Equal(["show The game needs the focus.", "show Hydrogen is tight for this trip.", "say Two."], _events);
     }
 
     [Fact]
-    public void Queue_PlaysARemarkLast_AndShowsItAsAnAnswer()
+    public void Queue_ShowsARemarkLast_AsAnAnswer()
     {
         _speaker.Start();
         _speaker.Hold(true);
 
         _speaker.Say(new TextSaying("First one.", SpeechPriority.Remark));
         _speaker.Say(new TextSaying("Two.", SpeechPriority.Debrief));
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout));
         _speaker.Hold(false);
         Quiet();
 
-        Assert.Equal(["clip hydrogen_tight", "say Two.", "say First one."], _events);
+        Assert.Equal(["show Hydrogen is tight for this trip.", "say Two.", "say First one."], _events);
         Assert.Equal(new SpokenLine(SpokenKind.Answer, "First one."), _lines[^1]);
     }
 
@@ -241,7 +269,7 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark));
         Quiet();
 
-        Assert.Equal(["say First one.", "clip hydrogen_tight", "say Second two."], _events);
+        Assert.Equal(["say First one.", "show Hydrogen is tight for this trip.", "say Second two."], _events);
     }
 
     [Fact]
@@ -286,7 +314,7 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void Busy_SaysWhetherASayingOfThePriorityWaitsOrPlays()
+    public void Busy_SaysWhetherASayingOfThePriorityWaitsOrIsShown()
     {
         using var playing = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -313,21 +341,21 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void Queue_RaisesEachLineAsItStarts_WithAClipsWordsAndASentenceAsWritten()
+    public void Queue_RaisesEachLineAsItStarts_WithAFixedLinesWordsAndASentenceAsWritten()
     {
         _speaker.Start();
         _speaker.Hold(true);
 
         _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Debrief));
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
-        _speaker.Say(new ClipSaying("no_focus"));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout));
+        _speaker.Say(new LineSaying("no_focus"));
         _speaker.Say(new TextSaying("Mining made 12,400 aUEC."));
         _speaker.Hold(false);
         Quiet();
 
         Assert.Equal(
             [
-                new SpokenLine(SpokenKind.Clip, "The game needs the focus."),
+                new SpokenLine(SpokenKind.Fixed, "The game needs the focus."),
                 new SpokenLine(SpokenKind.Answer, "Mining made 12,400 aUEC."),
                 new SpokenLine(SpokenKind.Callout, "Hydrogen is tight for this trip."),
                 new SpokenLine(SpokenKind.Debrief, "First one."),
@@ -349,9 +377,10 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Start();
         _speaker.Hold(true);
 
-        _speaker.Say(new ClipSaying("no_focus"));
+        _speaker.Say(new LineSaying("no_focus"));
         _speaker.Say(new TextSaying("First one."));
         _speaker.Hold(false);
+        ReadThrough(1);
 
         Assert.True(quiet.Wait(Wait, TestContext.Current.CancellationToken));
         Assert.Equal(2, _lines.Count);
@@ -363,7 +392,7 @@ public sealed class SpeakerTests : IDisposable
     {
         _speaker.Start();
 
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout, () => false));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout, () => false));
         Quiet();
 
         Assert.Empty(_lines);
@@ -378,7 +407,7 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Debrief));
         Quiet();
 
-        Assert.Equal(["say First one.", "clip hydrogen_tight", "say Second two."], _events);
+        Assert.Equal(["say First one.", "show Hydrogen is tight for this trip.", "say Second two."], _events);
     }
 
     [Fact]
@@ -390,11 +419,11 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Say(new TextSaying("First one. Second two."));
         Quiet();
 
-        Assert.Equal(["say First one.", "say Second two.", "clip hydrogen_tight"], _events);
+        Assert.Equal(["say First one.", "say Second two.", "show Hydrogen is tight for this trip."], _events);
     }
 
     [Fact]
-    public void AnAnswerQueuedWhole_PressedInItsFirstSentence_PlaysNoneOfTheRest()
+    public void AnAnswerQueuedWhole_PressedInItsFirstSentence_ShowsNoneOfTheRest()
     {
         // A round-2 answer is queued whole; the press in its first sentence ends its exchange, as CommandRunner does.
         using var exchange = new CancellationTokenSource();
@@ -476,16 +505,16 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void Remark_InTheSilentMode_IsBegunAsItsFirstLineIsShown()
+    public void Remark_ThroughTheSilentVoice_IsBegunAsItsFirstLineIsShown()
     {
         var begun = 0;
-        _speaker.SetSilent(true);
-        _speaker.Start();
+        using var speaker = NewSpeaker(SilentVoice.Instance);
+        speaker.Start();
 
-        _speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark, Begun: () => begun++));
+        speaker.Say(new TextSaying("First one. Second two.", SpeechPriority.Remark, Begun: () => begun++));
         ReadThrough(1);
         ReadThrough(2);
-        Quiet();
+        Assert.True(speaker.WaitUntilQuiet(Wait));
 
         Assert.Equal(1, begun);
         Assert.Equal(2, _lines.Count);
@@ -520,7 +549,7 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void AnAnswerWhoseExchangeRuns_PlaysInFull()
+    public void AnAnswerWhoseExchangeRuns_IsShownInFull()
     {
         using var exchange = new CancellationTokenSource();
         _speaker.Start();
@@ -537,35 +566,18 @@ public sealed class SpeakerTests : IDisposable
     }
 
     [Fact]
-    public void Hold_StopsWhatPlays_AndDropsIt()
-    {
-        PlaceClips();
-        _speaker.Start();
-        _output.Playing.Reset();
-
-        _speaker.Say(new ClipSaying("say_again"));
-        Assert.True(_output.Draining.Wait(Wait, TestContext.Current.CancellationToken));
-        _speaker.Hold(true);
-        _speaker.Hold(false);
-        Quiet();
-
-        Assert.Contains("stopped by a press, and dropped: the clip say_again", Log(), StringComparison.Ordinal);
-        Assert.DoesNotContain("The clip say_again played", Log(), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Hold_LetsNothingStart_UntilReleased()
     {
         _speaker.Start();
         _speaker.Hold(true);
 
-        _speaker.Say(new ClipSaying("no_focus"));
+        _speaker.Say(new LineSaying("no_focus"));
 
         Assert.False(_speaker.WaitUntilQuiet(TimeSpan.FromMilliseconds(200)));
         Assert.Empty(_events);
         _speaker.Hold(false);
         Quiet();
-        Assert.Equal(["clip no_focus"], _events);
+        Assert.Equal(["show The game needs the focus."], _events);
     }
 
     [Fact]
@@ -574,7 +586,7 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Start();
         _speaker.Hold(true);
 
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout));
         _time.Advance(TimeSpan.FromSeconds(31));
         _speaker.Hold(false);
         Quiet();
@@ -588,42 +600,11 @@ public sealed class SpeakerTests : IDisposable
     {
         _speaker.Start();
 
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout, StillDue: () => false));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout, StillDue: () => false));
         Quiet();
 
         Assert.Empty(_events);
         Assert.Contains("was dropped, since its condition is gone", Log(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void CheckAgain_ClipsPlacedMeanwhile_ArePlayed()
-    {
-        _speaker.Start();
-        _speaker.Say(new ClipSaying("say_again"));
-        Quiet();
-        Assert.True(_speaker.ClipsMissing);
-
-        PlaceClips();
-        _speaker.CheckAgain();
-        _speaker.Say(new ClipSaying("say_again"));
-        Quiet();
-
-        Assert.False(_speaker.ClipsMissing);
-        Assert.Equal(["clip say_again"], _events);
-        Assert.Contains("The clip say_again played", Log(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void CheckAgain_BeforeTheStartOrAfterTheExit_DoesNothing()
-    {
-        _speaker.CheckAgain();
-        Assert.False(_speaker.ClipsMissing);
-
-        _speaker.Start();
-        _speaker.Dispose();
-        _speaker.CheckAgain();
-
-        Assert.DoesNotContain("Checked the clips again", Log(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -634,28 +615,11 @@ public sealed class SpeakerTests : IDisposable
         Quiet();
 
         _speaker.Dispose();
-        _speaker.Say(new ClipSaying("no_focus"));
+        _speaker.Say(new LineSaying("no_focus"));
         _speaker.Start();
         _speaker.Dispose();
 
         Assert.Equal(["say First one."], _events);
-    }
-
-    [Fact]
-    public void Playback_ThatFails_IsLogged_AndTheQueueGoesOn()
-    {
-        PlaceClips();
-        _speaker.Start();
-        _output.Fail = true;
-
-        _speaker.Say(new ClipSaying("say_again"));
-        Quiet();
-        _output.Fail = false;
-        _speaker.Say(new ClipSaying("cancelled"));
-        Quiet();
-
-        Assert.Contains("Playback failed", Log(), StringComparison.Ordinal);
-        Assert.Contains("The clip cancelled played", Log(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -664,13 +628,13 @@ public sealed class SpeakerTests : IDisposable
         _speaker.Start();
         _speaker.Hold(true);
 
-        _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout, () => throw new FormatException("MARKER")));
-        _speaker.Say(new ClipSaying("no_focus", SpeechPriority.Debrief));
+        _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout, () => throw new FormatException("MARKER")));
+        _speaker.Say(new LineSaying("no_focus", SpeechPriority.Debrief));
         _speaker.Hold(false);
         Quiet();
 
-        Assert.Equal(["clip no_focus"], _events);
-        Assert.Contains("Speaking failed, so this was dropped: the clip hydrogen_tight: FormatException", Log(), StringComparison.Ordinal);
+        Assert.Equal(["show The game needs the focus."], _events);
+        Assert.Contains("Speaking failed, so this was dropped: the line hydrogen_tight: FormatException", Log(), StringComparison.Ordinal);
         Assert.DoesNotContain("MARKER", Log(), StringComparison.Ordinal);
     }
 
@@ -691,110 +655,30 @@ public sealed class SpeakerTests : IDisposable
         Assert.DoesNotContain("MARKER", Log(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Silent_EachSayingShowsItsLinesForTheirReadingTime_AndPlaysNothing()
-    {
-        PlaceClips();
-        _speaker.SetSilent(true);
-        _speaker.Start();
-        _speaker.Hold(true);
-        _speaker.Say(new ClipSaying("no_focus", Ended: began => _events.Add($"ended {began}")));
-        _speaker.Say(new ToneSaying());
-        _speaker.Say(new TextSaying("First one. Second two."));
-
-        _speaker.Hold(false);
-        ReadThrough(1, checkBefore: () =>
-        {
-            // The clip's line shows, and its end waits for its reading time.
-            Assert.Single(_lines);
-            Assert.Empty(_events);
-        });
-        ReadThrough(2);
-        ReadThrough(3);
-        Quiet();
-
-        Assert.Equal(
-            [
-                new SpokenLine(SpokenKind.Clip, "The game needs the focus."),
-                new SpokenLine(SpokenKind.Answer, "First one."),
-                new SpokenLine(SpokenKind.Answer, "Second two."),
-            ],
-            _lines);
-        Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(2.1), TimeSpan.FromSeconds(2.1)], _time.Dues);
-        Assert.Equal(["ended True"], _events);
-        Assert.Empty(_output.Samples);
-        Assert.Contains("The tone was not played, since the silent mode is on", Log(), StringComparison.Ordinal);
-        Assert.Contains("Showed 2 sentences of Answer text, 0 of them said aloud", Log(), StringComparison.Ordinal);
-        Assert.DoesNotContain("First", Log(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Silent_APressDuringALinesReadingTime_DropsTheRest()
-    {
-        _speaker.SetSilent(true);
-        _speaker.Start();
-
-        _speaker.Say(new TextSaying("First one. Second two."));
-        Assert.True(SpinWait.SpinUntil(() => _time.Dues.Count == 1, Wait));
-        _speaker.Hold(true);
-        _speaker.Hold(false);
-        Quiet();
-
-        Assert.Single(_lines);
-        Assert.Contains("stopped by a press, and dropped", Log(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Silent_SwitchedOff_HandsTheNextSayingToTheVoice()
-    {
-        _speaker.SetSilent(true);
-        _speaker.Start();
-        Quiet();
-
-        _speaker.SetSilent(false);
-        _speaker.Say(new TextSaying("First one."));
-        Quiet();
-
-        Assert.Equal(["say First one."], _events);
-        Assert.Empty(_time.Dues);
-    }
-
-    [Fact]
-    public void Silent_SwitchedOnWhileRunning_ShowsTheNextSaying_AndHandsTheVoiceNothing()
-    {
-        _speaker.Start();
-
-        _speaker.SetSilent(true);
-        _speaker.Say(new TextSaying("First one."));
-        ReadThrough(1);
-        Quiet();
-
-        Assert.Equal([new SpokenLine(SpokenKind.Answer, "First one.")], _lines);
-        Assert.Empty(_events);
-    }
-
     private Speaker NewSpeaker(ISpeechSynthesis voice)
     {
-        var speaker = new Speaker(_output, voice, new ClipFiles(_folder), StandIn, _time, new AppLog(_logText, TimeProvider.System, profile: null));
-        speaker.Started += _lines.Add;
+        var speaker = new Speaker(voice, _time, new AppLog(_logText, TimeProvider.System, profile: null));
+        speaker.Started += line =>
+        {
+            _lines.Add(line);
+            if (line.Kind is SpokenKind.Fixed or SpokenKind.Callout)
+            {
+                lock (_events)
+                {
+                    _events.Add($"show {line.Text}");
+                }
+            }
+        };
         return speaker;
     }
 
-    private void StandIn(string clip)
-    {
-        lock (_events)
-        {
-            _events.Add($"clip {clip}");
-        }
-    }
-
-    /// <summary>Queues a callout as the voice says <paramref name="sentence"/>, so that it waits while the sentence plays.</summary>
+    /// <summary>Queues a callout as the voice says <paramref name="sentence"/>, so that it waits while the sentence is shown.</summary>
     private void CalloutDuring(string sentence) =>
         _voice.Saying = said =>
         {
             if (said == sentence)
             {
-                _speaker.Say(new ClipSaying("hydrogen_tight", SpeechPriority.Callout));
+                _speaker.Say(new LineSaying("hydrogen_tight", SpeechPriority.Callout));
             }
         };
 
@@ -808,9 +692,16 @@ public sealed class SpeakerTests : IDisposable
         _time.FireAll();
     }
 
-    private void Quiet() => Assert.True(_speaker.WaitUntilQuiet(Wait));
+    /// <summary>Waits until the speaker is quiet, ending each reading time as it begins.</summary>
+    private void Quiet()
+    {
+        var until = DateTime.UtcNow + Wait;
+        while (!_speaker.WaitUntilQuiet(TimeSpan.FromMilliseconds(10)))
+        {
+            Assert.True(DateTime.UtcNow < until, "The speaker did not go quiet");
+            _time.FireAll();
+        }
+    }
 
     private string Log() => _logText.ToString();
-
-    private void PlaceClips() => ClipFilesTests.PlaceAll(_folder);
 }

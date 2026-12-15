@@ -1,14 +1,14 @@
 # What the App Says
 
-The part of voice (`docs/voice.md`) on what the player hears: the answers and their words, when the app speaks unasked and what silences it, the app's own phrases, and the callouts.
+The part of voice (`docs/voice.md`) on what the player is shown: the answers and their words, when the app speaks unasked and what silences it, the app's own phrases, and the callouts.
 
-## What the Player Hears
+## What the Player Is Shown
 
-Quiet by default (`docs/brief.md` "Voice"): a command that was sent gets a short tone, since the game shows the result, and a command that was not sent gets a spoken clip saying why. The clips are prerecorded, so that they play at once (`docs/voice-speaking.md` "The Clips"). The callouts' clips are in "The Callouts", and the app's own phrases' in "The App's Own Phrases".
+Quiet by default (`docs/brief.md` "Voice"): a command that was sent shows only as sent, since the game shows the result, and a command that was not sent shows a fixed line saying why. Every line is shown in the overlay's voice panel, and nothing is heard (`docs/voice.md` "Shown in Place of Speech"); the lines are a table in the code, so that each is shown at once (`docs/voice.md` "The Fixed Lines"). The callouts' lines are in "The Callouts", and the app's own phrases' in "The App's Own Phrases".
 
-| When | What plays |
+| When | What is shown |
 |---|---|
-| Every command of an utterance sent | a short acknowledgement tone |
+| Every command of an utterance sent | nothing of its own: the command, marked ✓ as sent |
 | Not understood, or a confirmation with nothing waiting | "Say again." |
 | An utterance for the LLM, with no key | "No key for answers." |
 | An utterance for the LLM, its request failed, timed out or refused, its answer held no text, or the exchange failed in any other way | "No answer came." |
@@ -24,9 +24,7 @@ Quiet by default (`docs/brief.md` "Voice"): a command that was sent gets a short
 | A destructive command waiting | its question, such as "Eject? Say confirm." |
 | A confirmation not given, or cancelled | "Cancelled." |
 
-- **They play on the app's playback device** (`docs/voice-speaking.md` "Where the App Speaks"): to the player alone, unless the player routed it into the chat too.
-- **A clip that is missing** has a Windows system sound stand in for it (`MessageBeep`): the question sound for a destructive command's question, and the exclamation sound for every other clip. The log records which clip it stands in for ("A system sound stood in for the clip no_focus"). The tone needs no file, so it always plays.
-- **Every reply goes through the speaker's queue** ("The Rules"), as an answer: `BackgroundApp` turns each `Reply` of `CommandRunner`, a union with a case for each reply above and `Question(FixedPhrase Command, Ended)` the only one naming a command, into the tone or its clip, a question's clip carrying its `Ended` (`docs/voice-commands.md` "Destructive Actions"), and each `PressDropped` that `PushToTalk` raises into "Too long." or "Can't mute the chat.". The button is still held when either is raised, so the speaker plays it at the release.
+- **Every reply goes through the speaker's queue** ("The Rules"), as an answer: `BackgroundApp` turns each `Reply` of `CommandRunner`, a union with a case for each reply above and `Question(FixedPhrase Command, Ended)` the only one naming a command, into its line, or nothing for a command sent, a question's line carrying its `Ended` (`docs/voice-commands.md` "Destructive Actions"), and each `PressDropped` that `PushToTalk` raises into "Too long." or "Can't mute the chat.". The button is still held when either is raised, so the speaker shows it at the release.
 
 ## When the App Speaks Unasked
 
@@ -34,21 +32,21 @@ What the app says without being asked: the callouts, the debriefs and Mags's rem
 
 ### The Rules
 
-- **One voice at a time.** Everything the app says goes through one queue, `Speaker`, on a thread of its own from voice's load to the app's exit, in this order of priority: what answers the player's own utterance (the clips above and an answer), then a callout, then a debrief, then a remark ("Mags's Moments"). A callout waits for the end of an answer, and plays between two sentences of a debrief or a remark, which then goes on.
-- **Nothing plays while a push-to-talk button is held**, so that the microphone never hears the app. A press stops whatever is playing at once: `PushToTalk` raises `Held` as a button comes to be held and as it is let go, and the speaker stops and waits meanwhile. A clip or an answer cut short is dropped too, since the player pressed to speak again, and so is the rest of that answer still queued: the press ends its exchange, and the speaker drops a sentence whose exchange has ended rather than speak it after the release (`docs/voice-llm.md` "One Exchange"). A callout cut short is not played again, since the player heard its start. A debrief cut short is dropped, and "debrief" asks for it again ("The App's Own Phrases"). So a tap of either button, too short to be a command, silences the app for that moment.
-- **A saying that fails is dropped, and the queue goes on**: playback that fails is logged as a warning, and any other exception is logged by its type (DATA-6), as the dispatcher logs one, so that one saying can't end the speaker's thread. A voice that fails to load in any way is missing, as when its files are, so that the speaker never throws on its account.
+- **One voice at a time.** Everything the app says goes through one queue, `Speaker`, on a thread of its own from voice's load to the app's exit, in this order of priority: what answers the player's own utterance (the lines above and an answer), then a callout, then a debrief, then a remark ("Mags's Moments"). A callout waits for the end of an answer, and is shown between two sentences of a debrief or a remark, which then goes on.
+- **Nothing is shown while a push-to-talk button is held**, so that the panel shows what the player says. A press stops whatever is shown at once: `PushToTalk` raises `Held` as a button comes to be held and as it is let go, and the speaker stops and waits meanwhile. A line or an answer cut short is dropped too, since the player pressed to speak again, and so is the rest of that answer still queued: the press ends its exchange, and the speaker drops a sentence whose exchange has ended rather than speak it after the release (`docs/voice-llm.md` "One Exchange"). A callout cut short is not shown again, since the player saw its start. A debrief cut short is dropped, and "debrief" asks for it again ("The App's Own Phrases"). So a tap of either button, too short to be a command, silences the app for that moment.
+- **A saying that fails is dropped, and the queue goes on**: an exception is logged by its type (DATA-6), as the dispatcher logs one, so that one saying can't end the speaker's thread. A voice that fails to load in any way is missing, as when its files are, so that the speaker never throws on its account.
 - **An answer's sentence is checked just before it is spoken**, and dropped when its exchange has ended (`TextSaying.Exchange`), so that an answer the player moved on from says nothing more.
-- **Each callout is checked again just before it plays**, and dropped if its condition no longer holds, as when the ship has refuelled while an answer played. A callout that has waited 30 seconds is dropped, since it speaks of a moment that has passed.
-- **At most one callout in 30 seconds**, whichever it is, besides each callout's own limit ("The Callouts"), so that two readings crossing their thresholds together are not heard back to back. The later one waits, within its 30 seconds.
-- **Only while the game runs** and the player is in the universe, for a callout, which are facts of play, not a mode. A debrief needs neither, so that a session's end is debriefed once the game has gone. Neither waits on push-to-talk: one plays though no button is picked.
-- **The rules are a plain class**, `Callouts` in `Mags.Voice` (`Speaking/`), fed the readings and the ledger's events as cases of its own input union, `CalloutInput(HydrogenMinutes, FlightState, Refilled, CalloutTick, TripFuel)`, taken by an exhaustive switch, with the time, and returning the clips due, at most one at a time. So a test drives each rule with made-up readings and a made-up clock, with no game, ledger or audio. `CalloutFeed` feeds it on the dispatcher, and `BackgroundApp` passes it on: the hydrogen through `HydrogenEndurance`, `CurrentTrip`'s seat, ship and landing as a `FlightState` when they change, and the recorder's confirmed refill as `Refilled`; the stream going down is a `FlightState` out of the universe ("Hydrogen at This Burn"). A frame reaches the rules only when the flight changes, and the hydrogen only at a step of 0.01, so in steady flight neither may come for a minute or more. So `CalloutClock`, a job of the scheduler, feeds a `CalloutTick` every second while the stream is up, and the 15 seconds' hold and the 30 seconds' gap pass whether or not anything changed. Each clip due goes to the speaker as a callout, with `Callouts.StillDue` as its check before it plays.
+- **Each callout is checked again just before it is shown**, and dropped if its condition no longer holds, as when the ship has refuelled while an answer was shown. A callout that has waited 30 seconds is dropped, since it speaks of a moment that has passed.
+- **At most one callout in 30 seconds**, whichever it is, besides each callout's own limit ("The Callouts"), so that two readings crossing their thresholds together are not shown back to back. The later one waits, within its 30 seconds.
+- **Only while the game runs** and the player is in the universe, for a callout, which are facts of play, not a mode. A debrief needs neither, so that a session's end is debriefed once the game has gone. Neither waits on push-to-talk: one is shown though no button is picked.
+- **The rules are a plain class**, `Callouts` in `Mags.Voice` (`Speaking/`), fed the readings and the ledger's events as cases of its own input union, `CalloutInput(HydrogenMinutes, FlightState, Refilled, CalloutTick, TripFuel)`, taken by an exhaustive switch, with the time, and returning the lines due, at most one at a time. So a test drives each rule with made-up readings and a made-up clock, with no game, ledger or overlay. `CalloutFeed` feeds it on the dispatcher, and `BackgroundApp` passes it on: the hydrogen through `HydrogenEndurance`, `CurrentTrip`'s seat, ship and landing as a `FlightState` when they change, and the recorder's confirmed refill as `Refilled`; the stream going down is a `FlightState` out of the universe ("Hydrogen at This Burn"). A frame reaches the rules only when the flight changes, and the hydrogen only at a step of 0.01, so in steady flight neither may come for a minute or more. So `CalloutClock`, a job of the scheduler, feeds a `CalloutTick` every second while the stream is up, and the 15 seconds' hold and the 30 seconds' gap pass whether or not anything changed. Each line due goes to the speaker as a callout, with `Callouts.StillDue` as its check before it is shown.
 
 ### Silencing
 
-- **The silent mode silences every sound**, and shows what would be said in the overlay instead (`docs/voice.md` "The Silent Mode"): what follows is what silences the speaking nobody asked for, heard or shown, and a player who wants all of voice gone quits the app from the tray.
+- **What follows is what silences the speaking nobody asked for**, all of it shown (`docs/voice.md` "Shown in Place of Speech"), and a player who wants all of voice gone quits the app from the tray.
 - **The tray menu's "Callouts" and "Debriefs" items**, each with a check mark, switch each on and off. They are on until the player first switches them off, and kept in the settings, so that the choice lasts. The settings window's Audio page has a Callouts and a Debriefs switch too, which the background app keeps in step with the tray's, each way (`docs/app-pipe.md` "The Settings").
-- **"Mute callouts"**, spoken, silences both until "callouts on" or until the game stops. It is held in memory only (`Callouts.Muted`), so that a mute forgotten in one session does not silence the next. A callout that falls due while muted counts as played, so that nothing stale plays once the mute ends. The tray's items are the lasting setting, kept as `callouts` and `debriefs` in the settings. `CommandRunner` hands the app's own phrases to `OwnPhrases`, in the executable's `App`, which plays "Callouts muted." or "Callouts on.", and asks `DebriefTriggers` for a debrief.
-- **A press** stops what is playing ("The Rules").
+- **"Mute callouts"**, spoken, silences both until "callouts on" or until the game stops. It is held in memory only (`Callouts.Muted`), so that a mute forgotten in one session does not silence the next. A callout that falls due while muted counts as shown, so that nothing stale is shown once the mute ends. The tray's items are the lasting setting, kept as `callouts` and `debriefs` in the settings. `CommandRunner` hands the app's own phrases to `OwnPhrases`, in the executable's `App`, which shows "Callouts muted." or "Callouts on.", and asks `DebriefTriggers` for a debrief.
+- **A press** stops what is shown ("The Rules").
 - **Mags's remarks** have their own switch, the tray's "Remarks" and the Audio page's, kept as `remarks`, and "mute callouts" holds them too ("When He Never Speaks").
 
 ### The App's Own Phrases
@@ -57,8 +55,8 @@ Commands to the app, not to the game. They are matched as the fixed phrases are 
 
 | Phrase | Variants | What it does |
 |---|---|---|
-| mute callouts | quiet, be quiet | Silences the callouts, the debriefs and Mags's remarks until "callouts on" or the session's end. Plays "Callouts muted." |
-| callouts on | unmute callouts | Ends the mute. Plays "Callouts on." |
+| mute callouts | quiet, be quiet | Silences the callouts, the debriefs and Mags's remarks until "callouts on" or the session's end. Shows "Callouts muted." |
+| callouts on | unmute callouts | Ends the mute. Shows "Callouts on." |
 | debrief | debrief me, debrief run | The debrief of the last run closed this session, or of the session so far with none (`docs/voice-debriefs.md` "The Debriefs") |
 | debrief session | session debrief | The debrief of the session so far |
 
@@ -120,22 +118,21 @@ A moment opens only when all of these hold, and is dropped when any fails, never
 
 - **The game runs** and the player is in the universe with the stream up, as for a callout.
 - **Not in trouble**: no `under fire`, `just died` or `fuel low` situation, and no major item in the state note (`docs/crew-member-speech.md` "The Tone From the Situation"), since a remark then is noise.
-- **Not over anyone**: no push-to-talk button held; no exchange of the player's in flight, its answer queued or playing, or one ended in the last 2 minutes; no debrief due, waiting or playing; and no callout waiting or playing. So he never talks over the player or a warning.
-- **Not in the silent mode** (`docs/voice.md` "The Silent Mode"): a remark only shown would be a line of text nobody asked for over the game.
-- **A voice that speaks** behind the speaker's seam (`Speaker.HasVoice`, `docs/voice-speaking.md` "The Speaking Voice"), so that no request is made for a remark that can't be heard (#402's case for the debriefs). With no voice for now, no moment opens, and the Remarks switch says nothing of it, which waits on #744.
-- **A key set**: without one, or offline, a moment passes with no request and no clip.
+- **Not over anyone**: no push-to-talk button held; no exchange of the player's in flight, its answer queued or shown, or one ended in the last 2 minutes; no debrief due, waiting or shown; and no callout waiting or shown. So he never talks over the player or a warning.
+- **A voice that speaks** behind the speaker's seam (`Speaker.HasVoice`, `docs/voice.md` "The Speaking Voice"), so that no request is made for a remark that can't be heard (#402's case for the debriefs). With no voice for now, no moment opens, and the Remarks switch says nothing of it, which waits on #744.
+- **A key set**: without one, or offline, a moment passes with no request and nothing shown.
 - **"Remarks" on and no mute** (#718): the tray's "Remarks" item, with a check mark, and the Audio page's Remarks switch, kept in step as the callouts' and debriefs' are, on until the player first switches it off and kept in the settings as `remarks`, so that a player may keep the callouts' warnings and lose Mags's remarks, or the other way round, as the debriefs have a switch of their own; and no "mute callouts" ("quiet", "be quiet"), which holds remarks until "callouts on" or the game's stop, since "be quiet" said to Mags must quiet him. The app gives both together as `BackgroundApp.RemarksWanted` (`RemarkSwitch.Wanted` of the setting and `Callouts.Muted`), which `MomentWatch` reads as each moment falls due, so that a change takes effect at once.
 - **Within the bounds** above.
 
 Once opened:
 
 - **Its exchange ends as a player's does**, at a press, any utterance, a typed question or the shutdown (`docs/voice-llm.md` "One Exchange"), and its remark is dropped, since the player moved on. Its token is `CommandRunner.MomentExchange`'s, which a new moment's ends too, and is never the exchange in flight, so that a "cancel" never counts it.
-- **Checked again just before it plays**, as a callout is (`TextSaying.StillDue`): dropped when the situation was trouble at the last tick, a mute or the switch has silenced it, or it has waited 30 seconds (`Speaker.RemarkWait`).
-- **A press cuts it**, and it is not played again; the rest of it is dropped with its exchange. A press that finds only a remark cut no answer, so a "cancel" said then is answered as when nothing waits (`Speaker.Hold`).
+- **Checked again just before it is shown**, as a callout is (`TextSaying.StillDue`): dropped when the situation was trouble at the last tick, a mute or the switch has silenced it, or it has waited 30 seconds (`Speaker.RemarkWait`).
+- **A press cuts it**, and it is not shown again; the rest of it is dropped with its exchange. A press that finds only a remark cut no answer, so a "cancel" said then is answered as when nothing waits (`Speaker.Hold`).
 
 #### In the Queue
 
-- **A remark comes last** (`SpeechPriority.Remark`): after an answer, a callout and a debrief ("The Rules"), and before the Audio page's work. An answer or a callout plays between two of its sentences, as between a debrief's, and it goes on after, unless its exchange has ended.
+- **A remark comes last** (`SpeechPriority.Remark`): after an answer, a callout and a debrief ("The Rules"), and before the Audio page's work. An answer or a callout is shown between two of its sentences, as between a debrief's, and it goes on after, unless its exchange has ended.
 - **It does not count towards the 30 seconds between callouts**, so that a remark never holds a warning back: the gap is `Callouts`' own, kept from the callouts it gave, and no remark reaches it.
 
 #### The Measure
@@ -145,8 +142,8 @@ Once opened:
 
 #### The Code
 
-- **`MomentWatch`**, in the executable's `App`, a plain class as `Callouts` is, fed on the dispatcher with its own input union, `MomentInput`: a `MomentTick` each second from `CalloutClock` with what the game shows (`MomentNow`: in the universe, the session, the seat, the landing, the stop's key, in port, a fire light lit, the fuel low, the last death and trouble), and `MomentNow.Away` as the stream goes down; the recorder's hydrogen refills; each exchange of the player's as it starts and ends; each line the speaker starts; and the stops of earlier losses. A tick gives the moments due, the first in the table's order opened or dropped by the first rule that fails, in the order of "When He Never Speaks", and the rest dropped as one at a time, or by that rule when the first was dropped. Exchanges in flight are counted, so that one the player moved on from, ending after the next began, never clears it, and a take-off forgets a fuel scare that opened no close call. What a moment must find besides the game (`MomentGate`: a button held, an answer, a debrief or a callout queued or playing, a debrief due, the silent mode, the voice, the key and the switch) is read only as one falls due, from `Speaker.Busy`, `DebriefTriggers.Busy` and the settings. So a test drives each moment opening, the order, the bounds and each case of never with a made-up clock, with no game, ledger or LLM (`MomentWatchTests`).
-- **`BackgroundApp`** builds `MomentNow` from the same readings as the situation, derives the stops of earlier losses with `LossStops`, and runs a moment opened off the dispatcher with `Moments.OpenAsync`, its exchange's token and its check before it plays.
+- **`MomentWatch`**, in the executable's `App`, a plain class as `Callouts` is, fed on the dispatcher with its own input union, `MomentInput`: a `MomentTick` each second from `CalloutClock` with what the game shows (`MomentNow`: in the universe, the session, the seat, the landing, the stop's key, in port, a fire light lit, the fuel low, the last death and trouble), and `MomentNow.Away` as the stream goes down; the recorder's hydrogen refills; each exchange of the player's as it starts and ends; each line the speaker starts; and the stops of earlier losses. A tick gives the moments due, the first in the table's order opened or dropped by the first rule that fails, in the order of "When He Never Speaks", and the rest dropped as one at a time, or by that rule when the first was dropped. Exchanges in flight are counted, so that one the player moved on from, ending after the next began, never clears it, and a take-off forgets a fuel scare that opened no close call. What a moment must find besides the game (`MomentGate`: a button held, an answer, a debrief or a callout queued or shown, a debrief due, the voice, the key and the switch) is read only as one falls due, from `Speaker.Busy`, `DebriefTriggers.Busy` and the settings. So a test drives each moment opening, the order, the bounds and each case of never with a made-up clock, with no game, ledger or LLM (`MomentWatchTests`).
+- **`BackgroundApp`** builds `MomentNow` from the same readings as the situation, derives the stops of earlier losses with `LossStops`, and runs a moment opened off the dispatcher with `Moments.OpenAsync`, its exchange's token and its check before it is shown.
 - **`Moments`**, in `Mags.Voice` (`Llm/`), builds the request, sends it through `LlmSender` and `ExchangeBudget` as the debriefs do, and gives a remark or silence: `OpenAsync(Moment, CancellationToken)` returns a `MomentOutcome`. `Moment` is the enum of the moments, and `MomentTable` holds each one's line and its most sentences. Its tests (`MomentsTests`) drive a remark, each case of silence, the request's shape and the remark carried, with a made-up LLM.
 - **The log** says "A moment opened", "A remark was queued", whose speaking the speaker's line of `Remark` text gives, or "A moment passed in silence" with why (`[quiet]`, no text, too long, no key, the hourly bound, failed, timed out, the player moved on), and "A moment was dropped, since …" with which rule dropped it (`MomentWatch.Words`), and "A remark was dropped, since …" when the check before it plays fails, never which moment nor any word (DATA-19).
 
@@ -161,7 +158,7 @@ Each callout speaks a derived reading (`docs/brief.md` "Derived Readings") at a 
 | **The reading** | The minutes of hydrogen left at the current burn: the hydrogen now over its fall per minute |
 | **Computed** | `HydrogenEndurance`, in `src/Backend/Mags.Core/GameState/`, from the game-state layer's `hydrogen_fuel` (`docs/telemetry-signals.md` "Readings"), fed by `CalloutFeed`, so that the overlay's hydrogen panel takes the same reading (`docs/overlay.md` "Hydrogen"), and the Stream Deck later |
 | **Triggers** | The minutes left fall below 10, then 5, then 2, and stay below for 15 seconds |
-| **Plays** | "Hydrogen for ten minutes at this burn.", and the same for five and two |
+| **Shows** | "Hydrogen for ten minutes at this burn.", and the same for five and two |
 | **Repeats** | Each threshold once, until the minutes left rise above one and a half times it, or the tank is refilled, or the player lands |
 | **Only while** | Seated as `PILOT`, not landed, with a reading |
 
@@ -171,7 +168,7 @@ Each callout speaks a derived reading (`docs/brief.md` "Derived Readings") at a 
 - **A refill is the recorder's**: a rise of 0.02 or more in all while landed and powered, settled for 5 s (`RefillWatch`, `docs/ledger-legs.md` "The Ship's Fuel"). The recorder raises `Refilled` for each it confirms, of either fuel and in or out of a session, so that a refuel that climbs one step at a time counts for the callouts as it does in the ledger. `HydrogenEndurance` keeps no refill rule of its own. A rise in flight, as a scoop's, is no refill.
 - **The code**: `CalloutFeed`, in the executable's `App`, takes every input of the recorder's after the recorder, hands it to `CurrentTrip`, and passes the callouts a `FlightState` when the ship, the seat, the landing or the stream changes, a `HydrogenMinutes` at each, and a `Refilled` at each confirmed refill, from the app's start. The reading's tool asks it for the hydrogen now on the dispatcher. Its tests drive it without the app.
 - **The 15 seconds** keep a burst of boost from calling, since a few seconds at full burn would cross a threshold and come straight back.
-- **The thresholds are fixed**, so that the number is part of the clip (`docs/voice-speaking.md` "The Clips").
+- **The thresholds are fixed**, so that the number is part of the line (`docs/voice.md` "The Fixed Lines").
 
 ### Fuel for the Trip
 
@@ -181,7 +178,7 @@ Each callout speaks a derived reading (`docs/brief.md` "Derived Readings") at a 
 | **The reading** | The fuel the next leg usually takes in this ship, against what is in the tank |
 | **Computed** | `LedgerLegs.Usual` (`docs/ledger-measures.md` "The Fuel a Leg Usually Takes"), run by the executable with the ship, the stop, the target's destination and the fuel now from `CurrentTrip`, as `trip_fuel` is (`docs/voice-llm-views.md` "The Ledger's Views") |
 | **Triggers** | A quantum target is set while at a named stop, a jump's or, with none in the session, the route line's start (`docs/ledger-measures.md` "The Fuel a Leg Usually Takes"), and the route has three legs or more in this ship |
-| **Plays** | "Not enough hydrogen for this trip." when the tank would run dry on a usual leg (what is left after the median is below 0). "Hydrogen is tight for this trip." when only the leg that used the most would run it dry. Nothing when both leave fuel. On 5.0, the same for the quantum fuel |
+| **Shows** | "Not enough hydrogen for this trip." when the tank would run dry on a usual leg (what is left after the median is below 0). "Hydrogen is tight for this trip." when only the leg that used the most would run it dry. Nothing when both leave fuel. On 5.0, the same for the quantum fuel |
 | **Repeats** | Once for each destination targeted, and again only for a target set after a refill or 10 minutes later |
 | **Only while** | Seated as `PILOT`, at a stop |
 

@@ -6,8 +6,8 @@ Decided elsewhere, and not repeated here:
 
 - **ADR 0043**: the overlay is a window of the UI process, which only the background app starts, and which shows what the app sends over the pipe and does nothing substantive itself.
 - **`docs/app-measuring.md` "The UI Executable"**: the UI's targets beside the game: memory that does not grow once the overlay has settled, under 0.5 % of one core while nothing it shows changes, and a working set of at most 150 MB.
-- **`docs/voice.md` "The Silent Mode"**: the one part of voice the player can switch off.
-- **The scope's questions**: #165, a silent mode; #614, the derived readings and the report window stay in this milestone; #615, the interactive mode is a toggle, for now.
+- **`docs/voice.md` "Shown in Place of Speech"**: everything the app says is shown here, and nothing is heard.
+- **The scope's questions**: #165, showing what is said in the overlay; #614, the derived readings and the report window stay in this milestone; #615, the interactive mode is a toggle, for now.
 - **The requirements**, from the threats the overlay was scored against (`docs/security/threats-by-boundary.md` "B10"): GAME-14 (the overlay's windows and the game's process), GAME-23 (the watch of the front window), GAME-24 (the interactive mode), GAME-22 (text cleaned before it is shown), GAME-19 and DATA-27 (the hotkey), LOCAL-11 (the pipe takes no action to the game), LOCAL-14 (the UI's start), LOCAL-16 (the messages checked), LOCAL-17 (typed questions), DATA-19 (nothing said is written), and DATA-28 and DATA-29 (the history's bound and its test).
 
 The examples here are made up.
@@ -97,16 +97,16 @@ A panel is a block of the overlay with one job, drawn in a window of its own. Ea
 
 ## The Voice Panel
 
-What the player said and what the app answered, as it happens, so that the player sees what was heard and never wonders whether the app works. In the silent mode it shows everything voice would say (`docs/voice.md` "The Silent Mode"). Its code: `VoicePanel` over `VoicePanelModel`, from the stages the app sends (`docs/app-pipe.md` "The Overlay").
+What the player said and what the app answered, as it happens, so that the player sees what was heard and never wonders whether the app works. It shows everything the app says, since nothing is heard (`docs/voice.md` "Shown in Place of Speech"). Its code: `VoicePanel` over `VoicePanelModel`, from the stages the app sends (`docs/app-pipe.md` "The Overlay").
 
 - **The stages it shows**:
   - **Listening**, while a push-to-talk button is held, with "chat muted" in private mode once the mute key went down, "chat not muted" if it was refused, or "chat open" in shared mode, so that the player sees whether their chat hears them (`docs/voice-listening.md` "The Two Modes").
   - **Heard**: the text recognised, in quotation marks and a muted italic, so that what the player said reads apart from what answered it.
-  - **A command**: each command sent, by its phrase, with the tone's mark ("✓ Deploy landing gear"); one not sent shows its clip's words.
+  - **A command**: each command sent, by its phrase, marked as sent ("✓ Deploy landing gear"); one not sent shows its fixed line's words.
   - **Waiting for the answer**: a sign from the hand-over to the LLM until the first sentence or the exchange's end, so that a wait of seconds is never silent. It is three dots that step every 0.4 seconds (`VoicePanelModel.SignStep`), not an animation, which would redraw every frame.
-  - **What is spoken**: each sentence of an answer or a debrief as the speaker starts it, so that the text keeps in step with the speech, and each clip's and callout's words as it plays (`docs/voice-callouts.md`). A sentence dropped because its exchange ended is never shown.
+  - **What is said**: each sentence of an answer or a debrief as the speaker starts it, so that the text keeps in step with the queue, and each fixed line's and callout's words as it is shown (`docs/voice-callouts.md`). A sentence dropped because its exchange ended is never shown.
 - **What it holds**: the last utterance and what answered it, then the callout or debrief that followed, at most the last 6 lines (`VoicePanelModel.MostLines`), so that it stays small over the game. A new press clears it.
-- **It appears** when a stage comes with something to show, and **fades** 6 seconds after the last line finished speaking, or in the silent mode after its reading time, so that a line stays as long either way; not while a button is held, the sign shows, or a sentence is spoken. The fade takes half a second; once faded its window is hidden, so that it draws nothing at rest. The timings are tried in play and changed here.
+- **It appears** when a stage comes with something to show, and **fades** 6 seconds after the last line's reading time ended; not while a button is held, the sign shows, or a line is held for its reading time. The fade takes half a second; once faded its window is hidden, so that it draws nothing at rest. The timings are tried in play and changed here.
 - **In the interactive mode** it shows whole, without fading, so that it can be placed.
 - **Nothing is written** (DATA-19): the stages are held in memory only, and neither process logs them (DATA-5, DATA-20).
 
@@ -117,7 +117,7 @@ A lasting record of what was said, to scroll back through, and a field to type a
 ### The Panel
 
 - **The history above, the field below**, 480 pixels wide. The history scrolls, at most 360 pixels high, and keeps to its end, so that the newest line is in view.
-- **Each line** has its time of day (`20:05`). What the player said or typed is in quotation marks and a muted italic, and a command has the tone's mark, as on the voice panel. Each line is cleaned as it is shown (GAME-22).
+- **Each line** has its time of day (`20:05`). What the player said or typed is in quotation marks and a muted italic, and a command has the mark of one sent, as on the voice panel. Each line is cleaned as it is shown (GAME-22).
 - **It holds the history the app sent** as the mode opened, then each line added after, skipping one it holds by its `id`, since a line can come just before the history that holds it. It empties as the link goes.
 - **The field** takes the focus as the mode opens and holds at most 500 characters, cut short of a pair of surrogates the bound would split. Enter sends the question trimmed and clears the field; an empty one sends nothing. One that can't be sent is put back unless the player has typed since, so that it is never lost unseen.
 - **A muted line under the field** says, in the UI's words, that the LLM keeps nothing between exchanges (DATA-19, `docs/voice-llm.md` "When It Is Called"): "Each question stands alone. Mags doesn't remember earlier ones." The panel looks like a chat, and without the line a player would type "and last month?" and get a wrong answer.
@@ -135,7 +135,7 @@ A lasting record of what was said, to scroll back through, and a field to type a
 - **An exchange without actions** (LOCAL-17): the LLM is offered `query` and `ship_build` but not `game_action` nor `keep_note`, and the text is matched against no fixed phrase, the confirmations included, so that the pipe takes no command that acts in the game (LOCAL-11). A player at the keyboard has the game's own keys, so a typed action would fail the test for a feature (`docs/brief.md` "The Test for a Feature"). It goes to the service with the allow-list's fields alone (`docs/voice-llm-allow-list.md` "The Allow-List").
 - **It counts against the hourly bound** of 60 exchanges (CLOUD-7, `docs/voice-llm-checking.md` "The Limits"), so that typing can't spend more than speaking.
 - **It ends as a spoken exchange ends** (`docs/voice-llm.md` "One Exchange"). Closing the interactive mode doesn't end it: its answer still lands in the history.
-- **The answer goes to the speaker, as a spoken question's does**: spoken, or in the silent mode shown, each sentence an `answer` line of the history as it starts, queued with the callouts and debriefs. The voice panel shows `waiting` meanwhile. Without a key, or past the hourly bound, the speaker says the clip, and its words are a line of the history.
+- **The answer goes to the speaker, as a spoken question's does**: shown, each sentence an `answer` line of the history as it starts, queued with the callouts and debriefs. The voice panel shows `waiting` meanwhile. Without a key, or past the hourly bound, the speaker shows the fixed line, and its words are a line of the history.
 - **Typed text is never logged**: the log names a typed exchange as it names a spoken one, by its ending and counts alone (`docs/voice.md` "The App's Log").
 
 ## The Status Panel

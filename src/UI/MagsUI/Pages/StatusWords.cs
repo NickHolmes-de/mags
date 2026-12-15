@@ -83,11 +83,6 @@ internal static class StatusWords
     private static string Ready(VoiceCondition.Ready ready)
     {
         var notes = new List<string>();
-        if (ready.Silent)
-        {
-            notes.Add("silent");
-        }
-
         switch (ready.AnswersOff)
         {
             case AnswersOff.NoKey:
@@ -96,11 +91,6 @@ internal static class StatusWords
             case AnswersOff.KeyRefused:
                 notes.Add("answers off: the Anthropic key was refused");
                 break;
-        }
-
-        if (ready.ClipsMissing)
-        {
-            notes.Add("clips missing");
         }
 
         if (ready.MicrophoneMissing)

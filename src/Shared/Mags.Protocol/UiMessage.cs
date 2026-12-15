@@ -25,8 +25,6 @@ namespace Mags.Protocol;
 [JsonDerivedType(typeof(TestMuteKey), "testMuteKey")]
 [JsonDerivedType(typeof(SetDebriefs), "setDebriefs")]
 [JsonDerivedType(typeof(SetRemarks), "setRemarks")]
-[JsonDerivedType(typeof(SetSilentMode), "setSilentMode")]
-[JsonDerivedType(typeof(SetPlaybackDevice), "setPlaybackDevice")]
 [JsonDerivedType(typeof(SetMicrophone), "setMicrophone")]
 [JsonDerivedType(typeof(KeyChanged), "keyChanged")]
 [JsonDerivedType(typeof(UpdateGameData), "updateGameData")]
@@ -175,19 +173,6 @@ public closed record UiMessage
     /// The player switched Mags's remarks <paramref name="On"/> or off, as <see cref="SetCallouts"/> does the callouts.
     /// </summary>
     public sealed record SetRemarks(bool On) : UiMessage;
-
-    /// <summary>
-    /// The player switched the silent mode <paramref name="On"/> or off on the Audio page (docs/voice.md "The Silent
-    /// Mode"). The app answers with a <see cref="AppMessage.SettingsState"/> of what was written.
-    /// </summary>
-    public sealed record SetSilentMode(bool On) : UiMessage;
-
-    /// <summary>
-    /// The player picked the playback device <paramref name="Id"/> to speak on, or Windows' default with null, as
-    /// <c>voice output</c> does. The app keeps only a device it lists as connected, and answers with an
-    /// <see cref="AppMessage.PlaybackDevices"/> either way.
-    /// </summary>
-    public sealed record SetPlaybackDevice(string? Id) : UiMessage;
 
     /// <summary>
     /// The player picked the microphone <paramref name="Id"/> for push-to-talk, or Windows' communications default

@@ -6,18 +6,17 @@ namespace Mags.Voice.Speaking;
 
 /// <summary>
 /// The one queue everything the app says goes through, on a thread of its own from voice's load to the app's exit
-/// (docs/voice-callouts.md "The Rules", docs/voice-speaking.md "The Speaking Voice"). One thing plays at a time: an answer first, then a callout, then a
-/// debrief, then a remark, each of the last two letting an answer or a callout in between its sentences. Nothing starts while a push-to-talk button is held, and a
-/// press stops what plays at once and drops it. A callout that waited 30 seconds, or whose condition is gone, is
-/// dropped. Dynamic text is shown sentence by sentence as written, each handed to the voice and, when it says nothing,
-/// held for its reading time; <see cref="SilentVoice"/> says nothing, so every sentence is. A clip that is missing has
-/// a Windows system sound stand in for it. In the silent mode nothing plays: each saying raises its lines and is held
-/// for their reading time (docs/voice.md "The Silent Mode"). The log names clips and counts, never a word of the text
-/// (DATA-19).
+/// (docs/voice-callouts.md "The Rules", docs/voice.md "The Speaking Voice"). One thing is shown at a time: an answer
+/// first, then a callout, then a debrief, then a remark, each of the last two letting an answer or a callout in between
+/// its sentences. Nothing starts while a push-to-talk button is held, and a press stops what is shown at once and drops
+/// it. A callout that waited 30 seconds, or whose condition is gone, is
+/// dropped. Nothing plays a sound: a fixed line is shown and held for its reading time, and dynamic text is shown
+/// sentence by sentence as written, each handed to the voice and, when it says nothing, held for its reading time;
+/// <see cref="SilentVoice"/> says nothing, so every sentence is (docs/voice.md "Shown in Place of Speech"). The log
+/// names fixed lines and counts, never a word of the text (DATA-19).
 /// </summary>
 /// <param name="voice">The voice that says dynamic text: <see cref="SilentVoice"/> while the app has none.</param>
-/// <param name="standIn">Plays the system sound that stands in for a missing clip, given the clip's name.</param>
-public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFiles clips, Action<string> standIn, TimeProvider time, AppLog log) : IDisposable
+public sealed class Speaker(ISpeechSynthesis voice, TimeProvider time, AppLog log) : IDisposable
 {
     /// <summary>The longest a callout waits to play.</summary>
     public static readonly TimeSpan CalloutWait = TimeSpan.FromSeconds(30);
@@ -25,7 +24,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     /// <summary>The longest a remark waits to play, as a callout does, since it speaks of a moment that passes.</summary>
     public static readonly TimeSpan RemarkWait = TimeSpan.FromSeconds(30);
 
-    /// <summary>A line's reading time when nothing says it, before its words' (docs/voice.md "The Silent Mode").</summary>
+    /// <summary>A line's reading time when nothing says it, before its words' (docs/voice.md "Shown in Place of Speech").</summary>
     public static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(1.5);
 
     /// <summary>What each word adds to a line's reading time.</summary>
@@ -35,7 +34,6 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     private readonly AutoResetEvent _wake = new(false);
     private readonly ManualResetEventSlim _quiet = new(true);
     private readonly List<(Saying Saying, long QueuedAt)> _queue = [];
-    private readonly Dictionary<string, float[]?> _clips = new(StringComparer.Ordinal);
 
     private Thread? _thread;
     private bool _running;
@@ -43,28 +41,18 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     private bool _held;
     private CancellationTokenSource? _current;
 
-    // What plays: within a debrief, what plays between two of its sentences.
+    // What is shown: within a debrief, what is shown between two of its sentences.
     private Saying? _playing;
 
-    // Everything playing, a debrief or a remark with what plays between two of its sentences, for Busy.
+    // Everything shown, a debrief or a remark with what is shown between two of its sentences, for Busy.
     private readonly List<Saying> _sounding = [];
-
-    private bool _clipsMissing;
-    private bool _silent;
-
-    // Set by CheckAgain, so that the speaker's thread, which alone reads the clips' cache, forgets the clips it holds
-    // before it next plays one, so that a clip placed meanwhile is read anew.
-    private bool _forgetClips;
 
     // Read and written on the speaker's thread only: whether a line started since the speaker last went quiet.
     private bool _spoke;
 
-    /// <summary>Raised on any thread when <see cref="ClipsMissing"/> changes.</summary>
-    public event Action? NotesChanged;
-
     /// <summary>
-    /// Raised on the speaker's thread as a line starts: a clip's words as its samples begin or a system sound stands in
-    /// for it, and each sentence of dynamic text as it is shown, so that the overlay keeps in step with the queue
+    /// Raised on the speaker's thread as a line starts: a fixed line as it is shown, and each sentence of dynamic text as
+    /// it is shown, so that the overlay keeps in step with the queue
     /// (docs/overlay.md "The Voice Panel"). A saying dropped raises nothing.
     /// </summary>
     public event Action<SpokenLine>? Started;
@@ -75,38 +63,14 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     /// </summary>
     public event Action? Finished;
 
-    /// <summary>Whether a clip was missing or stale at the start, so that a system sound stands in for it.</summary>
-    public bool ClipsMissing
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _clipsMissing;
-            }
-        }
-    }
-
     /// <summary>
     /// Whether a voice that speaks stands behind the seam, so that a remark, which is never only shown, may be asked for
     /// (docs/voice-callouts.md "When He Never Speaks"); false while <see cref="SilentVoice"/> does.
     /// </summary>
     public bool HasVoice => voice is not SilentVoice;
 
-    /// <summary>Whether the silent mode is on (<see cref="SetSilent"/>).</summary>
-    public bool Silent
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _silent;
-            }
-        }
-    }
-
     /// <summary>
-    /// Starts the queue's thread, as voice loads with the app, and checks the clips. The queue then runs until the app
+    /// Starts the queue's thread, as voice loads with the app. The queue then runs until the app
     /// exits (<see cref="Dispose"/>); a second start, or one after it, does nothing.
     /// </summary>
     public void Start()
@@ -122,60 +86,12 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
             _held = false;
         }
 
-        var stale = clips.Stale();
-        if (stale.Count > 0)
-        {
-            log.Info($"Clips missing, so a system sound stands in for them: {string.Join(", ", stale.Select(c => c.Name))}");
-        }
-
-        SetClipsMissing(stale.Count > 0);
         _thread = new Thread(Run) { IsBackground = true, Name = "Speaker" };
         _thread.Start();
     }
 
     /// <summary>
-    /// Switches the silent mode (docs/voice.md "The Silent Mode"): nothing plays from the next saying, and each is shown
-    /// for its reading time instead. Nothing after the exit.
-    /// </summary>
-    public void SetSilent(bool silent)
-    {
-        lock (_gate)
-        {
-            if (_disposed || _silent == silent)
-            {
-                return;
-            }
-
-            _silent = silent;
-        }
-
-        log.Info(silent ? "The silent mode is on" : "The silent mode is off");
-    }
-
-    /// <summary>
-    /// Checks the clips again, as "Try voice again" asks, so that clips placed while the app runs are taken up with no
-    /// restart (docs/voice.md "Loading Voice"): it reads <c>clips.txt</c> again and forgets the clips it holds, so that
-    /// one placed meanwhile plays. Nothing before the start or after the exit.
-    /// </summary>
-    public void CheckAgain()
-    {
-        lock (_gate)
-        {
-            if (!_running || _disposed)
-            {
-                return;
-            }
-
-            _forgetClips = true;
-        }
-
-        var stale = clips.Stale();
-        log.Info(stale.Count > 0 ? $"Checked the clips again: still missing {string.Join(", ", stale.Select(c => c.Name))}" : "Checked the clips again: none is missing");
-        SetClipsMissing(stale.Count > 0);
-    }
-
-    /// <summary>
-    /// Stops what plays and drops what waits, and nothing starts again, without waiting for anything, so that the
+    /// Stops what is shown and drops what waits, and nothing starts again, without waiting for anything, so that the
     /// shutdown's first step silences the app at once and leaves the waits to <see cref="Dispose"/> (docs/app.md
     /// "Shutting Down").
     /// </summary>
@@ -193,12 +109,12 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
         Dropped(dropped);
     }
 
-    /// <summary>Tells each clip dropped from the queue that it will not play.</summary>
+    /// <summary>Tells each fixed line dropped from the queue that it will not be shown.</summary>
     private static void Dropped(List<(Saying Saying, long QueuedAt)> dropped)
     {
         foreach (var (saying, _) in dropped)
         {
-            if (saying.Value is ClipSaying { Ended: { } ended })
+            if (saying.Value is LineSaying { Ended: { } ended })
             {
                 ended(false);
             }
@@ -206,7 +122,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     }
 
     /// <summary>
-    /// At the app's exit: stops what plays, drops what waits, ends the thread and frees the clips. Called once off the
+    /// At the app's exit: stops what is shown, drops what waits, ends the thread. Called once off the
     /// dispatcher by the shutdown, and again as the app is disposed, which then does nothing; nothing starts the speaker
     /// after it.
     /// </summary>
@@ -235,7 +151,6 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
             _wake.Set();
             _thread?.Join();
             _thread = null;
-            _clips.Clear();
         }
 
         lock (_gate)
@@ -247,7 +162,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
         _quiet.Dispose();
     }
 
-    /// <summary>Queues something to say; nothing while the queue is stopped, and a clip is then told it did not play.</summary>
+    /// <summary>Queues something to say; nothing while the queue is stopped, and a fixed line is then told it was not shown.</summary>
     public void Say(Saying saying)
     {
         bool queued;
@@ -271,8 +186,8 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     }
 
     /// <summary>
-    /// A push-to-talk button pressed or released: while one is held nothing starts, and a press stops what plays at
-    /// once, which is then dropped. True when a press found an answer of an exchange not yet ended playing or waiting,
+    /// A push-to-talk button pressed or released: while one is held nothing starts, and a press stops what is shown at
+    /// once, which is then dropped. True when a press found an answer of an exchange not yet ended shown or waiting,
     /// so that a "cancel" spoken in it is answered as one even when the exchange had ended of itself (docs/voice-llm.md
     /// "One Exchange").
     /// </summary>
@@ -312,7 +227,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
         saying.Value is TextSaying { Priority: SpeechPriority.Answer, Exchange: { CanBeCanceled: true, IsCancellationRequested: false } };
 
     /// <summary>
-    /// Whether a saying of <paramref name="priority"/> waits in the queue or plays, so that a moment never opens over an
+    /// Whether a saying of <paramref name="priority"/> waits in the queue or is shown, so that a moment never opens over an
     /// answer, a callout or a debrief (docs/voice-callouts.md "When He Never Speaks").
     /// </summary>
     public bool Busy(SpeechPriority priority)
@@ -323,7 +238,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
         }
     }
 
-    /// <summary>Waits until nothing plays or waits; false when it timed out. After the exit nothing plays.</summary>
+    /// <summary>Waits until nothing is shown or waits; false when it timed out. After the exit nothing is shown.</summary>
     public bool WaitUntilQuiet(TimeSpan timeout)
     {
         lock (_gate)
@@ -385,11 +300,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
             }
             catch (OperationCanceledException)
             {
-                log.Info($"What played was stopped by a press, and dropped: {Describe(item.Saying)}");
-            }
-            catch (AudioOutputException e)
-            {
-                log.Warning($"Playback failed: {e.Message}");
+                log.Info($"What was shown was stopped by a press, and dropped: {Describe(item.Saying)}");
             }
             catch (Exception e)
             {
@@ -436,18 +347,10 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
             return;
         }
 
-        // Read as each saying starts, so that the mode switched takes effect from the next.
-        var silent = Silent;
         Action play = saying switch
         {
-            ClipSaying clip => () => PlayClip(clip, queuedAt, silent, token),
-            ToneSaying when silent => () => log.Info("The tone was not played, since the silent mode is on"),
-            ToneSaying => () =>
-            {
-                PlaySamples(Tone.AtClipRate.Span, ClipFiles.SampleRate, token);
-                log.Info("The tone played");
-            },
-            TextSaying text => () => Show(text, silent ? SilentVoice.Instance : voice, token),
+            LineSaying line => () => ShowLine(line, queuedAt, token),
+            TextSaying text => () => Show(text, voice, token),
         };
         Saying? outer;
         lock (_gate)
@@ -472,7 +375,7 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     }
 
     /// <summary>
-    /// Whether a remark is still to be played, checked just before it plays as a callout is (docs/voice-callouts.md
+    /// Whether a remark is still to be shown, checked just before it is shown as a callout is (docs/voice-callouts.md
     /// "When He Never Speaks"): dropped once it has waited 30 seconds, or when its condition is gone.
     /// </summary>
     private bool RemarkStillDue(TextSaying remark, long queuedAt)
@@ -493,62 +396,48 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     }
 
     /// <summary>
-    /// Plays a clip, unless it is a callout that waited too long or whose condition is gone, and then tells its
-    /// <see cref="ClipSaying.Ended"/> whether its own samples began to play, whether it ended, was cut off or failed.
+    /// Shows a fixed line for its reading time, unless it is a callout that waited too long or whose condition is gone,
+    /// and then tells its <see cref="LineSaying.Ended"/> whether it began to be shown, whether its time ran out or a press
+    /// cut it off.
     /// </summary>
-    /// <param name="silent">
-    /// Whether the silent mode is on, when the clip's words are shown for their reading time in place of its samples, and
-    /// it counts as begun.
-    /// </param>
-    private void PlayClip(ClipSaying clip, long queuedAt, bool silent, CancellationToken token)
+    private void ShowLine(LineSaying line, long queuedAt, CancellationToken token)
     {
         var began = false;
         try
         {
-            if (clip.Priority == SpeechPriority.Callout && time.GetElapsedTime(queuedAt) > CalloutWait)
+            if (line.Priority == SpeechPriority.Callout && time.GetElapsedTime(queuedAt) > CalloutWait)
             {
-                log.Info($"The callout {clip.Clip} was dropped, since it waited too long");
+                log.Info($"The callout {line.Name} was dropped, since it waited too long");
                 return;
             }
 
-            if (clip.StillDue is { } due && !due())
+            if (line.StillDue is { } due && !due())
             {
-                log.Info($"The clip {clip.Clip} was dropped, since its condition is gone");
+                log.Info($"The line {line.Name} was dropped, since its condition is gone");
                 return;
             }
 
-            if (silent)
+            if (FixedLines.Find(line.Name) is not { } found)
             {
-                // Begun, so that a question's confirmation is timed from the end of its reading time, as from a clip's.
-                if (ClipTable.Find(clip.Clip) is { } found)
-                {
-                    began = true;
-                    ClipStarted(clip, !token.IsCancellationRequested);
-                    Hold(found.Words, token);
-                }
-
-                log.Info($"The clip {clip.Clip} was shown, since the silent mode is on");
+                log.Warning($"The line {line.Name} was not shown, since the table has none of that name");
                 return;
             }
 
-            if (Samples(clip.Clip) is not { } samples)
-            {
-                log.Info($"A system sound stood in for the clip {clip.Clip}");
-                ClipStarted(clip, shown: true);
-                standIn(clip.Clip);
-                return;
-            }
-
+            // Begun, so that a question's confirmation is timed from the end of its reading time.
             began = true;
 
-            // Not for a clip a press cut before it began, so that no line shows what was never heard.
-            ClipStarted(clip, !token.IsCancellationRequested);
-            PlaySamples(samples, ClipFiles.SampleRate, token);
-            log.Info($"The clip {clip.Clip} played");
+            // Not for a line a press cut before it began, so that no line shows what was never meant to be read.
+            if (!token.IsCancellationRequested)
+            {
+                LineStarted(new SpokenLine(line.Priority == SpeechPriority.Callout ? SpokenKind.Callout : SpokenKind.Fixed, found.Words));
+            }
+
+            Hold(found.Words, token);
+            log.Info($"The line {line.Name} was shown");
         }
         finally
         {
-            clip.Ended?.Invoke(began);
+            line.Ended?.Invoke(began);
         }
     }
 
@@ -557,46 +446,6 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
     {
         _spoke = true;
         Started?.Invoke(line);
-    }
-
-    /// <summary>Raises <see cref="Started"/> with a clip's words, a callout's as a callout's.</summary>
-    private void ClipStarted(ClipSaying clip, bool shown)
-    {
-        if (shown && ClipTable.Find(clip.Clip) is { } found)
-        {
-            LineStarted(new SpokenLine(clip.Priority == SpeechPriority.Callout ? SpokenKind.Callout : SpokenKind.Clip, found.Words));
-        }
-    }
-
-    /// <summary>A clip's samples, loaded once; null when it is missing or stale.</summary>
-    private float[]? Samples(string name)
-    {
-        bool forget;
-        lock (_gate)
-        {
-            forget = _forgetClips;
-            _forgetClips = false;
-        }
-
-        if (forget)
-        {
-            _clips.Clear();
-        }
-
-        if (!_clips.TryGetValue(name, out var samples))
-        {
-            samples = ClipTable.Find(name) is null ? null : clips.Load(name);
-            _clips[name] = samples;
-        }
-
-        return samples;
-    }
-
-    private void PlaySamples(ReadOnlySpan<float> samples, int rate, CancellationToken token)
-    {
-        using var stream = output.Open(rate);
-        stream.Write(samples, token);
-        stream.Drain(token);
     }
 
     /// <summary>
@@ -694,27 +543,10 @@ public sealed class Speaker(IAudioOutput output, ISpeechSynthesis voice, ClipFil
         }
     }
 
-    /// <summary>Sets whether a clip is missing, and says so when it changed.</summary>
-    private void SetClipsMissing(bool missing)
-    {
-        lock (_gate)
-        {
-            if (_clipsMissing == missing)
-            {
-                return;
-            }
-
-            _clipsMissing = missing;
-        }
-
-        NotesChanged?.Invoke();
-    }
-
-    /// <summary>What the log may say of a saying: a clip's name, or the kind of text, never its words.</summary>
+    /// <summary>What the log may say of a saying: a fixed line's name, or the kind of text, never its words.</summary>
     private static string Describe(Saying saying) => saying switch
     {
-        ClipSaying clip => $"the clip {clip.Clip}",
-        ToneSaying => "the tone",
+        LineSaying line => $"the line {line.Name}",
         TextSaying text => $"{text.Priority} text",
     };
 }

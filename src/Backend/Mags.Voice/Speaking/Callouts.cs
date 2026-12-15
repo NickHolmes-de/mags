@@ -4,13 +4,13 @@ namespace Mags.Voice.Speaking;
 
 /// <summary>
 /// The rules of the callouts (docs/voice-callouts.md "When the App Speaks Unasked", "The Callouts"): a plain class, fed
-/// its input with the time and returning the clips due, so that a test drives each rule with made-up readings and a
-/// made-up clock. The LLM is never on this path. At most one callout plays in 30 seconds, whichever it is; one due
-/// within that gap waits, and is dropped once it has waited 30 seconds. A callout plays only while the player is in the
+/// its input with the time and returning the lines due, so that a test drives each rule with made-up readings and a
+/// made-up clock. The LLM is never on this path. At most one callout is said in 30 seconds, whichever it is; one due
+/// within that gap waits, and is dropped once it has waited 30 seconds. A callout is said only while the player is in the
 /// universe, and nothing is due while the callouts are switched off or muted.
 /// </summary>
 /// <remarks>
-/// Fed on the dispatcher; <see cref="StillDue"/> is asked on the speaker's thread just before a clip plays, so one lock
+/// Fed on the dispatcher; <see cref="StillDue"/> is asked on the speaker's thread just before a line is shown, so one lock
 /// guards the state.
 /// </remarks>
 public sealed class Callouts
@@ -21,32 +21,32 @@ public sealed class Callouts
     /// <summary>How long the hydrogen must stay below a threshold before its callout is due.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(15);
 
-    /// <summary>The hydrogen's thresholds in minutes, most urgent last, each with its clip.</summary>
-    public static IReadOnlyList<(double Minutes, string Clip)> HydrogenThresholds { get; } =
+    /// <summary>The hydrogen's thresholds in minutes, most urgent last, each with its line.</summary>
+    public static IReadOnlyList<(double Minutes, string Line)> HydrogenThresholds { get; } =
     [
-        (10, ClipTable.HydrogenTenMinutes),
-        (5, ClipTable.HydrogenFiveMinutes),
-        (2, ClipTable.HydrogenTwoMinutes),
+        (10, FixedLines.HydrogenTenMinutes),
+        (5, FixedLines.HydrogenFiveMinutes),
+        (2, FixedLines.HydrogenTwoMinutes),
     ];
 
     /// <summary>How long after a destination's callout a target set to it again calls again, without a refill between.</summary>
     public static readonly TimeSpan TripRepeat = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// The trip's clips of a kind: when a usual leg would run the tank dry, and when only the leg that used the most
-    /// would. Every kind has its clips, so that none is skipped.
+    /// The trip's lines of a kind: when a usual leg would run the tank dry, and when only the leg that used the most
+    /// would. Every kind has its lines, so that none is skipped.
     /// </summary>
-    public static (string NotEnough, string Tight) TripClips(FuelKind kind) =>
+    public static (string NotEnough, string Tight) TripLines(FuelKind kind) =>
         kind == FuelKind.Hydrogen
-            ? (ClipTable.HydrogenNotEnough, ClipTable.HydrogenTight)
-            : (ClipTable.QuantumNotEnough, ClipTable.QuantumTight);
+            ? (FixedLines.HydrogenNotEnough, FixedLines.HydrogenTight)
+            : (FixedLines.QuantumNotEnough, FixedLines.QuantumTight);
 
     private readonly Dictionary<string, DateTimeOffset> _tripsCalled = new(StringComparer.Ordinal);
     private readonly HashSet<string> _tripDue = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private readonly DateTimeOffset?[] _below = new DateTimeOffset?[3];
     private readonly bool[] _played = new bool[3];
-    private readonly List<(string Clip, DateTimeOffset Since)> _waiting = [];
+    private readonly List<(string Line, DateTimeOffset Since)> _waiting = [];
     private DateTimeOffset? _lastPlayed;
 
     private double? _minutes;
@@ -98,7 +98,7 @@ public sealed class Callouts
         }
     }
 
-    /// <summary>Takes one input, and returns the clips to play now: none, or one.</summary>
+    /// <summary>Takes one input, and returns the lines to say now: none, or one.</summary>
     public IReadOnlyList<string> Take(CalloutInput input)
     {
         lock (_gate)
@@ -124,17 +124,17 @@ public sealed class Callouts
         }
     }
 
-    /// <summary>Whether a callout's condition still holds, asked just before it plays.</summary>
-    public bool StillDue(string clip)
+    /// <summary>Whether a callout's condition still holds, asked just before it is shown.</summary>
+    public bool StillDue(string line)
     {
         lock (_gate)
         {
-            if (_tripDue.Contains(clip))
+            if (_tripDue.Contains(line))
             {
                 return _pilot && _inUniverse;
             }
 
-            var index = HydrogenIndex(clip);
+            var index = HydrogenIndex(line);
             return index >= 0 && Flying && _minutes < HydrogenThresholds[index].Minutes;
         }
     }
@@ -155,9 +155,9 @@ public sealed class Callouts
     private bool Silent => !_enabled || _muted;
 
     /// <summary>
-    /// Hydrogen at this burn: a threshold is due once the minutes left have stayed below it for 15 seconds, and plays
+    /// Hydrogen at this burn: a threshold is due once the minutes left have stayed below it for 15 seconds, and is said
     /// once, until the minutes rise above one and a half times it, the tank is refilled, or the player lands. Of
-    /// several due at once, the most urgent plays, and the others count as played.
+    /// several due at once, the most urgent is said, and the others count as said.
     /// </summary>
     private void Hydrogen(DateTimeOffset now)
     {
@@ -201,8 +201,8 @@ public sealed class Callouts
 
         if (!Silent)
         {
-            _waiting.RemoveAll(w => HydrogenIndex(w.Clip) >= 0);
-            _waiting.Add((HydrogenThresholds[most].Clip, now));
+            _waiting.RemoveAll(w => HydrogenIndex(w.Line) >= 0);
+            _waiting.Add((HydrogenThresholds[most].Line, now));
         }
     }
 
@@ -214,42 +214,42 @@ public sealed class Callouts
     private void Trip(TripFuel trip)
     {
         _tripDue.Clear();
-        _waiting.RemoveAll(w => IsTripClip(w.Clip));
+        _waiting.RemoveAll(w => IsTripLine(w.Line));
         if (!_pilot || !_inUniverse)
         {
             return;
         }
 
-        var clips = new List<string>();
+        var lines = new List<string>();
         foreach (var kind in trip.Kinds)
         {
-            var kindClips = TripClips(kind.Kind);
+            var kindLines = TripLines(kind.Kind);
             if (kind.LeftAfterMedian < 0)
             {
-                clips.Add(kindClips.NotEnough);
+                lines.Add(kindLines.NotEnough);
             }
             else if (kind.LeftAfterMost < 0)
             {
-                clips.Add(kindClips.Tight);
+                lines.Add(kindLines.Tight);
             }
         }
 
-        if (clips.Count == 0 || (_tripsCalled.TryGetValue(trip.Destination, out var called) && trip.Time - called < TripRepeat))
+        if (lines.Count == 0 || (_tripsCalled.TryGetValue(trip.Destination, out var called) && trip.Time - called < TripRepeat))
         {
             return;
         }
 
-        // A callout due while silenced counts as played, so that nothing stale plays once the mute ends.
+        // A callout due while silenced counts as said, so that nothing stale is said once the mute ends.
         _tripsCalled[trip.Destination] = trip.Time;
         if (Silent)
         {
             return;
         }
 
-        foreach (var clip in clips)
+        foreach (var line in lines)
         {
-            _tripDue.Add(clip);
-            _waiting.Add((clip, trip.Time));
+            _tripDue.Add(line);
+            _waiting.Add((line, trip.Time));
         }
     }
 
@@ -258,10 +258,10 @@ public sealed class Callouts
     {
         _tripsCalled.Clear();
         _tripDue.Clear();
-        _waiting.RemoveAll(w => IsTripClip(w.Clip));
+        _waiting.RemoveAll(w => IsTripLine(w.Line));
     }
 
-    private static bool IsTripClip(string clip) => FuelKinds.All.Select(TripClips).Any(c => c.NotEnough == clip || c.Tight == clip);
+    private static bool IsTripLine(string line) => FuelKinds.All.Select(TripLines).Any(c => c.NotEnough == line || c.Tight == line);
 
     /// <summary>The next callout waiting, once the gap since the last has passed; one that waited too long is dropped.</summary>
     private List<string> Next(DateTimeOffset now)
@@ -272,24 +272,24 @@ public sealed class Callouts
             return [];
         }
 
-        var (clip, _) = _waiting[0];
+        var (line, _) = _waiting[0];
         _waiting.RemoveAt(0);
         _lastPlayed = now;
-        return [clip];
+        return [line];
     }
 
     private void Reset()
     {
         Array.Clear(_below);
         Array.Clear(_played);
-        _waiting.RemoveAll(w => HydrogenIndex(w.Clip) >= 0);
+        _waiting.RemoveAll(w => HydrogenIndex(w.Line) >= 0);
     }
 
-    private static int HydrogenIndex(string clip)
+    private static int HydrogenIndex(string line)
     {
         for (var i = 0; i < HydrogenThresholds.Count; i++)
         {
-            if (HydrogenThresholds[i].Clip == clip)
+            if (HydrogenThresholds[i].Line == line)
             {
                 return i;
             }

@@ -93,7 +93,7 @@ public sealed class PushToTalk : IDisposable
 
     /// <summary>
     /// Raised on the reader's thread when a push-to-talk button comes to be held, with true, or is no longer held,
-    /// with false, so that nothing plays while one is (docs/voice-callouts.md "The Rules").
+    /// with false, so that nothing is shown while one is (docs/voice-callouts.md "The Rules").
     /// </summary>
     public event Action<bool>? Held;
 

@@ -6,36 +6,17 @@ namespace Mags.Tests.MagsUI;
 
 public sealed class AudioModelTests
 {
-    private static readonly DeviceOption[] TwoDevices =
-        [new DeviceOption("{speakers}", "Speakers", IsDefault: true), new DeviceOption("{mixer}", "Mixer input", IsDefault: false)];
-
     private static readonly DeviceOption[] TwoMicrophones =
         [new DeviceOption("{headset}", "Headset", IsDefault: true), new DeviceOption("{desk}", "Desk microphone", IsDefault: false)];
 
     private readonly StatusModel _settings = new();
     private readonly AudioModel _model;
-    private readonly List<string?> _requested = [];
     private readonly List<string?> _microphoneRequested = [];
 
     public AudioModelTests()
     {
         _model = new AudioModel(_settings);
-        _model.Playback.Requested += _requested.Add;
         _model.Microphone.Requested += _microphoneRequested.Add;
-    }
-
-    [Fact]
-    public void ClipsText_FollowsTheSetupState()
-    {
-        Assert.Equal("", _model.ClipsText);
-
-        _model.ShowSetup(new AppMessage.SetupState(Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, Speaking: false, AnthropicKey: true, GameData: true, Overlay: false));
-
-        Assert.StartsWith("Some clips are missing", _model.ClipsText, StringComparison.Ordinal);
-
-        _model.ShowSetup(new AppMessage.SetupState(Seen: true, GameTelemetry: true, VoiceFiles: true, PushToTalk: true, Speaking: true, AnthropicKey: true, GameData: true, Overlay: false));
-
-        Assert.Equal("Every clip is in place.", _model.ClipsText);
     }
 
     [Fact]
@@ -44,78 +25,69 @@ public sealed class AudioModelTests
     [Fact]
     public void Show_ListsWindowsDefaultFirstThenEachDeviceWithTheDefaultMarked()
     {
-        _model.Playback.Show(TwoDevices, null);
+        _model.Microphone.Show(TwoMicrophones, null);
 
-        Assert.True(_model.Playback.Known);
+        Assert.True(_model.Microphone.Known);
         Assert.Equal(
-            [new DeviceChoice(null, DevicePicker.WindowsDefault), new DeviceChoice("{speakers}", "Speakers (Windows' default)"), new DeviceChoice("{mixer}", "Mixer input")],
-            _model.Playback.Devices);
-        Assert.Equal(new DeviceChoice(null, DevicePicker.WindowsDefault), _model.Playback.Selected);
-        Assert.Equal("", _model.Playback.Note);
+            [new DeviceChoice(null, DevicePicker.WindowsDefault), new DeviceChoice("{headset}", "Headset (Windows' default)"), new DeviceChoice("{desk}", "Desk microphone")],
+            _model.Microphone.Devices);
+        Assert.Equal(new DeviceChoice(null, DevicePicker.WindowsDefault), _model.Microphone.Selected);
+        Assert.Equal("", _model.Microphone.Note);
     }
 
     [Fact]
     public void Selected_AnotherDevice_AsksTheAppAndShowsWhatItAnswers()
     {
-        _model.Playback.Show(TwoDevices, null);
+        _model.Microphone.Show(TwoMicrophones, null);
 
-        _model.Playback.Selected = new DeviceChoice("{mixer}", "Mixer input");
+        _model.Microphone.Selected = new DeviceChoice("{desk}", "Desk microphone");
 
-        Assert.Equal(["{mixer}"], _requested);
-        Assert.Equal(DevicePicker.WindowsDefault, _model.Playback.Selected?.Text);
+        Assert.Equal(["{desk}"], _microphoneRequested);
+        Assert.Equal(DevicePicker.WindowsDefault, _model.Microphone.Selected?.Text);
 
-        _model.Playback.Show(TwoDevices, "{mixer}");
+        _model.Microphone.Show(TwoMicrophones, "{desk}");
 
-        Assert.Equal("{mixer}", _model.Playback.Selected?.Id);
+        Assert.Equal("{desk}", _model.Microphone.Selected?.Id);
 
-        _model.Playback.Selected = new DeviceChoice(null, DevicePicker.WindowsDefault);
+        _model.Microphone.Selected = new DeviceChoice(null, DevicePicker.WindowsDefault);
 
-        Assert.Equal(["{mixer}", null], _requested);
+        Assert.Equal(["{desk}", null], _microphoneRequested);
     }
 
     [Fact]
     public void Selected_TheDeviceHeld_AsksNothing()
     {
-        _model.Playback.Show(TwoDevices, "{mixer}");
+        _model.Microphone.Show(TwoMicrophones, "{desk}");
 
-        _model.Playback.Selected = new DeviceChoice("{mixer}", "Mixer input");
+        _model.Microphone.Selected = new DeviceChoice("{desk}", "Desk microphone");
 
-        Assert.Empty(_requested);
-    }
-
-    [Fact]
-    public void Show_ThePickedOneMissing_SelectsNoneAndSaysWindowsDefaultPlays()
-    {
-        _model.Playback.Show(TwoDevices, "{unplugged}");
-
-        Assert.Null(_model.Playback.Selected);
-        Assert.Contains("Mags plays on Windows' default", _model.Playback.Note, StringComparison.Ordinal);
+        Assert.Empty(_microphoneRequested);
     }
 
     [Fact]
     public void Show_NotListed_DisablesTheListAndSaysWhy()
     {
-        _model.Playback.Show(null, null);
+        _model.Microphone.Show(null, null);
 
-        Assert.False(_model.Playback.Known);
-        Assert.Empty(_model.Playback.Devices);
-        Assert.Contains("can't be listed", _model.Playback.Note, StringComparison.Ordinal);
+        Assert.False(_model.Microphone.Known);
+        Assert.Empty(_model.Microphone.Devices);
+        Assert.Contains("can't be listed", _model.Microphone.Note, StringComparison.Ordinal);
 
-        _model.Playback.Selected = new DeviceChoice("{mixer}", "Mixer input");
+        _model.Microphone.Selected = new DeviceChoice("{desk}", "Desk microphone");
 
-        Assert.Empty(_requested);
+        Assert.Empty(_microphoneRequested);
     }
 
     [Fact]
     public void Clear_WaitsForTheApp()
     {
-        _model.Playback.Show(TwoDevices, null);
+        _model.Microphone.Show(TwoMicrophones, null);
 
-        _model.Playback.Clear();
+        _model.Microphone.Clear();
 
-        Assert.False(_model.Playback.Known);
-        Assert.Null(_model.Playback.Selected);
-        Assert.Equal("", _model.Playback.Note);
+        Assert.False(_model.Microphone.Known);
+        Assert.Null(_model.Microphone.Selected);
+        Assert.Equal("", _model.Microphone.Note);
     }
 
     [Fact]
@@ -126,7 +98,6 @@ public sealed class AudioModelTests
         _model.Microphone.Selected = new DeviceChoice("{desk}", "Desk microphone");
 
         Assert.Equal(["{desk}"], _microphoneRequested);
-        Assert.Empty(_requested);
         Assert.Null(_model.Microphone.Selected?.Id);
 
         _model.Microphone.Show(TwoMicrophones, "{desk}");
@@ -181,21 +152,20 @@ public sealed class AudioModelTests
     }
 
     [Fact]
-    public void SilentMode_Flipped_AsksTheApp_AndItsNoteFollowsTheOverlay()
+    public void OverlayNote_ShowsOnceKnownWhileTheOverlayIsOff()
     {
-        var asked = new List<bool>();
-        _settings.SilentModeRequested += asked.Add;
+        Assert.Equal("", _settings.OverlayNote);
+
         _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: true));
-        Assert.Equal("", _settings.SilentModeNote);
 
-        _settings.SilentMode = true;
+        Assert.Equal("", _settings.OverlayNote);
 
-        Assert.Equal([true], asked);
-        Assert.Equal("", _settings.SilentModeNote);
+        _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false));
 
-        _settings.Show(new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false, SilentMode: true));
+        Assert.Equal(StatusModel.OverlayOffNote, _settings.OverlayNote);
 
-        Assert.Equal(StatusModel.OverlayOffNote, _settings.SilentModeNote);
-        Assert.Equal([true], asked);
+        _settings.Forget();
+
+        Assert.Equal("", _settings.OverlayNote);
     }
 }

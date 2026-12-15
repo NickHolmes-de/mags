@@ -26,7 +26,7 @@ public enum SettingsPage
     /// <summary>Every key the app uses, in its sections (<see cref="KeySection"/>).</summary>
     KeyBindings,
 
-    /// <summary>The microphone, the playback device, the clips, and the callouts, the debriefs and Mags's remarks.</summary>
+    /// <summary>The microphone, a note on where what Mags says is shown, and the callouts, the debriefs and Mags's remarks.</summary>
     Audio,
 
     /// <summary>The Anthropic key.</summary>

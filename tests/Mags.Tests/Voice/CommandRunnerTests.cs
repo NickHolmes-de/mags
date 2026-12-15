@@ -191,7 +191,7 @@ public sealed class CommandRunnerTests : IDisposable
 
         Assert.Equal(["eject"], _game.Sent);
         Assert.Equal([typeof(Question), typeof(Sent)], Kinds());
-        Assert.Equal(["confirm_eject"], _replies.Where(r => r.Value is Question).Select(r => r.Clip));
+        Assert.Equal(["confirm_eject"], _replies.Where(r => r.Value is Question).Select(r => r.Line));
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
-    public void Heard_ACommand_IsSentOnceWithTheTone()
+    public void Heard_ACommand_IsSentOnce_AndRepliedToAsSent()
     {
         Hear("Deploy landing gear.");
 
@@ -321,7 +321,7 @@ public sealed class CommandRunnerTests : IDisposable
 
         Assert.Empty(_game.Sent);
         Assert.Equal([typeof(NoFocus)], Kinds());
-        Assert.Equal("no_focus", _replies[0].Clip);
+        Assert.Equal("no_focus", _replies[0].Line);
         Assert.Contains("The command toggle_lights was not sent: the game lacked the focus", _logText.ToString(), StringComparison.Ordinal);
     }
 
@@ -367,7 +367,7 @@ public sealed class CommandRunnerTests : IDisposable
         Assert.Empty(_game.Asked);
         var question = Assert.Single(_replies);
         Assert.IsType<Question>(question.Value);
-        Assert.Equal("confirm_eject", question.Clip);
+        Assert.Equal("confirm_eject", question.Line);
         Assert.Equal(CommandRunner.QuestionWait + CommandRunner.ConfirmationTimeout, _time.LastDue);
 
         Hear("Confirm.");
@@ -395,15 +395,15 @@ public sealed class CommandRunnerTests : IDisposable
         Assert.Contains("The confirmation of self_destruct timed out", _logText.ToString(), StringComparison.Ordinal);
     }
 
-    // The question's clip, done with as the speaker tells it: began is whether its own samples played.
+    // The question's line, done with as the speaker tells it: began is whether it began to be shown.
     private void QuestionEnded(bool began) => ((Question)_replies.Last(r => r.Value is Question).Value!).Ended!(began);
 
     [Fact]
-    public void TheTimeOut_RunsFromTheEndOfTheQuestionsClip()
+    public void TheTimeOut_RunsFromTheEndOfTheQuestionsLine()
     {
         Hear("Eject.");
 
-        // The clip waits in the queue and plays: 25 s pass before it ends, longer than the time-out itself.
+        // The line waits in the queue and is shown: 25 s pass before it ends, longer than the time-out itself.
         _time.Advance(TimeSpan.FromSeconds(25));
         QuestionEnded(began: true);
 
@@ -415,11 +415,11 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
-    public void TheTimeOut_BehindAnotherClip_IsNotShortened()
+    public void TheTimeOut_BehindAnotherLine_IsNotShortened()
     {
         Hear("Eject.");
 
-        // A long answer plays first, past the 10 s the question used to be given, and the question has not played.
+        // A long answer is shown first, past the 10 s the question would be given, and the question has not been shown.
         _time.Advance(TimeSpan.FromSeconds(12));
         Assert.True(_time.LastDue > TimeSpan.FromSeconds(12));
         Assert.Equal([typeof(Question)], Kinds());
@@ -434,7 +434,7 @@ public sealed class CommandRunnerTests : IDisposable
     [InlineData(0, 10)]
     [InlineData(4, 6)]
     [InlineData(12, 0)]
-    public void TheTimeOut_WithTheClipMissingOrNotPlayed_RunsFromTheQuestion(int secondsLater, int secondsLeft)
+    public void TheTimeOut_WithTheLineNotShown_RunsFromTheQuestion(int secondsLater, int secondsLeft)
     {
         Hear("Eject.");
 

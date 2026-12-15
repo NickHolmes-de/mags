@@ -5,10 +5,9 @@ using Mags.Voice.Audio;
 namespace Mags.App;
 
 /// <summary>
-/// The playback device or the microphone picked on the Audio page (docs/voice-speaking.md "Where the App Speaks",
-/// docs/voice-listening.md "The Audio"): the connected devices, with the one the settings name, and the device kept, or
-/// Windows' default. A pick is kept only when it names a device listed as connected (LOCAL-13). No device's name or ID
-/// is logged. Called on the dispatcher.
+/// The microphone picked on the Audio page (docs/voice-listening.md "The Audio"): the connected devices, with the one
+/// the settings name, and the device kept, or Windows' default. A pick is kept only when it names a device listed as
+/// connected (LOCAL-13). No device's name or ID is logged. Called on the dispatcher.
 /// </summary>
 /// <param name="kind">Which device it is, with its setting, its message and its log's words.</param>
 /// <param name="devices">Lists the connected devices; null when Windows can't list them.</param>
@@ -90,7 +89,7 @@ internal sealed class DeviceSetting(
 /// <summary>
 /// A device the Audio page picks: its words in the log, its setting, and the message that lists it.
 /// </summary>
-/// <param name="What">The device's words in the log, as "playback device".</param>
+/// <param name="What">The device's words in the log, as "microphone".</param>
 /// <param name="Picked">The setting's ID; null for Windows' default.</param>
 /// <param name="With">The settings with the ID set.</param>
 /// <param name="Message">The message that lists the devices and the one picked.</param>
@@ -100,13 +99,6 @@ internal sealed record DeviceKind(
     Func<Settings, string?, Settings> With,
     Func<IReadOnlyList<DeviceOption>?, string?, AppMessage> Message)
 {
-    /// <summary>The playback device the app speaks on.</summary>
-    public static readonly DeviceKind Playback = new(
-        "playback device",
-        settings => settings.PlaybackDevice,
-        (settings, id) => settings with { PlaybackDevice = id },
-        (listed, picked) => new AppMessage.PlaybackDevices(listed, picked));
-
     /// <summary>The microphone push-to-talk opens.</summary>
     public static readonly DeviceKind Microphone = new(
         "microphone",

@@ -20,11 +20,11 @@ public sealed class PipeFramingTests
         { new AppMessage.Refused(RefusalReason.NotAMessage, 5), """{"type":"refused","reason":"notAMessage","version":5}""" },
         {
             new AppMessage.SettingsState(Callouts: true, Debriefs: true, StartWithWindows: false, GameFolder: null, GameFolderProblem: null, PrivateButton: null, SharedButton: null, Overlay: false),
-            """{"type":"settingsState","callouts":true,"debriefs":true,"startWithWindows":false,"gameFolder":null,"gameFolderProblem":null,"privateButton":null,"sharedButton":null,"overlay":false,"silentMode":false,"remarks":true}"""
+            """{"type":"settingsState","callouts":true,"debriefs":true,"startWithWindows":false,"gameFolder":null,"gameFolderProblem":null,"privateButton":null,"sharedButton":null,"overlay":false,"remarks":true}"""
         },
         {
-            new AppMessage.SettingsState(Callouts: false, Debriefs: false, StartWithWindows: true, GameFolder: @"D:\Games\StarCitizen\LIVE", GameFolderProblem: GameFolderProblem.NotOnThisPc, PrivateButton: "Right Ctrl", SharedButton: "button 5 on a controller 1234:ABCD", Overlay: true, SilentMode: true, Remarks: false),
-            """{"type":"settingsState","callouts":false,"debriefs":false,"startWithWindows":true,"gameFolder":"D:\\Games\\StarCitizen\\LIVE","gameFolderProblem":"notOnThisPc","privateButton":"Right Ctrl","sharedButton":"button 5 on a controller 1234:ABCD","overlay":true,"silentMode":true,"remarks":false}"""
+            new AppMessage.SettingsState(Callouts: false, Debriefs: false, StartWithWindows: true, GameFolder: @"D:\Games\StarCitizen\LIVE", GameFolderProblem: GameFolderProblem.NotOnThisPc, PrivateButton: "Right Ctrl", SharedButton: "button 5 on a controller 1234:ABCD", Overlay: true, Remarks: false),
+            """{"type":"settingsState","callouts":false,"debriefs":false,"startWithWindows":true,"gameFolder":"D:\\Games\\StarCitizen\\LIVE","gameFolderProblem":"notOnThisPc","privateButton":"Right Ctrl","sharedButton":"button 5 on a controller 1234:ABCD","overlay":true,"remarks":false}"""
         },
         { new AppMessage.GameFolderRefused(GameFolderProblem.NoChannelFolder), """{"type":"gameFolderRefused","problem":"noChannelFolder"}""" },
         { new AppMessage.AppState(new AppActivity.Waiting()), """{"type":"appState","activity":{"type":"waiting"}}""" },
@@ -35,7 +35,7 @@ public sealed class PipeFramingTests
         { new AppMessage.TelemetryState(TelemetryService.Off, new BuildOffer.CommandsOff(), Missing: true, Unreadable: false, SaysRestart: false), """{"type":"telemetryState","service":"off","offer":{"type":"commandsOff"},"missing":true,"unreadable":false,"saysRestart":false}""" },
         { new AppMessage.TelemetryState(TelemetryService.Off, new BuildOffer.NotKnown(), Missing: false, Unreadable: true, SaysRestart: false), """{"type":"telemetryState","service":"off","offer":{"type":"notKnown"},"missing":false,"unreadable":true,"saysRestart":false}""" },
         { new AppMessage.TelemetryAdded(Lines: 4, Variable: true), """{"type":"telemetryAdded","lines":4,"variable":true}""" },
-        { new AppMessage.VoiceState(new VoiceCondition.Ready(AnswersOff.NoKey, ClipsMissing: true, MicrophoneMissing: true, Silent: true), OffersTryAgain: true), """{"type":"voiceState","condition":{"type":"ready","answersOff":"noKey","clipsMissing":true,"microphoneMissing":true,"silent":true},"offersTryAgain":true}""" },
+        { new AppMessage.VoiceState(new VoiceCondition.Ready(AnswersOff.NoKey, MicrophoneMissing: true), OffersTryAgain: true), """{"type":"voiceState","condition":{"type":"ready","answersOff":"noKey","microphoneMissing":true},"offersTryAgain":true}""" },
         { new AppMessage.VoiceState(new VoiceCondition.MicrophoneDenied(), OffersTryAgain: false), """{"type":"voiceState","condition":{"type":"microphoneDenied"},"offersTryAgain":false}""" },
         { new AppMessage.AppState(new AppActivity.LedgerProblem()), """{"type":"appState","activity":{"type":"ledgerProblem"}}""" },
         { new AppMessage.OverlayState(On: true, ProcessId: 4242), """{"type":"overlayState","on":true,"processId":4242}""" },
@@ -47,8 +47,8 @@ public sealed class PipeFramingTests
         { new AppMessage.VoiceStage(new VoicePanelStage.Idle()), """{"type":"voiceStage","stage":{"type":"idle"}}""" },
         { new AppMessage.ConversationLine(7, ConversationKind.Callout, new TimeOnly(21, 5, 9), "Hydrogen for ten minutes at this burn."), """{"type":"conversationLine","id":7,"kind":"callout","time":"21:05:09","text":"Hydrogen for ten minutes at this burn."}""" },        { new AppMessage.CloseUi(), """{"type":"closeUi"}""" },
         {
-            new AppMessage.SetupState(Seen: false, GameTelemetry: true, VoiceFiles: true, PushToTalk: false, Speaking: true, AnthropicKey: false, GameData: true, Overlay: false),
-            """{"type":"setupState","seen":false,"gameTelemetry":true,"voiceFiles":true,"pushToTalk":false,"speaking":true,"anthropicKey":false,"gameData":true,"overlay":false}"""
+            new AppMessage.SetupState(Seen: false, GameTelemetry: true, VoiceFiles: true, PushToTalk: false, AnthropicKey: false, GameData: true, Overlay: false),
+            """{"type":"setupState","seen":false,"gameTelemetry":true,"voiceFiles":true,"pushToTalk":false,"anthropicKey":false,"gameData":true,"overlay":false}"""
         },
         { new AppMessage.ShowPage(SettingsPage.AnthropicKey), """{"type":"showPage","page":"anthropicKey","section":null}""" },
         { new AppMessage.ShowPage(SettingsPage.KeyBindings, KeySection.ChatMuteKey), """{"type":"showPage","page":"keyBindings","section":"chatMuteKey"}""" },
@@ -104,11 +104,8 @@ public sealed class PipeFramingTests
         { new UiMessage.TestMuteKey(), """{"type":"testMuteKey"}""" },
         { new UiMessage.SetDebriefs(On: false), """{"type":"setDebriefs","on":false}""" },
         { new UiMessage.SetRemarks(On: false), """{"type":"setRemarks","on":false}""" },
-        { new UiMessage.SetSilentMode(On: true), """{"type":"setSilentMode","on":true}""" },
         { new UiMessage.ListConversation(), """{"type":"listConversation"}""" },
         { new UiMessage.AskTyped("what did mining make"), """{"type":"askTyped","text":"what did mining make"}""" },
-        { new UiMessage.SetPlaybackDevice("{0.0.0.00000000}.{device}"), """{"type":"setPlaybackDevice","id":"{0.0.0.00000000}.{device}"}""" },
-        { new UiMessage.SetPlaybackDevice(null), """{"type":"setPlaybackDevice","id":null}""" },
         { new UiMessage.SetMicrophone("{0.0.1.00000000}.{device}"), """{"type":"setMicrophone","id":"{0.0.1.00000000}.{device}"}""" },
         { new UiMessage.SetMicrophone(null), """{"type":"setMicrophone","id":null}""" },
         { new UiMessage.KeyChanged("anthropic"), """{"type":"keyChanged","service":"anthropic"}""" },
@@ -250,24 +247,6 @@ public sealed class PipeFramingTests
     }
 
     [Fact]
-    public async Task WriteAsync_PlaybackDevices_WritesItsJsonAndReadsBack()
-    {
-        var devices = new AppMessage.PlaybackDevices([new DeviceOption("{a}", "Speakers", IsDefault: true), new DeviceOption("{b}", "Mixer input", IsDefault: false)], "{b}");
-        using var stream = new MemoryStream();
-
-        await PipeFraming.WriteAsync(stream, devices, Token);
-        var bytes = stream.ToArray();
-        stream.Position = 0;
-
-        Assert.Equal(
-            """{"type":"playbackDevices","devices":[{"id":"{a}","name":"Speakers","isDefault":true},{"id":"{b}","name":"Mixer input","isDefault":false}],"picked":"{b}"}""",
-            Encoding.UTF8.GetString(bytes, 4, bytes.Length - 4));
-        var read = Assert.IsType<AppMessage.PlaybackDevices>(await PipeFraming.ReadAppMessageAsync(stream, Token));
-        Assert.Equal(devices.Devices, read.Devices);
-        Assert.Equal("{b}", read.Picked);
-    }
-
-    [Fact]
     public async Task WriteAsync_Microphones_WritesItsJsonAndReadsBack()
     {
         var microphones = new AppMessage.Microphones([new DeviceOption("{a}", "Headset", IsDefault: true), new DeviceOption("{b}", "Desk microphone", IsDefault: false)], null);
@@ -283,17 +262,6 @@ public sealed class PipeFramingTests
         var read = Assert.IsType<AppMessage.Microphones>(await PipeFraming.ReadAppMessageAsync(stream, Token));
         Assert.Equal(microphones.Devices, read.Devices);
         Assert.Null(read.Picked);
-    }
-
-    [Fact]
-    public async Task WriteAsync_PlaybackDevicesNotListed_WritesNull()
-    {
-        using var stream = new MemoryStream();
-
-        await PipeFraming.WriteAsync(stream, new AppMessage.PlaybackDevices(null, null), Token);
-        var bytes = stream.ToArray();
-
-        Assert.Equal("""{"type":"playbackDevices","devices":null,"picked":null}""", Encoding.UTF8.GetString(bytes, 4, bytes.Length - 4));
     }
 
     [Fact]
