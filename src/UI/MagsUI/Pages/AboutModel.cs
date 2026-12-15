@@ -150,8 +150,8 @@ internal static class AboutLinks
     /// <summary>The address of <paramref name="link"/>.</summary>
     public static Uri Address(AboutLink link) => link switch
     {
-        AboutLink.Repository => new Uri("https://github.com/NickHolmes-de/quartermaster"),
-        AboutLink.Issues => new Uri("https://github.com/NickHolmes-de/quartermaster/issues"),
+        AboutLink.Repository => new Uri("https://github.com/NickHolmes-de/mags"),
+        AboutLink.Issues => new Uri("https://github.com/NickHolmes-de/mags/issues"),
         _ => throw new ArgumentOutOfRangeException(nameof(link), link, "No address is built in for it."),
     };
 }

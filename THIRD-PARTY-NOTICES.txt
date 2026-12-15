@@ -4,7 +4,7 @@ Mags uses the open-source work below, shipped beside its executables or download
 Each section names the component and its version, where its licence was taken from, and the licence's text
 as that version published it.
 
-Mags itself is (c) NickHolmes-de, under the MIT licence: https://github.com/NickHolmes-de/quartermaster
+Mags itself is (c) NickHolmes-de, under the MIT licence: https://github.com/NickHolmes-de/mags
 
 The game data comes from UEX (https://uexcorp.space) and scunpacked-data, credited by name. No licence was
 found for either, so none is claimed or reproduced here.

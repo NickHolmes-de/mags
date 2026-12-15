@@ -59,7 +59,7 @@ A companion app for Star Citizen, written in C# and published as one NativeAOT e
 
 ## Planning
 
-- The repo is `NickHolmes-de/quartermaster`.
+- The repo is `NickHolmes-de/mags`.
 - Area labels, one per issue:
   - `area:game`: the game's telemetry, `Game.log`, the game-state layer, finding the game, and sending actions.
   - `area:ledger`: recording play (balance changes, fuel, contracts), grouping it into runs and legs, and the reports.

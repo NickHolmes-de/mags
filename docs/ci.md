@@ -28,4 +28,4 @@ Set by the developer, under the repo's Settings, Actions, General, so that the s
 - **Fork pull request workflows from outside collaborators**: require approval for all outside collaborators.
 - **Workflow permissions**: read repository contents and packages permissions, and pull requests not allowed to be created or approved.
 
-`gh api repos/NickHolmes-de/quartermaster/actions/permissions`, `…/actions/permissions/workflow` and `…/actions/permissions/fork-pr-contributor-approval` show them.
+`gh api repos/NickHolmes-de/mags/actions/permissions`, `…/actions/permissions/workflow` and `…/actions/permissions/fork-pr-contributor-approval` show them.

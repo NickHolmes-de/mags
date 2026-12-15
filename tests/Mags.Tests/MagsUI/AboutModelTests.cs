@@ -48,10 +48,11 @@ public sealed class AboutModelTests
 
             Assert.Equal(Uri.UriSchemeHttps, address.Scheme);
             Assert.Equal("github.com", address.Host);
-            Assert.StartsWith("/NickHolmes-de/quartermaster", address.AbsolutePath, StringComparison.Ordinal);
+            Assert.StartsWith("/NickHolmes-de/mags", address.AbsolutePath, StringComparison.Ordinal);
         }
 
-        Assert.Equal("https://github.com/NickHolmes-de/quartermaster/issues", AboutLinks.Address(AboutLink.Issues).AbsoluteUri);
+        Assert.Equal("https://github.com/NickHolmes-de/mags", AboutLinks.Address(AboutLink.Repository).AbsoluteUri);
+        Assert.Equal("https://github.com/NickHolmes-de/mags/issues", AboutLinks.Address(AboutLink.Issues).AbsoluteUri);
     }
 
     [Fact]
@@ -61,7 +62,7 @@ public sealed class AboutModelTests
 
         _model.ShowLinkOutcome(AboutLink.Issues, opened: false);
 
-        Assert.EndsWith("https://github.com/NickHolmes-de/quartermaster/issues", _model.LinkNote, StringComparison.Ordinal);
+        Assert.EndsWith("https://github.com/NickHolmes-de/mags/issues", _model.LinkNote, StringComparison.Ordinal);
 
         _model.ShowLinkOutcome(AboutLink.Repository, opened: true);
 

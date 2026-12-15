@@ -8,7 +8,7 @@ It runs in the background while you play, keeps a ledger of every session, and t
 
 It only reads what the game already publishes on your PC: its local telemetry service and `Game.log`. It never touches the game itself.
 
-> **Not released yet.** Mags is a personal project, and for now I'm the only one using it. There's nothing to download. Before I make it available to other players, I want the numbers proven against real sessions and a written answer from Cloud Imperium's support ([#149](https://github.com/NickHolmes-de/quartermaster/issues/149), [#150](https://github.com/NickHolmes-de/quartermaster/issues/150)).
+> **Not released yet.** Mags is a personal project, and for now I'm the only one using it. There's nothing to download. Before I make it available to other players, I want the numbers proven against real sessions and a written answer from Cloud Imperium's support ([#149](https://github.com/NickHolmes-de/mags/issues/149), [#150](https://github.com/NickHolmes-de/mags/issues/150)).
 
 ## What It Does
 
