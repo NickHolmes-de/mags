@@ -73,12 +73,13 @@ A companion app for Star Citizen, written in C# and published as one NativeAOT e
 
 The order of work, by title. The line marked `(current)` is the current milestone, wherever it stands. A milestone's scope is its description on GitHub.
 
-- Alternative Voices (current)
+- Text in Place of Speech (current)
 - The Notebook and Goals
 - Ship Builds
 - Phase 4: Front Ends
 - The Ledger's Store
 - Phase 5: Extending Capabilities
+- A Voice for Mags
 
 Outside the order, besides Backlog Grooming. Exception to `standard/planning.md` "Milestones", where only `Backlog Grooming` and rolling milestones stand outside the order: this one is neither, and stands outside it so that it takes no version of its own under the minor-number rule in "Working Conventions".
 
