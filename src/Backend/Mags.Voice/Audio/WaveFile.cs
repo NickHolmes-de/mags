@@ -23,7 +23,8 @@ public static class WaveFile
             var id = bytes.Slice(position, 4);
             var size = BinaryPrimitives.ReadInt32LittleEndian(bytes[(position + 4)..]);
             var body = position + 8;
-            if (size < 0 || body + size > bytes.Length)
+            // Compared as the room left, so that a size near int.MaxValue can't overflow body + size.
+            if (size < 0 || size > bytes.Length - body)
             {
                 return null;
             }

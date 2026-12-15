@@ -22,6 +22,17 @@ public sealed class WaveFileTests
         Assert.Null(WaveFile.Read("not a wave"u8, 16_000));
     }
 
+    [Theory]
+    [InlineData(16)]
+    [InlineData(40)]
+    public void Read_ChunkSizeNearIntMaxValue_GivesNull(int sizeOffset)
+    {
+        var bytes = Wave(16_000, [1, 2]);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(sizeOffset), 0x7FFFFFF8);
+
+        Assert.Null(WaveFile.Read(bytes, 16_000));
+    }
+
     /// <summary>The bytes of a mono 16-bit PCM WAV file at <paramref name="rate"/>.</summary>
     private static byte[] Wave(int rate, short[] samples)
     {
