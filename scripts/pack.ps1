@@ -16,18 +16,34 @@ among them, and each full package entry by entry with check-package.ps1. A relea
 to pack, keeps none of its files: those it added are deleted and those it changed put back. Changes only
 artifacts/publish/, artifacts/releases/, artifacts/scan/ and artifacts/tools/.
 
+With -Runner, for the release workflow on one of GitHub's hosted runners (ADR 0056, docs/app-install.md "The Release
+Workflow"), it skips the privacy scans, which bind only a build on the developer's PC (DEV-6, DEV-16), and takes the
+latest GitHub release, drafts included, as the one to be above: it downloads that release's full package into
+artifacts/releases/ with gh, checked against that release's SHA256SUMS.txt, so that vpk makes the delta from it,
+then takes GH_TOKEN and the paths of the runner's step files out of its environment, so that nothing the build runs
+is handed the token. It refuses -Runner anywhere but on a GitHub-hosted runner. Every
+other check stays.
+
 .EXAMPLE
 pwsh scripts/pack.ps1
 Packs the committed code's version into artifacts/releases/.
 
+.EXAMPLE
+./scripts/pack.ps1 -Runner
+In the release workflow: packs above the latest GitHub release, without the privacy scans.
+
 .NOTES
 Exits 0 when the release was packed and passed every scan, 1 when the tree is dirty, the version is not above the
 latest, vpk's package differs from its pin, the publish or the pack failed or warned, an executable names the
-transcript, or a scan found something or
-could not run, and 2 when the C++ build tools are missing, as publish.ps1 says, or git or the .NET SDK can't be run.
+transcript, a scan found something or could not run, -Runner was given off a GitHub-hosted runner, or the latest
+release's full package could not be downloaded, and 2 when the C++ build tools are missing, as publish.ps1 says, or
+git, gh or the .NET SDK can't be run.
 #>
 [CmdletBinding()]
-param()
+param(
+    # On a GitHub-hosted runner only: no privacy scans, and the latest GitHub release as the one to be above.
+    [switch] $Runner
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -65,6 +81,11 @@ Push-Location $root
 try {
     $watch = [Diagnostics.Stopwatch]::StartNew()
 
+    # ADR 0056: the scans are skipped only where every input is public already, a hosted runner's clean checkout.
+    if ($Runner -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) {
+        Fail '-Runner is only for the release workflow on a GitHub-hosted runner, so nothing was packed'
+    }
+
     # DEV-15: one commit's code. Untracked files count too, since a source file not yet added would still be built;
     # ignored ones, such as the build's output, don't.
     $changes = @(git status --porcelain 2>&1)
@@ -77,8 +98,55 @@ try {
     $version = $versionNode.InnerText.Trim()
     if ($version -notmatch '^\d+\.\d+\.\d+$') { Fail "<Version> in Directory.Build.props is '$version', not three parts" }
 
-    # DEV-15: above the latest full package in the folder vpk reads the earlier releases from.
     $releases = Join-Path $root 'artifacts/releases'
+
+    # ADR 0056: on a runner, the order of releases is GitHub's, drafts included, and the latest one's full package is
+    # put where vpk reads the earlier releases from, so that it makes the delta. A tag that isn't v and three parts is
+    # not one of the app's releases.
+    if ($Runner) {
+        if ($null -eq (Get-Command gh -ErrorAction SilentlyContinue)) { Fail 'gh is not on the runner, so the releases could not be read' 2 }
+        $list = @(gh release list --limit 1000 --json tagName --jq '.[].tagName' 2>&1 | ForEach-Object { "$_" })
+        if ($LASTEXITCODE -ne 0) {
+            $list | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" }
+            Fail "the repo's releases could not be listed with gh" 2
+        }
+        $latestTag = @($list | ForEach-Object { if ($_ -match '^v(\d+\.\d+\.\d+)$') { [version] $Matches[1] } } |
+                Sort-Object -Descending | Select-Object -First 1)
+        if ($latestTag.Count -gt 0) {
+            $previous = $latestTag[0].ToString()
+            if ([version] $version -le $latestTag[0]) {
+                Fail "version $version is not above the latest GitHub release, ${previous}: raise <Version> in Directory.Build.props"
+            }
+            # The package, and that release's SHA-256s apart from it, so that a package changed or cut short since its
+            # draft was made is never the base of a delta.
+            $previousName = "$packId-$previous-full.nupkg"
+            $sumsFolder = Join-Path $root ('artifacts/scan/' + [IO.Path]::GetRandomFileName())
+            New-Item -ItemType Directory -Force $releases, $sumsFolder | Out-Null
+            $download = @(gh release download "v$previous" --pattern $previousName --dir $releases --clobber 2>&1 | ForEach-Object { "$_" })
+            if ($LASTEXITCODE -eq 0) {
+                $download = @(gh release download "v$previous" --pattern 'SHA256SUMS.txt' --dir $sumsFolder 2>&1 | ForEach-Object { "$_" })
+            }
+            if ($LASTEXITCODE -ne 0) {
+                $download | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" }
+                Fail "release v$previous's full package or its SHA256SUMS.txt could not be downloaded, so no delta can be made"
+            }
+            $expected = @(Get-Content -LiteralPath (Join-Path $sumsFolder 'SHA256SUMS.txt') |
+                    ForEach-Object { if ($_ -match '^([0-9a-f]{64})  (.+)$' -and $Matches[2] -eq $previousName) { $Matches[1] } })
+            Remove-Item $sumsFolder -Recurse -Force
+            $previousPackage = Join-Path $releases $previousName
+            $actualPrevious = (Get-FileHash -LiteralPath $previousPackage -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($expected.Count -ne 1 -or $actualPrevious -ne $expected[0]) {
+                Remove-Item -LiteralPath $previousPackage -Force
+                Fail "release v$previous's full package does not match its SHA256SUMS.txt, so no delta was made from it"
+            }
+        }
+        # Nothing after this needs GitHub, so the build and vpk are started without the token that can write releases,
+        # and without the paths of the runner's files that set a later step's environment and PATH, so that what the
+        # build runs can't easily hand the token's step a command of its own.
+        Remove-Item Env:GH_TOKEN, Env:GITHUB_TOKEN, Env:GITHUB_ENV, Env:GITHUB_PATH, Env:GITHUB_OUTPUT, Env:GITHUB_STATE, Env:GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue
+    }
+
+    # DEV-15: above the latest full package in the folder vpk reads the earlier releases from.
     $pattern = '^' + [regex]::Escape($packId) + '-(\d+\.\d+\.\d+)-full\.nupkg$'
     $latest = @(Get-ChildItem $releases -File -ErrorAction SilentlyContinue |
             ForEach-Object { if ($_.Name -match $pattern) { [version] $Matches[1] } } |
@@ -108,8 +176,10 @@ try {
         Fail "vpk $vpkVersion's extracted files have SHA-256 $actualTools, not the pinned $vpkToolsSha256, so it was not run"
     }
 
-    # DEV-15: what publish.ps1 has just published, with its privacy scan passed.
-    $publish = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'publish.ps1') 2>&1 | ForEach-Object { "$_" })
+    # DEV-15: what publish.ps1 has just published, with its privacy scan passed where DEV-6 asks for one.
+    $publishArguments = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'publish.ps1'))
+    if ($Runner) { $publishArguments += '-Runner' }
+    $publish = @(& pwsh @publishArguments 2>&1 | ForEach-Object { "$_" })
     $publishExit = $LASTEXITCODE
     if ($publishExit -ne 0) {
         $publish | ForEach-Object { Write-Host "  $_" }
@@ -166,7 +236,8 @@ try {
             Fail "vpk could not pack version $version, and the release's files were removed"
         }
 
-        # DEV-16: every file the pack wrote or changed, as a file, and each full package entry by entry.
+        # DEV-16: on the developer's PC, every file the pack wrote or changed, as a file, and each full package entry
+        # by entry.
         $written = @(Get-ChildItem $releases -File | Where-Object {
                 -not $before.ContainsKey($_.Name) -or $before[$_.Name] -ne ('{0}|{1}' -f $_.Length, $_.LastWriteTimeUtc.Ticks)
             })
@@ -177,15 +248,17 @@ try {
         }
 
         # In this process, so that the paths reach -Path as an array; each script's exit sets $LASTEXITCODE.
-        $scan = @(& (Join-Path $PSScriptRoot 'check-privacy.ps1') -Path ($written | ForEach-Object { $_.FullName }) 6>&1 2>&1 | ForEach-Object { "$_" })
-        $scanExit = $LASTEXITCODE
-        if ($scanExit -eq 0) {
-            $scan = @(& (Join-Path $PSScriptRoot 'check-package.ps1') -Path $full 6>&1 2>&1 | ForEach-Object { "$_" })
+        if (-not $Runner) {
+            $scan = @(& (Join-Path $PSScriptRoot 'check-privacy.ps1') -Path ($written | ForEach-Object { $_.FullName }) 6>&1 2>&1 | ForEach-Object { "$_" })
             $scanExit = $LASTEXITCODE
-        }
-        if ($scanExit -ne 0) {
-            $scan | ForEach-Object { Write-Host "  $_" }
-            Fail "version $version did not pass the privacy scan, so none of its files were kept"
+            if ($scanExit -eq 0) {
+                $scan = @(& (Join-Path $PSScriptRoot 'check-package.ps1') -Path $full 6>&1 2>&1 | ForEach-Object { "$_" })
+                $scanExit = $LASTEXITCODE
+            }
+            if ($scanExit -ne 0) {
+                $scan | ForEach-Object { Write-Host "  $_" }
+                Fail "version $version did not pass the privacy scan, so none of its files were kept"
+            }
         }
         $kept = $true
     }

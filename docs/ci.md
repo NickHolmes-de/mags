@@ -12,7 +12,7 @@ GitHub Actions builds and tests the repo on GitHub's hosted Windows runners (ADR
 - **PSScriptAnalyzer 1.25.0** is downloaded from the PowerShell Gallery and checked by its package's SHA-256 before it is unpacked into the user's modules (DEV-10), since the runner's own copy may be another version, and another version finds other things.
 - **`scripts/check.ps1 -Configuration Release`** then analyses, builds and tests, as on the developer's PC (`CLAUDE.md` "Build and Test"). Release is the configuration a package is built in.
 - **Nothing is uploaded and nothing is cached** (DEV-20). The logs are public, which is safe, since the tests use made-up data only (DEV-7).
-- **It doesn't publish or pack**, so the C++ build tools' link step and the privacy scan don't run here. A package is the release workflow's (#740).
+- **It doesn't publish or pack**, so the C++ build tools' link step and the privacy scan don't run here. A package is the release workflow's (`docs/app-install.md` "The Release Workflow").
 
 A test that relies on what only the developer's session has, such as Credential Manager or a device, may fail on a runner. Such a test is filed as a `bug` when CI first finds it.
 

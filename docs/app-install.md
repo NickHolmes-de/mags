@@ -30,6 +30,30 @@ The package's version is `<Version>`, three parts with no build metadata. The co
 
 `vpk` reads the folder's earlier full packages to make each delta, so the folder is kept from one release to the next. It is the developer's feed, or the one they copy from ("Updates").
 
+### The Release Workflow
+
+`.github/workflows/release.yml` packs a release on one of GitHub's hosted Windows runners and creates it as a draft release (ADR 0056). What it may run and what its token may do are `docs/security/development.md` "The Workflows on GitHub".
+
+**Starting it**, which only the developer can, since only those with write access can:
+
+1. Raise the patch number of `<Version>`, commit it and push it, and wait for CI's run on that commit to pass (`docs/ci.md`), since the release workflow doesn't run the tests.
+2. Start "Release" on `main`, from the repo's Actions tab ("Run workflow") or with `gh workflow run release.yml --ref main`. Started from another branch, it does nothing, so that a release is always `main`'s code.
+
+**What it does**, in one job, the only one in the repo whose token may write:
+
+- **It packs with `scripts/pack.ps1 -Runner`**, from a clean checkout with the SDK `global.json` pins. The script refuses `-Runner` anywhere but on a GitHub-hosted runner. Every check of the pack still runs, the clean tree, `vpk`'s SHA-256 and the transcript's refusal (DEV-15, DEV-17, DEV-18), but not the privacy scans, which bind only a build on the developer's PC (DEV-6, DEV-16), and `scripts/publish.ps1 -Runner` skips its own in the same way.
+- **The order of releases is GitHub's**, drafts included: the version must be above the latest release tagged `v` and three parts. The script downloads that release's full package into `artifacts/releases/` with `gh`, and refuses it unless it matches that release's `SHA256SUMS.txt`, so that `vpk` makes the delta from it. A draft kept counts too, so the delta is from it, not from the latest published release.
+- **The token is in the job, so the build is kept from it as far as a script can**: `scripts/pack.ps1` lists and downloads with `gh` before it builds anything, then takes the token, and the paths of the runner's files that set a later step's environment and `PATH`, out of its environment, and the step that creates the draft loads no profile. What the build runs can still reach the token by a way the script can't close, such as writing to those files by a path it guesses (#749).
+- **It creates the draft** with `gh release create --draft`, titled "Mags <version>" and tagged `v<version>` against the commit packed. It holds the installer, the new full package, the delta, the feed's files (`releases.win.json`, `assets.win.json` and `RELEASES`) and `SHA256SUMS.txt`, each of their SHA-256s (DEV-11's second half: the first, a build from a tag, is `[Public]`'s). The earlier release's package it downloaded is not among them, though the feed's files list it, as `vpk` lists every package in the folder: it stays in its own release. How a feed on GitHub's releases reads that is publishing's decision (ADR 0045).
+- **Nothing else is uploaded and nothing is cached**, so the draft is the one place the package is.
+
+**The draft** is seen only by those with write access to the repo, which is the developer alone, and its tag is created only when it is published. Download it with `gh release download v<version>` to try it, as from `artifacts/releases/` ("Updates"). Then:
+
+- **Publishing it** is the developer's own click on the release's page, and it is the `[Public]` decision (`docs/brief.md` "Phases"), not this workflow's: it makes the package and its tag public.
+- **Deleting it** (`gh release delete v<version>`) frees its version. A draft kept counts in the order of releases, so the next run must be above it.
+
+The releases on GitHub and `artifacts/releases/` on the developer's PC are two orders apart: each pack is above the latest of its own, and a delta is made only within one.
+
 ## The Install
 
 **Installing**: run `MagsApp-win-Setup.exe`. It needs no administrator, except for the runtime below.

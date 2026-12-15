@@ -18,8 +18,9 @@ downloaded into artifacts/tools/ if absent and verified by the zip's SHA-256 (DE
 against its own pin before it loads one (DEV-13). Copies
 SQLite's sqlite3.dll (ADR 0031), which get-sqlite.ps1 downloads and checks by the zip's and the DLL's SHA-256. Then scans
 each executable with check-privacy.ps1 -Path, and fails when the scan finds a detail of the developer's or can't run,
-so that a published executable is one that passed it (DEV-6). Prints one summary line when it passes. Changes only
-the output folder and artifacts/tools/.
+so that a published executable is one that passed it (DEV-6). With -Runner, for the release workflow on one of
+GitHub's hosted runners, it skips that scan, which binds only a build on the developer's PC (ADR 0056), and it refuses
+-Runner anywhere else. Prints one summary line when it passes. Changes only the output folder and artifacts/tools/.
 
 .EXAMPLE
 pwsh scripts/publish.ps1
@@ -34,9 +35,13 @@ pwsh scripts/publish.ps1 -Transcript
 Publishes the developer's build that writes the transcript of each exchange (docs/app-files.md "The Transcript",
 DATA-30): it defines TRANSCRIPT and stamps .transcript on the version, and scripts/pack.ps1 refuses it (DEV-18).
 
+.EXAMPLE
+./scripts/publish.ps1 -Runner
+In the release workflow, through scripts/pack.ps1 -Runner: publishes without the privacy scan.
+
 .NOTES
 Exits 0 when both executables were published without a warning and passed the privacy scan, 1 when a publish
-failed or warned or the scan found something or could not run, 2 when the
+failed or warned, the scan found something or could not run, or -Runner was given off a GitHub-hosted runner, 2 when the
 C++ build tools NativeAOT links with are missing ("Desktop development with C++" in Visual Studio's installer).
 #>
 param(
@@ -44,7 +49,10 @@ param(
     [string] $Output = 'artifacts/publish',
 
     # Builds with the transcript (DATA-30): for the developer's own play, never for a release (DEV-18).
-    [switch] $Transcript
+    [switch] $Transcript,
+
+    # On a GitHub-hosted runner only: no privacy scan, since every input is public already (ADR 0056).
+    [switch] $Runner
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,6 +99,11 @@ function Get-WhisperFolder {
 Push-Location $root
 try {
     $watch = [Diagnostics.Stopwatch]::StartNew()
+
+    if ($Runner -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) {
+        Write-Host 'publish FAILED: -Runner is only for the release workflow on a GitHub-hosted runner' -ForegroundColor Red
+        exit 1
+    }
 
     # A folder that is not under the repository's artifacts is never emptied, so that a wrong -Output
     # can't delete anything else.
@@ -167,12 +180,14 @@ try {
             exit 1
         }
         # DEV-6: each executable is scanned for the developer's details before it can be shared, so that a path the
-        # build's PathMap misses (DEV-5) is still caught.
-        $scan = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'check-privacy.ps1') -Path $exe 2>&1 | ForEach-Object { "$_" })
-        if ($LASTEXITCODE -ne 0) {
-            $scan | ForEach-Object { Write-Host "  $_" }
-            Write-Host "publish FAILED: $name did not pass the privacy scan, so it must not be shared" -ForegroundColor Red
-            exit 1
+        # build's PathMap misses (DEV-5) is still caught. Not on a runner, which builds from public inputs alone.
+        if (-not $Runner) {
+            $scan = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'check-privacy.ps1') -Path $exe 2>&1 | ForEach-Object { "$_" })
+            if ($LASTEXITCODE -ne 0) {
+                $scan | ForEach-Object { Write-Host "  $_" }
+                Write-Host "publish FAILED: $name did not pass the privacy scan, so it must not be shared" -ForegroundColor Red
+                exit 1
+            }
         }
         $sizes += '{0} {1:F1} MB' -f $name, ((Get-Item $exe).Length / 1MB)
         $versions += (Get-Item $exe).VersionInfo.ProductVersion
